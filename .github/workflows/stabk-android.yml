@@ -24,7 +24,8 @@ permissions:
 jobs:
   build:
     name: Build StabK-GCS Android arm64
-    runs-on: ubuntu-latest
+    # ubuntu-latest moved past the distro whose apt package names v5.1.5 pins.
+    runs-on: ubuntu-24.04
     timeout-minutes: 150
 
     defaults:

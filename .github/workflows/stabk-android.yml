@@ -1,0 +1,132 @@
+name: StabK-GCS Android
+
+# Builds the Stab-K custom QGroundControl (custom/) as an arm64 APK.
+# Trimmed from android.yml: the Linux host leg only, no lint, no store upload.
+# The APK is signed with a key generated per run, so an update from another
+# run has to replace an uninstalled copy.
+
+on:
+  push:
+    branches:
+      - stabk
+    paths-ignore:
+      - 'docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    name: Build StabK-GCS Android arm64
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      BUILD_TYPE: Release
+      QT_ANDROID_ABIS: arm64-v8a
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set Android SDK location
+        run: |
+          echo "ANDROID_SDK_ROOT=${RUNNER_TEMP}/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=${RUNNER_TEMP}/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Build Setup (Android)
+        id: setup
+        uses: ./.github/actions/build-setup
+        with:
+          mode: android
+          qt-host: linux
+          qt-arch: linux_gcc_64
+          abis: ${{ env.QT_ANDROID_ABIS }}
+          build-type: ${{ env.BUILD_TYPE }}
+          cache-key-suffix: stabk-linux
+          cpm-modules: ${{ runner.temp }}/build/cpm_modules
+
+      - name: Install host build dependencies
+        uses: ./.github/actions/install-dependencies
+
+      - name: Create signing keystore
+        run: |
+          keytool -genkey -v \
+            -keystore "${RUNNER_TEMP}/stabk.keystore" \
+            -storepass android -alias stabk -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=StabK-GCS,O=StabK,C=UA"
+          {
+            echo "QT_ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/stabk.keystore"
+            echo "QT_ANDROID_KEYSTORE_ALIAS=stabk"
+            echo "QT_ANDROID_KEYSTORE_STORE_PASS=android"
+            echo "QT_ANDROID_KEYSTORE_KEY_PASS=android"
+          } >> "$GITHUB_ENV"
+
+      - name: Configure
+        uses: ./.github/actions/cmake-configure
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: ${{ env.BUILD_TYPE }}
+          use-qt-cmake: 'false'
+          extra-args: >-
+            -DCMAKE_WARN_DEPRECATED=FALSE
+            -DCMAKE_TOOLCHAIN_FILE=${{ steps.setup.outputs.target_qt_root_dir }}/lib/cmake/Qt6/qt.toolchain.cmake
+            -DCMAKE_PREFIX_PATH=${{ steps.setup.outputs.target_qt_root_dir }}
+            -DQT_ANDROID_ABIS=${{ env.QT_ANDROID_ABIS }}
+            -DQT_HOST_PATH=${{ steps.setup.outputs.host_qt_root_dir }}
+            -DQT_ANDROID_SIGN_APK=ON
+
+      - name: Build
+        timeout-minutes: 100
+        env:
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
+        uses: ./.github/actions/cmake-build
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: ${{ env.BUILD_TYPE }}
+          output-file: qgc-build.log
+
+      - name: Upload build log on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: stabk-android-build-log
+          path: |
+            ${{ runner.temp }}/build/qgc-build.log
+            ${{ runner.temp }}/build/CMakeFiles/CMakeError.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Prepare APK
+        run: |
+          APK_DIR="${RUNNER_TEMP}/build/android-build"
+          APK=$(ls "${APK_DIR}"/*.apk 2>/dev/null | head -n 1)
+          if [[ -z "${APK}" ]]; then
+            echo "::error::No APK found in ${APK_DIR}"
+            ls -la "${APK_DIR}" || true
+            exit 1
+          fi
+          cp "${APK}" "${RUNNER_TEMP}/build/StabK-GCS-arm64.apk"
+          ls -la "${RUNNER_TEMP}/build/StabK-GCS-arm64.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: StabK-GCS-android-arm64
+          path: ${{ runner.temp }}/build/StabK-GCS-arm64.apk
+          retention-days: 30
+          compression-level: 0

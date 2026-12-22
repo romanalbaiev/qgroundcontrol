@@ -1,0 +1,136 @@
+import QtQuick
+import QtQuick.Layouts
+
+import QGroundControl
+import QGroundControl.FactControls
+
+// Settings: Stab-K (Pi parameters), video overlay camera, efficiency model, cruise (FC script parameters)
+Rectangle {
+    id: root
+    property var stabK
+    property var nav
+    property var eff
+    property var vehicle
+    signal closed()
+
+    color: "#99000000"
+
+    // FactPanelController takes the active vehicle when it is created, so create it only once a vehicle exists
+    Loader {
+        id:                 fcLoader
+        active:             !!root.vehicle
+        sourceComponent:    Component { Item { property var controller: FactPanelController { } } }
+    }
+
+    // Depends on parametersReady so the bindings re-evaluate once the FC parameters are loaded
+    function fcFact(name) {
+        return root.vehicle && fcLoader.item && root.vehicle.parameterManager.parametersReady
+               ? fcLoader.item.controller.getParameterFact(-1, name, false) : null
+    }
+
+    component Section: Text { color: "#6cc4ff"; font.pixelSize: 18; font.bold: true; Layout.topMargin: 12 }
+
+    MouseArea { anchors.fill: parent; onClicked: root.closed() }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width:  Math.min(parent.width - 40, 760)
+        height: parent.height - 60
+        radius: 10
+        color:  "#f00d0f11"
+        border.color: "#5b5f63"
+        MouseArea { anchors.fill: parent }   // swallow clicks
+
+        Text { x: 20; y: 16; text: qsTr("Налаштування"); color: "#ffffff"; font.pixelSize: 22; font.bold: true }
+        Rectangle {
+            x: parent.width - 60; y: 10; width: 44; height: 44; radius: 6; color: "#24282c"
+            Text { anchors.centerIn: parent; text: "✕"; color: "#ffffff"; font.pixelSize: 22 }
+            MouseArea { anchors.fill: parent; onClicked: root.closed() }
+        }
+
+        Flickable {
+            x: 20; y: 64
+            width: parent.width - 40; height: parent.height - 80
+            contentHeight: col.implicitHeight
+            clip: true
+
+            ColumnLayout {
+                id: col
+                width: parent.width
+                spacing: 6
+
+                Section { text: qsTr("Stab-K (параметри на Pi)") }
+                Text {
+                    visible: !root.stabK || !root.stabK.settingsLoaded
+                    color: "#c9ced3"; font.pixelSize: 14
+                    text: root.stabK && root.stabK.connected ? qsTr("Завантаження…") : qsTr("Немає зв'язку зі Stab-K")
+                }
+                Repeater {
+                    model: root.stabK ? root.stabK.settings : []
+                    NumRow {
+                        label: modelData.label; value: modelData.value; step: modelData.step
+                        min: modelData.min; max: modelData.max; decimals: modelData.decimals
+                        units: modelData.units; isSwitch: modelData.isSwitch; pending: modelData.pending
+                        onChanged: (v) => root.stabK.setSetting(modelData.name, v)
+                    }
+                }
+                Rectangle {
+                    Layout.preferredWidth: 220; Layout.preferredHeight: 36; radius: 6; color: "#24282c"; border.color: "#5b5f63"
+                    visible: root.stabK && root.stabK.connected
+                    Text { anchors.centerIn: parent; text: qsTr("Перечитати з Pi"); color: "#ffffff"; font.pixelSize: 14 }
+                    MouseArea { anchors.fill: parent; onClicked: root.stabK.requestSettings() }
+                }
+
+                Section { text: qsTr("Камера O3 для міток на відео") }
+                NumRow { label: qsTr("Горизонтальний кут огляду"); value: root.nav.hfov; step: 1; min: 30; max: 170; units: "°"; onChanged: (v) => root.nav.hfov = v }
+                NumRow { label: qsTr("Канал серви нахилу (0 — фіксований кут)"); value: root.nav.tiltChannel; step: 1; min: 0; max: 16; onChanged: (v) => root.nav.tiltChannel = v }
+                NumRow { label: qsTr("PWM серви: камера в горизонт"); value: root.nav.tiltPwmLevel; step: 10; min: 800; max: 2200; visible: root.nav.tiltChannel > 0; onChanged: (v) => root.nav.tiltPwmLevel = v }
+                NumRow { label: qsTr("PWM серви: камера вниз −90°"); value: root.nav.tiltPwmDown; step: 10; min: 800; max: 2200; visible: root.nav.tiltChannel > 0; onChanged: (v) => root.nav.tiltPwmDown = v }
+                NumRow { label: qsTr("Фіксований нахил камери"); value: root.nav.fixedTilt; step: 1; min: -90; max: 30; units: "°"; visible: root.nav.tiltChannel === 0; onChanged: (v) => root.nav.fixedTilt = v }
+                NumRow { label: qsTr("Висота точки зльоту над рівнем моря"); value: root.nav.originAltAmsl; step: 5; min: -100; max: 3000; units: qsTr("м"); onChanged: (v) => root.nav.originAltAmsl = v }
+
+                Section { text: qsTr("Ефективність польоту (FR-22.1)") }
+                NumRow { label: qsTr("Злітна маса"); value: root.eff.massG; step: 50; min: 0; max: 20000; units: qsTr("г"); onChanged: (v) => root.eff.massG = v }
+                NumRow { label: qsTr("Максимальні оберти мотора (0 — за виходом)"); value: root.eff.maxRpm; step: 500; min: 0; max: 60000; onChanged: (v) => root.eff.maxRpm = v }
+                NumRow { label: qsTr("Межа зеленої зони навантаження"); value: root.eff.loadGreen; step: 5; min: 10; max: 95; units: "%"; onChanged: (v) => root.eff.loadGreen = v }
+                NumRow { label: qsTr("Межа жовтої зони навантаження"); value: root.eff.loadYellow; step: 5; min: 15; max: 100; units: "%"; onChanged: (v) => root.eff.loadYellow = v }
+                NumRow { label: qsTr("Ефективність: зелена від"); value: root.eff.effGreen; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effGreen = v }
+                NumRow { label: qsTr("Ефективність: жовта від"); value: root.eff.effYellow; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effYellow = v }
+                Text { color: "#e8e8e8"; font.pixelSize: 15; text: qsTr("Паспорт пари мотор+пропелер, на один мотор: тяга_г:г/Вт; …") }
+                Rectangle {
+                    Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 6; color: "#24282c"; border.color: "#5b5f63"
+                    TextInput {
+                        anchors.fill: parent; anchors.margins: 8
+                        color: "#ffffff"; font.pixelSize: 15; clip: true
+                        text: root.eff.passport
+                        onEditingFinished: root.eff.passport = text
+                    }
+                }
+
+                Section { text: qsTr("Круїз-контроль (скрипт cruise.lua на польотнику)") }
+                Text {
+                    visible: !root.fcFact("CRZ_EXIT")
+                    color: "#c9ced3"; font.pixelSize: 14; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                    text: qsTr("Параметрів CRZ_* немає: скрипт не встановлено або SCR_ENABLE=0")
+                }
+                Repeater {
+                    model: [
+                        { n: "CRZ_EXIT",    l: qsTr("Вихід з гальмуванням"),            st: 1,   d: 0, u: "",      sw: true },
+                        { n: "CRZ_STK_DZ",  l: qsTr("Поріг руху стіка для виходу"),      st: 1,   d: 0, u: "%",     sw: false },
+                        { n: "CRZ_BRK_ANG", l: qsTr("Кут гальмування"),                  st: 1,   d: 0, u: "°",     sw: false },
+                        { n: "CRZ_BRK_T",   l: qsTr("Тривалість гальмування"),           st: 0.1, d: 1, u: qsTr("с"), sw: false },
+                        { n: "CRZ_PIT_MAX", l: qsTr("Максимальний кут тангажу круїзу"),  st: 1,   d: 0, u: "°",     sw: false }
+                    ]
+                    NumRow {
+                        readonly property var fact: root.fcFact(modelData.n)
+                        visible: fact !== null
+                        label: modelData.l; value: fact ? fact.rawValue : NaN; step: modelData.st
+                        decimals: modelData.d; units: modelData.u; isSwitch: modelData.sw
+                        onChanged: (v) => { if (fact) fact.rawValue = v }
+                    }
+                }
+                Item { Layout.preferredHeight: 20 }
+            }
+        }
+    }
+}

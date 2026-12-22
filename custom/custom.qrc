@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/Custom/qml">
+        <file alias="QGroundControl/FlyView/FlyViewCustomLayer.qml">src/FlyViewCustomLayer.qml</file>
+        <file alias="QGroundControl/FlyView/FlyViewWidgetLayer.qml">src/FlyViewWidgetLayer.qml</file>
+        <file alias="QGroundControl/FlyView/FlyView.qml">src/FlyView.qml</file>
+    </qresource>
+</RCC>

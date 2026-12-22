@@ -1,0 +1,92 @@
+#pragma once
+
+#include <QtQml/QQmlAbstractUrlInterceptor>
+
+#include "QGCCorePlugin.h"
+#include "QGCOptions.h"
+
+class CustomOptions;
+class CustomPlugin;
+class StabKController;
+class FlightEfficiency;
+class CruiseControl;
+class NavOverlay;
+class QQmlApplicationEngine;
+
+Q_DECLARE_LOGGING_CATEGORY(CustomLog)
+
+class CustomFlyViewOptions : public QGCFlyViewOptions
+{
+    Q_OBJECT
+
+public:
+    explicit CustomFlyViewOptions(CustomOptions *options, QObject *parent = nullptr);
+
+    /// Our own OSD strips replace the standard instrument panel
+    bool showInstrumentPanel() const final { return false; }
+    /// One vehicle only
+    bool showMultiVehicleList() const final { return false; }
+};
+
+class CustomOptions : public QGCOptions
+{
+    Q_OBJECT
+
+public:
+    explicit CustomOptions(CustomPlugin *plugin, QObject *parent = nullptr);
+
+    QGCFlyViewOptions *flyViewOptions() const final { return _flyViewOptions; }
+    bool multiVehicleEnabled() const final { return false; }
+
+private:
+    CustomFlyViewOptions *_flyViewOptions = nullptr;
+};
+
+class CustomPlugin : public QGCCorePlugin
+{
+    Q_OBJECT
+    Q_MOC_INCLUDE("StabKController.h")
+    Q_MOC_INCLUDE("FlightEfficiency.h")
+    Q_MOC_INCLUDE("CruiseControl.h")
+    Q_MOC_INCLUDE("NavOverlay.h")
+    Q_PROPERTY(StabKController  *stabK      READ stabK      CONSTANT)
+    Q_PROPERTY(FlightEfficiency *efficiency READ efficiency CONSTANT)
+    Q_PROPERTY(CruiseControl    *cruise     READ cruise     CONSTANT)
+    Q_PROPERTY(NavOverlay       *nav        READ nav        CONSTANT)
+    /// STABK_DEMO_BACKGROUND=/path/image.png: draws the image as fake video (demos, training, screenshots)
+    Q_PROPERTY(QString          demoBackground READ demoBackground CONSTANT)
+
+public:
+    explicit CustomPlugin(QObject *parent = nullptr);
+
+    static QGCCorePlugin *instance();
+
+    StabKController *stabK() const { return _stabK; }
+    FlightEfficiency *efficiency() const { return _efficiency; }
+    CruiseControl *cruise() const { return _cruise; }
+    NavOverlay *nav() const { return _nav; }
+    QString demoBackground() const;
+
+    QGCOptions *options() final { return _options; }
+    void adjustSettingMetaData(const QString &settingsGroup, FactMetaData &metaData, bool &userVisible) final;
+    bool mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message) final;
+    QQmlApplicationEngine *createQmlApplicationEngine(QObject *parent) final;
+    void destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine) final;
+
+private:
+    CustomOptions *_options = nullptr;
+    StabKController *_stabK = nullptr;
+    FlightEfficiency *_efficiency = nullptr;
+    CruiseControl *_cruise = nullptr;
+    NavOverlay *_nav = nullptr;
+    QQmlApplicationEngine *_qmlEngine = nullptr;
+    class CustomOverrideInterceptor *_urlInterceptor = nullptr;
+};
+
+/// Redirects qrc:/X to qrc:/Custom/X when an override exists (FlyViewCustomLayer.qml)
+class CustomOverrideInterceptor : public QQmlAbstractUrlInterceptor
+{
+public:
+    CustomOverrideInterceptor() = default;
+    QUrl intercept(const QUrl &url, QQmlAbstractUrlInterceptor::DataType type) final;
+};

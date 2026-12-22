@@ -1,0 +1,196 @@
+import QtQuick
+
+import QGroundControl
+import QGroundControl.Controls
+import QGroundControl.FlyView
+import QGroundControl.FlightMap
+
+import StabK.Controls
+
+// Stab-K GCS fly view overlay. Layout follows boards B/D of the GUI spec (1920-px board, scaled by osdScale):
+// top bar, battery forecast, heading tape with ДІМ, efficiency bar (left), Stab-K panel (top right, the
+// former camera PiP slot), O3 tilt scale (right), attitude + motors (bottom right), bottom bar.
+Item {
+    id: _root
+
+    property var parentToolInsets
+    property var totalToolInsets: _toolInsets
+    property var mapControl
+
+    readonly property real osdScale: Math.max(0.35, Math.min(width / 1920, height / 1140))
+    readonly property real s: osdScale
+
+    property var  _vehicle:   QGroundControl.multiVehicleManager.activeVehicle
+    property var  _stabK:     QGroundControl.corePlugin.stabK
+    property var  _eff:       QGroundControl.corePlugin.efficiency
+    property var  _cruise:    QGroundControl.corePlugin.cruise
+    property var  _nav:       QGroundControl.corePlugin.nav
+    property string _demoBg:  QGroundControl.corePlugin.demoBackground
+    property bool _videoMain: _demoBg !== "" || (mapControl && mapControl.pipState.state !== mapControl.pipState.fullState
+                                                 && QGroundControl.videoManager.hasVideo)
+
+    QGCToolInsets {
+        id:                     _toolInsets
+        leftEdgeTopInset:       Math.max(parentToolInsets.leftEdgeTopInset, efficiencyBar.x + efficiencyBar.width)
+        leftEdgeCenterInset:    leftEdgeTopInset
+        leftEdgeBottomInset:    parentToolInsets.leftEdgeBottomInset
+        rightEdgeTopInset:      _root.width - stabKPanel.x
+        rightEdgeCenterInset:   _root.width - tiltScale.x
+        rightEdgeBottomInset:   _root.width - motors.x
+        topEdgeLeftInset:       180 * s
+        topEdgeCenterInset:     180 * s
+        topEdgeRightInset:      180 * s
+        bottomEdgeLeftInset:    Math.max(parentToolInsets.bottomEdgeLeftInset, 60 * s)
+        bottomEdgeCenterInset:  60 * s
+        bottomEdgeRightInset:   _root.height - motors.y
+    }
+
+    // Demo / training: a still image in place of the O3 video
+    Image {
+        anchors.fill:   parent
+        visible:        _root._demoBg !== ""
+        source:         _root._demoBg
+        fillMode:       Image.PreserveAspectCrop
+    }
+
+    // Route points and ДІМ projected onto the video (under the strips)
+    VideoMarkers {
+        anchors.fill:   parent
+        visible:        _root._videoMain
+        s:              _root.s
+        nav:            _root._nav
+        topLimit:       180 * _root.s
+        bottomLimit:    _root.height - 60 * _root.s
+    }
+
+    FlightStrip {
+        anchors.fill:   parent
+        s:              _root.s
+        vehicle:        _root._vehicle
+        stabK:          _root._stabK
+        cruise:         _root._cruise
+        nav:            _root._nav
+        videoMain:      _root._videoMain
+        onCruiseEngage:    _root._cruise.engage()
+        onCruiseDisengage: _root._cruise.disengage()
+    }
+
+    EfficiencyBar {
+        id:     efficiencyBar
+        x:      Math.max(20 * _root.s, (_root.parentToolInsets ? _root.parentToolInsets.leftEdgeTopInset : 0) + 10 * _root.s)
+        y:      200 * _root.s
+        s:      _root.s
+        eff:    _root._eff
+    }
+
+    StabKPanel {
+        id:                 stabKPanel
+        width:              340
+        scale:              _root.s * 1.2
+        transformOrigin:    Item.TopRight
+        x:                  _root.width - width - 18 * _root.s
+        y:                  76 * _root.s
+        stabK:              _root._stabK
+        vehicleConnected:   !!_root._vehicle
+        armed:              _root._vehicle ? _root._vehicle.armed : false
+        onOpenSettings:     settings.visible = true
+        onPickTakeoff:      mapPick.mode = "takeoff"
+        onPickDrone:        mapPick.mode = "drone"
+    }
+
+    // FR-18: O3 tilt (from the tilt servo output or the fixed angle in settings), under the Stab-K panel
+    Item {
+        id:     tiltScale
+        x:      1700 * _root.s
+        y:      stabKPanel.y + stabKPanel.height * stabKPanel.scale + 16 * _root.s
+        width:  200 * _root.s
+        height: 290 * _root.s
+        readonly property real tilt: _root._nav ? _root._nav.cameraTilt : 0
+        function ty(a) { return (16 + (-a) / 90 * 230) * _root.s }
+        Rectangle { x: 112 * _root.s; y: tiltScale.ty(0); width: 3 * _root.s; height: 230 * _root.s; color: "#ffffff" }
+        Repeater {
+            model: [0, -45, -90]
+            Text {
+                x: 130 * _root.s; y: tiltScale.ty(modelData) - height / 2
+                text: modelData + "°"; color: "#eeeeee"; font.pixelSize: 16 * _root.s
+            }
+        }
+        Rectangle {
+            x: 104 * _root.s; y: tiltScale.ty(tiltScale.tilt) - height / 2
+            width: 20 * _root.s; height: width; radius: width / 2; color: "#4cc3ff"
+        }
+        Rectangle {
+            y: tiltScale.ty(tiltScale.tilt) - height / 2
+            width: tiltLbl.implicitWidth + 24 * _root.s; height: 40 * _root.s; radius: 8 * _root.s
+            color: "#e6141619"
+            Text { id: tiltLbl; anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 24 * _root.s; font.bold: true; text: Math.round(tiltScale.tilt) + "°" }
+        }
+        Text {
+            x: 40 * _root.s; y: 256 * _root.s; color: "#e8e8e8"; font.pixelSize: 15 * _root.s
+            text: _root._nav && _root._nav.tiltChannel > 0 ? qsTr("нахил O3") : qsTr("нахил O3 (заданий)")
+        }
+    }
+
+    MotorsPanel {
+        id:                     motors
+        anchors.right:          parent.right
+        anchors.rightMargin:    25 * _root.s
+        anchors.bottom:         parent.bottom
+        anchors.bottomMargin:   86 * _root.s
+        s:                      _root.s
+        vehicle:                _root._vehicle
+        eff:                    _root._eff
+    }
+
+    StabKAlert {
+        anchors.horizontalCenter:   parent.horizontalCenter
+        y:                          196 * _root.s
+        s:                          _root.s
+        vehicle:                    _root._vehicle
+        stabK:                      _root._stabK
+        cruise:                     _root._cruise
+    }
+
+    // Short confirmations / errors from commands (FR-88)
+    Rectangle {
+        id: toast
+        property string text: ""
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 270 * _root.s
+        visible: text !== ""
+        width: toastLbl.implicitWidth + 40 * _root.s; height: toastLbl.implicitHeight + 20 * _root.s
+        radius: 8 * _root.s; color: "#e6191c1f"; border.color: "#5b5f63"
+        Text { id: toastLbl; anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 20 * _root.s; text: toast.text }
+        Timer { id: toastTimer; interval: 3500; onTriggered: toast.text = "" }
+        function show(t) { if (t) { text = t; toastTimer.restart() } }
+    }
+    Connections { target: _root._stabK;  function onLastMessageChanged() { toast.show(_root._stabK.lastMessage) } }
+    Connections { target: _root._nav;    function onLastMessageChanged() { toast.show(_root._nav.lastMessage) } }
+    Connections { target: _root._cruise; function onChanged() { if (_root._cruise.lastMessage !== toast.text && _root._cruise.lastMessage !== "") toast.show(_root._cruise.lastMessage) } }
+
+    MapPickOverlay {
+        id:             mapPick
+        anchors.fill:   parent
+        s:              _root.s
+        mapControl:     _root.mapControl
+        onPicked: (mode, coord) => {
+            if (!coord || !coord.isValid) return
+            if (mode === "takeoff") {
+                _root._nav.setTakeoffPoint(coord.latitude, coord.longitude)
+            } else if (mode === "drone") {
+                _root._stabK.setDronePosition(coord.latitude, coord.longitude)
+            }
+        }
+    }
+
+    StabKSettingsDialog {
+        id:             settings
+        anchors.fill:   parent
+        visible:        false
+        stabK:          _root._stabK
+        nav:            _root._nav
+        eff:            _root._eff
+        vehicle:        _root._vehicle
+        onClosed:       visible = false
+    }
+}

@@ -1,0 +1,43 @@
+import QtQuick
+
+// Critical warnings in the centre (GUI rule: noticed within 2 s). Stab-K lost, Pi silent, cruise exit.
+Rectangle {
+    id: root
+    property real s: 1
+    property var  vehicle
+    property var  stabK
+    property var  cruise
+
+    readonly property bool _posMode: vehicle && (vehicle.flightMode === "Position Hold" || vehicle.flightMode === "Loiter"
+                                                 || vehicle.flightMode === "PosHold" || vehicle.flightMode === "Auto"
+                                                 || vehicle.flightMode === "RTL")
+    readonly property string _text: {
+        if (!vehicle) return ""
+        if (stabK && stabK.positionEnabled && stabK.state === 4) return qsTr("STAB-K: прив'язку втрачено — позиція не передається, польотник перейде в AltHold")
+        if (stabK && !stabK.connected && vehicle.armed) return qsTr("STAB-K: немає зв'язку з Pi")
+        if (stabK && stabK.ffcFreeze && stabK.sendingPosition) return qsTr("STAB-K: калібрування тепловізора")
+        if (_posMode && stabK && !stabK.sendingPosition && vehicle.armed) return qsTr("Режим %1 без позиції Stab-K").arg(vehicle.flightMode)
+        if (cruise && cruise.state === 2) return qsTr("КРУЇЗ: вихід")
+        return ""
+    }
+    readonly property bool _critical: stabK && ((stabK.positionEnabled && stabK.state === 4) || (!stabK.connected && vehicle && vehicle.armed))
+
+    visible: _text !== ""
+    width:   lbl.implicitWidth + 48 * s
+    height:  lbl.implicitHeight + 24 * s
+    radius:  8 * s
+    color:   _critical ? "#b4232a" : "#8a6a10"
+
+    SequentialAnimation on opacity {
+        running: root.visible && root._critical
+        loops: Animation.Infinite
+        NumberAnimation { to: 0.55; duration: 450 }
+        NumberAnimation { to: 1.0; duration: 450 }
+    }
+    Text {
+        id: lbl
+        anchors.centerIn: parent
+        color: "#ffffff"; font.pixelSize: 24 * root.s; font.bold: true
+        text: root._text
+    }
+}

@@ -1,0 +1,287 @@
+import QtQuick
+
+import QGroundControl
+
+// Board B/D: top status bar, battery forecast bar, heading tape with "ДІМ", reticle, bottom bar.
+// Sizes are in board pixels (1920 wide) multiplied by s.
+Item {
+    id: root
+
+    property real s: 1
+    property var  vehicle
+    property var  stabK
+    property var  cruise
+    property var  nav
+    property bool videoMain: false
+    signal cruiseEngage()
+    signal cruiseDisengage()
+
+    readonly property color barColor:  "#0d0f11"
+    readonly property color chipColor: "#191c1f"
+    readonly property color green:     "#3fc173"
+    readonly property color yellow:    "#f4c430"
+    readonly property color red:       "#e5484d"
+    readonly property color blue:      "#6cc4ff"
+
+    readonly property var  _bat:      vehicle && vehicle.batteries.count > 0 ? vehicle.batteries.get(0) : null
+    readonly property real _volt:     _bat ? _bat.voltage.rawValue : NaN
+    readonly property real _pct:      _bat ? _bat.percentRemaining.rawValue : NaN
+    readonly property real _tRemain:  _bat ? _bat.timeRemaining.rawValue : NaN
+    readonly property int  _cells:    isNaN(_volt) ? 0 : Math.max(1, Math.round(_volt / 3.85))
+    readonly property real _heading:  vehicle ? vehicle.heading.rawValue : 0
+    readonly property real _homeHdg:  vehicle ? vehicle.headingToHome.rawValue : NaN
+    readonly property real _homeDist: vehicle ? vehicle.distanceToHome.rawValue : NaN
+    readonly property real _tHome:    vehicle ? vehicle.timeToHome.rawValue : NaN
+
+    function fmtTime(sec) {
+        if (isNaN(sec) || sec < 0) return "--:--"
+        var m = Math.floor(sec / 60), ss = Math.floor(sec % 60)
+        return (m < 10 ? "0" : "") + m + ":" + (ss < 10 ? "0" : "") + ss
+    }
+    function fmtDist(m) {
+        if (isNaN(m)) return "—"
+        return m >= 1000 ? (m / 1000).toFixed(1) + " км" : Math.round(m) + " м"
+    }
+    function norm(a) { a = a % 360; return a < 0 ? a + 360 : a }
+
+    // ---------------- top bar ----------------
+    Rectangle {
+        id:     topBar
+        width:  parent.width
+        height: 60 * root.s
+        color:  root.barColor
+
+        Row {
+            anchors.left:           parent.left
+            anchors.leftMargin:     16 * root.s
+            anchors.verticalCenter: parent.verticalCenter
+            spacing:                10 * root.s
+
+            OsdChip { s: root.s; text: root.vehicle ? root.vehicle.flightMode : "—"; textColor: root.blue }       // FR-12
+            OsdChip { s: root.s;                                                                                   // FR-12
+                text: root.vehicle && root.vehicle.armed ? "ARM" : "DISARM"
+                dot:  root.vehicle && root.vehicle.armed ? root.green : "#8b9096"
+            }
+            OsdChip { s: root.s;                                                                                   // FR-90..93
+                id:      cruiseChip
+                visible: root.cruise && root.cruise.scriptPresent
+                text:    root.cruise && root.cruise.state === 1
+                         ? qsTr("КРУЇЗ %1° · %2 м").arg(Math.round(root.cruise.pitch) || 0).arg(Math.round(root.cruise.altitude))
+                         : (root.cruise && root.cruise.state === 2 ? qsTr("КРУЇЗ · вихід") : qsTr("КРУЇЗ"))
+                dot:     root.cruise && root.cruise.state > 0 ? root.yellow : "transparent"
+                color:   cruiseArea.pressed ? "#2b3035" : root.chipColor
+                Rectangle {
+                    anchors.left: parent.left; anchors.bottom: parent.bottom
+                    height: 4 * root.s; radius: 2 * root.s; color: root.yellow
+                    width: parent.width * cruiseHold.progress
+                }
+                QtObject { id: cruiseHold; property real progress: 0 }
+                NumberAnimation {
+                    id: cruiseAnim; target: cruiseHold; property: "progress"; from: 0; to: 1; duration: 800
+                    onFinished: if (cruiseArea.pressed) { cruiseHold.progress = 0; root.cruiseEngage() }
+                }
+                MouseArea {
+                    id: cruiseArea
+                    anchors.fill: parent
+                    onPressed: { if (root.cruise.state === 0) cruiseAnim.restart() }
+                    onReleased: {
+                        if (root.cruise.state > 0) root.cruiseDisengage()
+                        cruiseAnim.stop(); cruiseHold.progress = 0
+                    }
+                }
+            }
+        }
+
+        Row {
+            anchors.horizontalCenter:   parent.horizontalCenter
+            anchors.verticalCenter:     parent.verticalCenter
+            spacing:                    10 * root.s
+
+            OsdChip { s: root.s;                                                                                   // FR-04
+                property int rssi: root.vehicle ? root.vehicle.rcRSSI.rawValue : 255
+                text: rssi >= 0 && rssi <= 100 ? qsTr("ELRS · %1%").arg(rssi) : qsTr("ELRS · —")
+                dot:  rssi > 60 && rssi <= 100 ? root.green : (rssi > 30 && rssi <= 100 ? root.yellow : root.red)
+            }
+            OsdChip { s: root.s;                                                                                   // FR-19
+                text: root.stabK && root.stabK.sendingPosition && !isNaN(root.stabK.hAcc)
+                      ? qsTr("НАВ ±%1 м").arg(root.stabK.hAcc.toFixed(1)) : qsTr("НАВ —")
+                dot:  root.stabK && root.stabK.sendingPosition ? root.green
+                      : (root.stabK && root.stabK.connected ? root.yellow : root.red)
+            }
+            OsdChip { s: root.s;                                                                                   // GPS on the Pi: hint only
+                visible: root.stabK && root.stabK.gpsReported
+                text: !root.stabK ? "GPS" : root.stabK.gpsState === 1 ? qsTr("GPS узгоджено")
+                      : root.stabK.gpsState === 2 ? qsTr("GPS ПІДОЗРА") : root.stabK.gpsState === 3 ? qsTr("GPS не перевірено") : qsTr("GPS немає")
+                dot:  !root.stabK ? "transparent" : root.stabK.gpsState === 1 ? root.green
+                      : root.stabK.gpsState === 2 ? root.red : root.yellow
+            }
+            OsdChip { s: root.s;                                                                                   // FR-19.1 (was ОПІР)
+                text: "STAB-K"
+                dot:  !root.stabK || !root.stabK.connected ? root.red
+                      : (root.stabK.state === 3 ? root.green : (root.stabK.state === 2 || root.stabK.state === 0 ? root.yellow : root.red))
+            }
+        }
+
+        Row {
+            anchors.right:          parent.right
+            anchors.rightMargin:    16 * root.s
+            anchors.verticalCenter: parent.verticalCenter
+            spacing:                10 * root.s
+
+            OsdChip { s: root.s;                                                                                   // FR-03
+                text: root.fmtTime(root.vehicle && root.nav ? root.nav.flightTime : NaN)
+                dot:  root.vehicle && root.vehicle.armed ? root.red : "transparent"
+            }
+            OsdChip { s: root.s;                                                                                   // FR-01, FR-01.1
+                text: (isNaN(root._pct) ? "—" : Math.round(root._pct) + "%")
+                      + " · " + (isNaN(root._volt) ? "—" : root._volt.toFixed(1) + " В")
+                      + (root._cells > 0 ? " (" + (root._volt / root._cells).toFixed(2) + ")" : "")
+                      + (isNaN(root._tRemain) || root._tRemain <= 0 ? "" : " · " + Math.round(root._tRemain / 60) + " хв")
+                dot:  isNaN(root._pct) ? "transparent" : (root._pct > 30 ? root.green : (root._pct > 15 ? root.yellow : root.red))
+            }
+        }
+    }
+
+    // FR-22: battery forecast. Green = remaining, yellow mark = needed to return home, red mark = 20 %
+    Rectangle {
+        id:     batBar
+        anchors.top: topBar.bottom
+        width:  parent.width
+        height: 8 * root.s
+        color:  "#3a3d40"
+        Rectangle {
+            height: parent.height
+            width:  isNaN(root._pct) ? 0 : parent.width * Math.max(0, Math.min(1, root._pct / 100))
+            color:  root._pct > 30 ? root.green : (root._pct > 15 ? root.yellow : root.red)
+        }
+        Rectangle { x: parent.width * 0.2; y: -4 * root.s; width: 4 * root.s; height: 16 * root.s; color: root.red }
+        Rectangle {
+            readonly property real need: (!isNaN(root._tHome) && root._tRemain > 0 && root._pct > 0)
+                                         ? root._tHome * root._pct / root._tRemain : NaN
+            visible: !isNaN(need)
+            x: parent.width * Math.min(1, (20 + (isNaN(need) ? 0 : need)) / 100)
+            y: -4 * root.s; width: 4 * root.s; height: 16 * root.s; color: root.yellow
+        }
+    }
+
+    // ---------------- heading tape (FR-10) with home marker (FR-07) ----------------
+    Rectangle {   // backing: keeps the tape readable over bright sky
+        anchors.horizontalCenter: tape.horizontalCenter
+        y: tape.y - 6 * root.s
+        width: tape.width + 40 * root.s
+        height: 104 * root.s
+        radius: 8 * root.s
+        color: "#59000000"
+    }
+    Item {
+        id:                         tape
+        anchors.top:                batBar.bottom
+        anchors.topMargin:          12 * root.s
+        anchors.horizontalCenter:   parent.horizontalCenter
+        width:                      920 * root.s
+        height:                     50 * root.s
+        clip:                       true
+        readonly property real span: 120
+        readonly property real pxPerDeg: width / span
+
+        Repeater {
+            model: 49
+            Item {
+                readonly property real deg: Math.round(root._heading / 5) * 5 + (index - 24) * 5
+                readonly property real xx:  tape.width / 2 + (deg - root._heading) * tape.pxPerDeg
+                x: xx; y: 0
+                Rectangle {
+                    width: 2 * root.s
+                    height: (parent.deg % 15 === 0) ? 18 * root.s : 10 * root.s
+                    color: "#ffffff"
+                }
+                Text {
+                    visible: parent.deg % 15 === 0
+                    y: 20 * root.s
+                    anchors.horizontalCenter: parent.left
+                    color: "#ffffff"
+                    font.pixelSize: 19 * root.s
+                    text: {
+                        var d = root.norm(parent.deg)
+                        return d === 0 ? "N" : d === 90 ? "E" : d === 180 ? "S" : d === 270 ? "W" : d.toFixed(0)
+                    }
+                }
+            }
+        }
+    }
+    Rectangle {
+        anchors.horizontalCenter:   tape.horizontalCenter
+        anchors.top:                tape.top
+        anchors.topMargin:          22 * root.s
+        width:  96 * root.s; height: 40 * root.s; radius: 8 * root.s
+        color:  "#e6141619"
+        Text {
+            anchors.centerIn: parent
+            color: "#ffffff"; font.pixelSize: 27 * root.s; font.bold: true
+            text: Math.round(root.norm(root._heading)) + "°"
+        }
+    }
+    Text {                                                                                           // FR-07
+        visible:                    !isNaN(root._homeHdg)
+        anchors.left:               tape.left
+        anchors.leftMargin:         26 * root.s
+        anchors.top:                tape.bottom
+        anchors.topMargin:          4 * root.s
+        color:                      root.yellow
+        font.pixelSize:             20 * root.s
+        font.bold:                  true
+        readonly property real rel: ((root._homeHdg - root._heading + 540) % 360) - 180
+        text: (rel < -3 ? "◀ " : "") + qsTr("ДІМ %1°").arg(Math.round(root.norm(root._homeHdg))) + (rel > 3 ? " ▶" : "")
+    }
+
+    // ---------------- reticle «Хрест» (FR-26) ----------------
+    Item {
+        visible:            root.videoMain
+        anchors.centerIn:   parent
+        width: 84 * root.s; height: 84 * root.s
+        Rectangle { x: 0;               y: parent.height / 2 - 1.5 * root.s; width: 32 * root.s; height: 3 * root.s; color: "#ffffff" }
+        Rectangle { x: 52 * root.s;     y: parent.height / 2 - 1.5 * root.s; width: 32 * root.s; height: 3 * root.s; color: "#ffffff" }
+        Rectangle { y: 0;               x: parent.width / 2 - 1.5 * root.s;  height: 32 * root.s; width: 3 * root.s; color: "#ffffff" }
+        Rectangle { y: 52 * root.s;     x: parent.width / 2 - 1.5 * root.s;  height: 32 * root.s; width: 3 * root.s; color: "#ffffff" }
+    }
+
+    // ---------------- bottom bar (FR-05, 06, 07, 03) ----------------
+    Rectangle {
+        id:             bottomBar
+        anchors.bottom: parent.bottom
+        width:          parent.width
+        height:         60 * root.s
+        color:          root.barColor
+
+        Row {
+            anchors.left:           parent.left
+            anchors.leftMargin:     20 * root.s
+            anchors.verticalCenter: parent.verticalCenter
+            spacing:                36 * root.s
+
+            OsdValue { s: root.s;
+                readonly property real vs: root.vehicle ? root.vehicle.climbRate.rawValue : 0
+                label: qsTr("ВИС"); value: root.vehicle ? root.vehicle.altitudeRelative.rawValue.toFixed(1) : "—"
+                unit:  qsTr("м ") + (vs >= 0 ? "▲" : "▼") + Math.abs(vs).toFixed(1)
+            }
+            OsdValue { s: root.s; label: qsTr("ШВ"); value: root.vehicle ? root.vehicle.groundSpeed.rawValue.toFixed(1) : "—"; unit: qsTr("м/с") }
+            OsdValue { s: root.s;
+                label: qsTr("ДОДОМУ")
+                value: isNaN(root._homeDist) ? "—" : (root._homeDist >= 1000 ? "~" + (root._homeDist / 1000).toFixed(1) : "~" + Math.round(root._homeDist))
+                unit:  (isNaN(root._homeDist) ? "" : (root._homeDist >= 1000 ? qsTr("км") : qsTr("м")))
+                       + (root.stabK && !isNaN(root.stabK.hAcc) ? " ±" + root.stabK.hAcc.toFixed(1) + qsTr(" м") : "")
+            }
+            OsdValue { s: root.s; label: qsTr("ЧАС"); value: Qt.formatTime(clock.now, "hh:mm"); unit: "" }
+        }
+        Text {                                                                                       // FR-25
+            anchors.right:          parent.right
+            anchors.rightMargin:    20 * root.s
+            anchors.verticalCenter: parent.verticalCenter
+            color:                  "#c9ced3"
+            font.pixelSize:         17 * root.s
+            text:                   qsTr("Утримати: КРУЇЗ, позиція Stab-K · Esc — скасувати вибір на мапі")
+        }
+    }
+    QtObject { id: clock; property date now: new Date() }
+    Timer { interval: 1000; running: true; repeat: true; onTriggered: clock.now = new Date() }
+}

@@ -12,6 +12,7 @@ Item {
     property var  stabK
     property var  cruise
     property var  nav
+    property var  power
     property bool videoMain: false
     signal cruiseEngage()
     signal cruiseDisengage()
@@ -24,10 +25,12 @@ Item {
     readonly property color blue:      "#6cc4ff"
 
     readonly property var  _bat:      vehicle && vehicle.batteries.count > 0 ? vehicle.batteries.get(0) : null
-    readonly property real _volt:     _bat ? _bat.voltage.rawValue : NaN
-    readonly property real _pct:      _bat ? _bat.percentRemaining.rawValue : NaN
-    readonly property real _tRemain:  _bat ? _bat.timeRemaining.rawValue : NaN
-    readonly property int  _cells:    isNaN(_volt) ? 0 : Math.max(1, Math.round(_volt / 3.85))
+    // Charge, cells and minutes come from PowerLink: ArduPilot's own percentage assumes a full pack at power-on
+    readonly property real _volt:     power && !isNaN(power.voltage) ? power.voltage : (_bat ? _bat.voltage.rawValue : NaN)
+    readonly property real _pct:      power ? power.percent : NaN
+    readonly property bool _pctRough: power ? power.percentFromVoltage : true
+    readonly property real _tRemain:  power && !isNaN(power.minutesLeft) ? power.minutesLeft * 60 : NaN
+    readonly property int  _cells:    power ? power.cells : 0
     readonly property real _heading:  vehicle ? vehicle.heading.rawValue : 0
     readonly property real _homeHdg:  vehicle ? vehicle.headingToHome.rawValue : NaN
     readonly property real _homeDist: vehicle ? vehicle.distanceToHome.rawValue : NaN
@@ -98,7 +101,7 @@ Item {
             spacing:                    10 * root.s
 
             OsdChip { s: root.s;                                                                                   // FR-04
-                property int rssi: root.vehicle ? root.vehicle.rcRSSI.rawValue : 255
+                property int rssi: root.power ? root.power.rssiPct : -1
                 text: rssi >= 0 && rssi <= 100 ? qsTr("ELRS · %1%").arg(rssi) : qsTr("ELRS · —")
                 dot:  rssi > 60 && rssi <= 100 ? root.green : (rssi > 30 && rssi <= 100 ? root.yellow : root.red)
             }
@@ -133,7 +136,7 @@ Item {
                 dot:  root.vehicle && root.vehicle.armed ? root.red : "transparent"
             }
             OsdChip { s: root.s;                                                                                   // FR-01, FR-01.1
-                text: (isNaN(root._pct) ? "—" : Math.round(root._pct) + "%")
+                text: (isNaN(root._pct) ? "—" : (root._pctRough ? "~" : "") + Math.round(root._pct) + "%")
                       + " · " + (isNaN(root._volt) ? "—" : root._volt.toFixed(1) + " В")
                       + (root._cells > 0 ? " (" + (root._volt / root._cells).toFixed(2) + ")" : "")
                       + (isNaN(root._tRemain) || root._tRemain <= 0 ? "" : " · " + Math.round(root._tRemain / 60) + " хв")

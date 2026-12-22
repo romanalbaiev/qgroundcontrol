@@ -3,6 +3,7 @@
 #include "FlightEfficiency.h"
 #include "CruiseControl.h"
 #include "NavOverlay.h"
+#include "PowerLink.h"
 #include "MultiVehicleManager.h"
 
 #include "AppSettings.h"
@@ -37,11 +38,14 @@ CustomPlugin::CustomPlugin(QObject *parent)
     , _efficiency(new FlightEfficiency(this))
     , _cruise(new CruiseControl(this))
     , _nav(new NavOverlay(this))
+    , _power(new PowerLink(this))
 {
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _cruise, &CruiseControl::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _nav, &NavOverlay::setVehicle);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
+                   _power, &PowerLink::setVehicle);
 }
 
 QString CustomPlugin::demoBackground() const
@@ -85,6 +89,7 @@ bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const m
     _efficiency->handleMessage(vehicle, message);
     _cruise->handleMessage(vehicle, message);
     _nav->handleMessage(vehicle, message);
+    _power->handleMessage(vehicle, message);
     return _stabK->handleMessage(vehicle, message);
 }
 

@@ -25,6 +25,7 @@ Item {
     property var  _eff:       QGroundControl.corePlugin.efficiency
     property var  _cruise:    QGroundControl.corePlugin.cruise
     property var  _nav:       QGroundControl.corePlugin.nav
+    property var  _power:     QGroundControl.corePlugin.power
     property string _demoBg:  QGroundControl.corePlugin.demoBackground
     property bool _videoMain: _demoBg !== "" || (mapControl && mapControl.pipState.state !== mapControl.pipState.fullState
                                                  && QGroundControl.videoManager.hasVideo)
@@ -70,6 +71,7 @@ Item {
         stabK:          _root._stabK
         cruise:         _root._cruise
         nav:            _root._nav
+        power:          _root._power
         videoMain:      _root._videoMain
         onCruiseEngage:    _root._cruise.engage()
         onCruiseDisengage: _root._cruise.disengage()

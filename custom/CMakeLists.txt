@@ -48,6 +48,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/CruiseControl.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/NavOverlay.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/NavOverlay.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/PowerLink.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/PowerLink.h
     CACHE INTERNAL "" FORCE
 )
 

@@ -16,6 +16,10 @@ set(STABK_QML
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/StabKPanel.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/StabKSettingsDialog.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/StabKAlert.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/WarningBar.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/PreflightPanel.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/DiagPanel.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/ChoiceRow.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/HoldButton.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/FlightStrip.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/VideoMarkers.qml
@@ -50,6 +54,10 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/NavOverlay.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/PowerLink.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/PowerLink.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/GcsOptions.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/GcsOptions.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FlightHealth.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FlightHealth.h
     CACHE INTERNAL "" FORCE
 )
 

@@ -13,9 +13,16 @@ Item {
     property var  cruise
     property var  nav
     property var  power
+    property var  health
+    property var  ui
     property bool videoMain: false
     signal cruiseEngage()
     signal cruiseDisengage()
+    signal openPreflight()
+    signal openDiag()
+
+    // Telemetry older than the stale limit: values are dimmed, the warning bar says how old
+    readonly property real _dataOpacity: health && health.stale ? 0.4 : 1.0
 
     readonly property color barColor:  "#0d0f11"
     readonly property color chipColor: "#191c1f"
@@ -99,6 +106,7 @@ Item {
             anchors.horizontalCenter:   parent.horizontalCenter
             anchors.verticalCenter:     parent.verticalCenter
             spacing:                    10 * root.s
+            opacity:                    root._dataOpacity
 
             OsdChip { s: root.s;                                                                                   // FR-04
                 property int rssi: root.power ? root.power.rssiPct : -1
@@ -106,10 +114,13 @@ Item {
                 dot:  rssi > 60 && rssi <= 100 ? root.green : (rssi > 30 && rssi <= 100 ? root.yellow : root.red)
             }
             OsdChip { s: root.s;                                                                                   // FR-19
-                text: root.stabK && root.stabK.sendingPosition && !isNaN(root.stabK.hAcc)
-                      ? qsTr("НАВ ±%1 м").arg(root.stabK.hAcc.toFixed(1)) : qsTr("НАВ —")
-                dot:  root.stabK && root.stabK.sendingPosition ? root.green
-                      : (root.stabK && root.stabK.connected ? root.yellow : root.red)
+                // position error from Stab-K · heading source (compass / gyro only) · EKF attitude
+                readonly property bool posOk:   root.stabK && root.stabK.sendingPosition && !isNaN(root.stabK.hAcc)
+                readonly property bool magOk:   root.health && root.health.magHealthy
+                readonly property bool ekfBad:  root.health && root.health.ekfKnown && !root.health.ekfAttitude
+                text: (posOk ? qsTr("НАВ ±%1 м").arg(root.stabK.hAcc.toFixed(1)) : qsTr("НАВ —"))
+                      + " · " + (root.health ? root.health.headingSource : "—")
+                dot:  ekfBad ? root.red : (posOk && magOk ? root.green : root.yellow)
             }
             OsdChip { s: root.s;                                                                                   // GPS on the Pi: hint only
                 visible: root.stabK && root.stabK.gpsReported
@@ -130,6 +141,7 @@ Item {
             anchors.rightMargin:    16 * root.s
             anchors.verticalCenter: parent.verticalCenter
             spacing:                10 * root.s
+            opacity:                root._dataOpacity
 
             OsdChip { s: root.s;                                                                                   // FR-03
                 text: root.fmtTime(root.vehicle && root.nav ? root.nav.flightTime : NaN)
@@ -238,14 +250,19 @@ Item {
     }
 
     // ---------------- reticle «Хрест» (FR-26) ----------------
+    // modes from settings: 0 «Хрест», 1 «Великий хрест», 2 «Вимкнено»
     Item {
-        visible:            root.videoMain
+        readonly property int  mode:  root.ui ? root.ui.reticleMode : 0
+        readonly property real k:     mode === 1 ? 2.5 : 1.0
+        visible:            root.videoMain && mode !== 2
         anchors.centerIn:   parent
-        width: 84 * root.s; height: 84 * root.s
-        Rectangle { x: 0;               y: parent.height / 2 - 1.5 * root.s; width: 32 * root.s; height: 3 * root.s; color: "#ffffff" }
-        Rectangle { x: 52 * root.s;     y: parent.height / 2 - 1.5 * root.s; width: 32 * root.s; height: 3 * root.s; color: "#ffffff" }
-        Rectangle { y: 0;               x: parent.width / 2 - 1.5 * root.s;  height: 32 * root.s; width: 3 * root.s; color: "#ffffff" }
-        Rectangle { y: 52 * root.s;     x: parent.width / 2 - 1.5 * root.s;  height: 32 * root.s; width: 3 * root.s; color: "#ffffff" }
+        width: 84 * root.s * k; height: width
+        readonly property real arm: 32 * root.s * k
+        readonly property real gap: width - 2 * arm
+        Rectangle { x: 0;                           y: parent.height / 2 - 1.5 * root.s; width: parent.arm; height: 3 * root.s; color: "#ffffff" }
+        Rectangle { x: parent.arm + parent.gap;     y: parent.height / 2 - 1.5 * root.s; width: parent.arm; height: 3 * root.s; color: "#ffffff" }
+        Rectangle { y: 0;                           x: parent.width / 2 - 1.5 * root.s;  height: parent.arm; width: 3 * root.s; color: "#ffffff" }
+        Rectangle { y: parent.arm + parent.gap;     x: parent.width / 2 - 1.5 * root.s;  height: parent.arm; width: 3 * root.s; color: "#ffffff" }
     }
 
     // ---------------- bottom bar (FR-05, 06, 07, 03) ----------------
@@ -261,6 +278,7 @@ Item {
             anchors.leftMargin:     20 * root.s
             anchors.verticalCenter: parent.verticalCenter
             spacing:                36 * root.s
+            opacity:                root._dataOpacity
 
             OsdValue { s: root.s;
                 readonly property real vs: root.vehicle ? root.vehicle.climbRate.rawValue : 0
@@ -276,13 +294,30 @@ Item {
             }
             OsdValue { s: root.s; label: qsTr("ЧАС"); value: Qt.formatTime(clock.now, "hh:mm"); unit: "" }
         }
-        Text {                                                                                       // FR-25
+        Row {
             anchors.right:          parent.right
-            anchors.rightMargin:    20 * root.s
+            anchors.rightMargin:    12 * root.s
             anchors.verticalCenter: parent.verticalCenter
-            color:                  "#c9ced3"
-            font.pixelSize:         17 * root.s
-            text:                   qsTr("Утримати: КРУЇЗ, позиція Stab-K · Esc — скасувати вибір на мапі")
+            spacing:                10 * root.s
+            Text {                                                                                   // FR-25
+                anchors.verticalCenter: parent.verticalCenter
+                color:                  "#c9ced3"
+                font.pixelSize:         16 * root.s
+                text:                   qsTr("Утримати: КРУЇЗ, позиція Stab-K · Esc — скасувати вибір")
+            }
+            OsdChip {
+                s: root.s * 0.85; text: qsTr("ПЕРЕВІРКА")
+                dot: root.health && root.health.checks.some(c => c.state === 0) ? root.red : "transparent"
+                MouseArea { anchors.fill: parent; onClicked: root.openPreflight() }
+            }
+            OsdChip {
+                s: root.s * 0.85; text: qsTr("ДІАГН.")
+                MouseArea { anchors.fill: parent; onClicked: root.openDiag() }
+            }
+            OsdChip {
+                s: root.s * 0.85; text: root.ui && root.ui.showQgcToolbar ? qsTr("МЕНЮ ▲") : qsTr("МЕНЮ ▼")
+                MouseArea { anchors.fill: parent; onClicked: if (root.ui) root.ui.showQgcToolbar = !root.ui.showQgcToolbar }
+            }
         }
     }
     QtObject { id: clock; property date now: new Date() }

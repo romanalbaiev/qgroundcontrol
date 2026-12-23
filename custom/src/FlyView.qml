@@ -180,9 +180,11 @@ Item {
         }
     }
 
+    // Stab-K GCS: the QGC toolbar is hidden behind the OSD strip; «МЕНЮ» in the bottom bar shows it
     FlyViewToolBar {
         id:                 toolbar
         guidedValueSlider:  _guidedValueSlider
-        visible:            !QGroundControl.videoManager.fullScreen
+        visible:            !QGroundControl.videoManager.fullScreen && QGroundControl.corePlugin.ui.showQgcToolbar
+        height:             visible ? ScreenTools.toolbarHeight : 0
     }
 }

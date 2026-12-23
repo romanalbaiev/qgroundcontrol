@@ -12,6 +12,8 @@ class FlightEfficiency;
 class CruiseControl;
 class NavOverlay;
 class PowerLink;
+class GcsOptions;
+class FlightHealth;
 class QQmlApplicationEngine;
 
 Q_DECLARE_LOGGING_CATEGORY(CustomLog)
@@ -51,11 +53,15 @@ class CustomPlugin : public QGCCorePlugin
     Q_MOC_INCLUDE("CruiseControl.h")
     Q_MOC_INCLUDE("NavOverlay.h")
     Q_MOC_INCLUDE("PowerLink.h")
+    Q_MOC_INCLUDE("GcsOptions.h")
+    Q_MOC_INCLUDE("FlightHealth.h")
     Q_PROPERTY(StabKController  *stabK      READ stabK      CONSTANT)
     Q_PROPERTY(FlightEfficiency *efficiency READ efficiency CONSTANT)
     Q_PROPERTY(CruiseControl    *cruise     READ cruise     CONSTANT)
     Q_PROPERTY(NavOverlay       *nav        READ nav        CONSTANT)
     Q_PROPERTY(PowerLink        *power      READ power      CONSTANT)
+    Q_PROPERTY(GcsOptions       *ui         READ ui         CONSTANT)
+    Q_PROPERTY(FlightHealth     *health     READ health     CONSTANT)
     /// STABK_DEMO_BACKGROUND=/path/image.png: draws the image as fake video (demos, training, screenshots)
     Q_PROPERTY(QString          demoBackground READ demoBackground CONSTANT)
 
@@ -69,6 +75,8 @@ public:
     CruiseControl *cruise() const { return _cruise; }
     NavOverlay *nav() const { return _nav; }
     PowerLink *power() const { return _power; }
+    GcsOptions *ui() const { return _ui; }
+    FlightHealth *health() const { return _health; }
     QString demoBackground() const;
 
     QGCOptions *options() final { return _options; }
@@ -84,6 +92,8 @@ private:
     CruiseControl *_cruise = nullptr;
     NavOverlay *_nav = nullptr;
     PowerLink *_power = nullptr;
+    GcsOptions *_ui = nullptr;
+    FlightHealth *_health = nullptr;
     QQmlApplicationEngine *_qmlEngine = nullptr;
     class CustomOverrideInterceptor *_urlInterceptor = nullptr;
 };

@@ -11,6 +11,7 @@ Rectangle {
     property var nav
     property var eff
     property var vehicle
+    property var ui
     signal closed()
 
     color: "#99000000"
@@ -80,6 +81,28 @@ Rectangle {
                     Text { anchors.centerIn: parent; text: qsTr("Перечитати з Pi"); color: "#ffffff"; font.pixelSize: 14 }
                     MouseArea { anchors.fill: parent; onClicked: root.stabK.requestSettings() }
                 }
+
+                Section { text: qsTr("Інтерфейс і телеметрія") }
+                ChoiceRow {
+                    label: qsTr("Хто задає частоти телеметрії")
+                    choices: [qsTr("Авто: станція лише по USB"), qsTr("Завжди станція"), qsTr("Завжди польотник")]
+                    current: root.ui ? root.ui.streamPolicy : 0
+                    onPicked: (i) => root.ui.streamPolicy = i
+                }
+                Text {
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    text: qsTr("Зараз: %1. Через ELRS частоти має задавати польотник (MAVn_*): станція перевантажить канал ~3,9 кбіт/с.")
+                          .arg(root.ui ? root.ui.streamStatus : "—")
+                }
+                ChoiceRow {
+                    label: qsTr("Перехрестя (FR-26)")
+                    choices: [qsTr("Хрест"), qsTr("Великий хрест"), qsTr("Вимкнено")]
+                    current: root.ui ? root.ui.reticleMode : 0
+                    onPicked: (i) => root.ui.reticleMode = i
+                }
+                NumRow { label: qsTr("Масштаб OSD"); value: root.ui ? root.ui.osdScalePct : 100; step: 10; min: 60; max: 150; units: "%"; onChanged: (v) => root.ui.osdScalePct = v }
+                NumRow { label: qsTr("Дані вважаються застарілими через"); value: root.ui ? root.ui.staleSec : 3; step: 1; min: 1; max: 10; units: qsTr("с"); onChanged: (v) => root.ui.staleSec = v }
+                NumRow { label: qsTr("Показувати рядок QGroundControl (меню)"); isSwitch: true; value: root.ui && root.ui.showQgcToolbar ? 1 : 0; onChanged: (v) => root.ui.showQgcToolbar = v >= 0.5 }
 
                 Section { text: qsTr("Камера O3 для міток на відео") }
                 NumRow { label: qsTr("Горизонтальний кут огляду"); value: root.nav.hfov; step: 1; min: 30; max: 170; units: "°"; onChanged: (v) => root.nav.hfov = v }

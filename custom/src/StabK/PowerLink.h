@@ -23,6 +23,8 @@ class PowerLink : public QObject
     Q_PROPERTY(int    rssiPct     READ rssiPct     NOTIFY changed)   ///< 0..100, -1 = unknown
     Q_PROPERTY(double voltage     READ voltage     NOTIFY changed)   ///< V, NaN = unknown
     Q_PROPERTY(int    cells       READ cells       NOTIFY changed)   ///< 0 = unknown
+    Q_PROPERTY(double current     READ current     NOTIFY changed)   ///< A, NaN = no current sensor
+    Q_PROPERTY(double consumedMah READ consumedMah NOTIFY changed)   ///< mAh since FC power-on, NaN = unknown
     Q_PROPERTY(double cellVoltage READ cellVoltage NOTIFY changed)   ///< V per cell, NaN = unknown
     Q_PROPERTY(double percent     READ percent     NOTIFY changed)   ///< estimated charge, NaN = unknown
     Q_PROPERTY(bool   percentFromVoltage READ percentFromVoltage NOTIFY changed) ///< true: rough, from voltage only
@@ -34,6 +36,8 @@ public:
     int rssiPct() const { return _rssiPct; }
     double voltage() const { return _voltage; }
     int cells() const { return _cells; }
+    double current() const { return _currentA; }
+    double consumedMah() const { return _consumedMah; }
     double cellVoltage() const;
     double percent() const { return _percent; }
     bool percentFromVoltage() const { return _fromVoltage; }

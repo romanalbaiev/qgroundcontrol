@@ -4,6 +4,9 @@
 #include "CruiseControl.h"
 #include "NavOverlay.h"
 #include "PowerLink.h"
+#include "GcsOptions.h"
+#include "FlightHealth.h"
+#include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
 
 #include "AppSettings.h"
@@ -39,6 +42,8 @@ CustomPlugin::CustomPlugin(QObject *parent)
     , _cruise(new CruiseControl(this))
     , _nav(new NavOverlay(this))
     , _power(new PowerLink(this))
+    , _ui(new GcsOptions(this))
+    , _health(new FlightHealth(_power, _stabK, _ui, this))
 {
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _cruise, &CruiseControl::setVehicle);
@@ -46,6 +51,10 @@ CustomPlugin::CustomPlugin(QObject *parent)
                    _nav, &NavOverlay::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _power, &PowerLink::setVehicle);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
+                   _ui, &GcsOptions::setVehicle);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
+                   _health, &FlightHealth::setVehicle);
 }
 
 QString CustomPlugin::demoBackground() const
@@ -71,7 +80,13 @@ void CustomPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaD
             metaData.setRawDefaultValue(QGCMAVLink::VehicleClassMultiRotor);
             userVisible = false;
         }
-    } else if (settingsGroup == UnitsSettings::settingsGroup) {
+    }
+    if (metaData.name() == MavlinkSettings::apmStartMavlinkStreamsName) {
+        // Stream requests are made by GcsOptions, per link (not over ELRS)
+        metaData.setRawDefaultValue(false);
+        userVisible = false;
+    }
+    if (settingsGroup == UnitsSettings::settingsGroup) {
         // GUI requirements: speed in m/s, distances and altitude in metres
         if (metaData.name() == UnitsSettings::speedUnitsName) {
             metaData.setRawDefaultValue(UnitsSettings::SpeedUnitsMetersPerSecond);
@@ -90,6 +105,7 @@ bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const m
     _cruise->handleMessage(vehicle, message);
     _nav->handleMessage(vehicle, message);
     _power->handleMessage(vehicle, message);
+    _health->handleMessage(vehicle, message);
     return _stabK->handleMessage(vehicle, message);
 }
 

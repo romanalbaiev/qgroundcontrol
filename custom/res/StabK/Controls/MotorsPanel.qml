@@ -7,7 +7,7 @@ Rectangle {
     property var  vehicle
     property var  eff
 
-    width:  458 * s
+    width:  430 * s
     height: 230 * s
     radius: 8 * s
     color:  "#d90d0f11"
@@ -40,19 +40,20 @@ Rectangle {
         text: root.eff && root.eff.motorRpm.length > 0 ? qsTr("ОБЕРТИ · об/хв") : qsTr("ОБЕРТИ · вихід, %")
     }
     Row {
+        visible: root.eff && root.eff.available
         x: 246 * root.s; y: 46 * root.s
-        spacing: 22 * root.s
+        spacing: 35 * root.s
         Repeater {
             model: root.eff ? root.eff.motorOutputs : []
             Item {
-                width: 26 * root.s; height: 150 * root.s
+                width: 13 * root.s; height: 150 * root.s   // 50 % narrower than board B/D
                 readonly property real pct: isNaN(modelData) ? 0 : modelData
                 readonly property color col: !root.eff ? "#8b9096"
                                              : pct > root.eff.loadYellow ? "#e5484d"
                                              : pct > root.eff.loadGreen ? "#f4c430" : "#3fc173"
-                Rectangle { width: parent.width; height: 110 * root.s; radius: 3 * root.s; color: "#3a3d40" }
+                Rectangle { width: parent.width; height: 110 * root.s; radius: 2 * root.s; color: "#3a3d40" }
                 Rectangle {
-                    width: parent.width; radius: 3 * root.s; color: parent.col
+                    width: parent.width; radius: 2 * root.s; color: parent.col
                     height: 110 * root.s * parent.pct / 100
                     y: 110 * root.s - height
                 }

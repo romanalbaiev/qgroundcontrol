@@ -17,7 +17,7 @@ Item {
     property var totalToolInsets: _toolInsets
     property var mapControl
 
-    readonly property real osdScale: Math.max(0.35, Math.min(width / 1920, height / 1140))
+    readonly property real osdScale: Math.max(0.35, Math.min(width / 1920, height / 1140)) * (_ui ? _ui.osdScalePct / 100 : 1)
     readonly property real s: osdScale
 
     property var  _vehicle:   QGroundControl.multiVehicleManager.activeVehicle
@@ -26,6 +26,8 @@ Item {
     property var  _cruise:    QGroundControl.corePlugin.cruise
     property var  _nav:       QGroundControl.corePlugin.nav
     property var  _power:     QGroundControl.corePlugin.power
+    property var  _health:    QGroundControl.corePlugin.health
+    property var  _ui:        QGroundControl.corePlugin.ui
     property string _demoBg:  QGroundControl.corePlugin.demoBackground
     property bool _videoMain: _demoBg !== "" || (mapControl && mapControl.pipState.state !== mapControl.pipState.fullState
                                                  && QGroundControl.videoManager.hasVideo)
@@ -72,7 +74,11 @@ Item {
         cruise:         _root._cruise
         nav:            _root._nav
         power:          _root._power
+        health:         _root._health
+        ui:             _root._ui
         videoMain:      _root._videoMain
+        onOpenPreflight:   preflight.visible = true
+        onOpenDiag:        diag.visible = true
         onCruiseEngage:    _root._cruise.engage()
         onCruiseDisengage: _root._cruise.disengage()
     }
@@ -144,13 +150,23 @@ Item {
         eff:                    _root._eff
     }
 
-    StabKAlert {
+    // Critical and caution messages in the centre: FC/link warnings first, then Stab-K
+    Column {
         anchors.horizontalCenter:   parent.horizontalCenter
         y:                          196 * _root.s
-        s:                          _root.s
-        vehicle:                    _root._vehicle
-        stabK:                      _root._stabK
-        cruise:                     _root._cruise
+        spacing:                    8 * _root.s
+        WarningBar {
+            anchors.horizontalCenter: parent.horizontalCenter
+            s:      _root.s
+            health: _root._health
+        }
+        StabKAlert {
+            anchors.horizontalCenter: parent.horizontalCenter
+            s:                        _root.s
+            vehicle:                  _root._vehicle
+            stabK:                    _root._stabK
+            cruise:                   _root._cruise
+        }
     }
 
     // Short confirmations / errors from commands (FR-88)
@@ -158,7 +174,7 @@ Item {
         id: toast
         property string text: ""
         anchors.horizontalCenter: parent.horizontalCenter
-        y: 270 * _root.s
+        y: 330 * _root.s
         visible: text !== ""
         width: toastLbl.implicitWidth + 40 * _root.s; height: toastLbl.implicitHeight + 20 * _root.s
         radius: 8 * _root.s; color: "#e6191c1f"; border.color: "#5b5f63"
@@ -193,6 +209,27 @@ Item {
         nav:            _root._nav
         eff:            _root._eff
         vehicle:        _root._vehicle
+        ui:             _root._ui
+        onClosed:       visible = false
+    }
+
+    PreflightPanel {
+        id:             preflight
+        anchors.fill:   parent
+        visible:        false
+        health:         _root._health
+        onClosed:       visible = false
+    }
+
+    DiagPanel {
+        id:             diag
+        anchors.fill:   parent
+        visible:        false
+        vehicle:        _root._vehicle
+        power:          _root._power
+        health:         _root._health
+        stabK:          _root._stabK
+        ui:             _root._ui
         onClosed:       visible = false
     }
 }

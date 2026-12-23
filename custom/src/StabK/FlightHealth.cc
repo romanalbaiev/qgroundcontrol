@@ -1,0 +1,188 @@
+#include "FlightHealth.h"
+
+#include "GcsOptions.h"
+#include "ParameterManager.h"
+#include "PowerLink.h"
+#include "StabKController.h"
+#include "Vehicle.h"
+
+#include <cmath>
+
+namespace {
+constexpr int kRssiLowPct = 30;          ///< caution below this link quality
+constexpr double kRestChargeOkPct = 80;  ///< pre-flight: resting charge considered "charged"
+
+QVariantMap warning(const QString &text, int level)
+{
+    return { { QStringLiteral("text"), text }, { QStringLiteral("level"), level } };
+}
+
+QVariantMap check(const QString &label, int state, const QString &detail)
+{
+    return { { QStringLiteral("label"), label }, { QStringLiteral("state"), state }, { QStringLiteral("detail"), detail } };
+}
+}
+
+FlightHealth::FlightHealth(PowerLink *power, StabKController *stabK, GcsOptions *options, QObject *parent)
+    : QObject(parent)
+    , _power(power)
+    , _stabK(stabK)
+    , _options(options)
+{
+    _timer.setInterval(500);
+    (void) connect(&_timer, &QTimer::timeout, this, &FlightHealth::_recompute);
+    _timer.start();
+    _rateWindow.start();
+}
+
+QString FlightHealth::headingSource() const
+{
+    if (!_sysStatusSeen) {
+        return QStringLiteral("—");
+    }
+    return (_magPresent && _magHealthy) ? tr("компас") : tr("гіро");
+}
+
+void FlightHealth::setVehicle(Vehicle *vehicle)
+{
+    _vehicle = vehicle;
+    _lastMsg.invalidate();
+    _msgCount = 0;
+    _sysStatusSeen = _magPresent = _magHealthy = false;
+    _ekfFlags = -1;
+    _systemStatus = MAV_STATE_UNINIT;
+    _recompute();
+}
+
+void FlightHealth::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
+{
+    if (!vehicle || vehicle != _vehicle || message.compid != MAV_COMP_ID_AUTOPILOT1) {
+        return;
+    }
+    _lastMsg.start();
+    ++_msgCount;
+
+    switch (message.msgid) {
+    case MAVLINK_MSG_ID_HEARTBEAT:
+        _systemStatus = mavlink_msg_heartbeat_get_system_status(&message);
+        break;
+    case MAVLINK_MSG_ID_SYS_STATUS: {
+        const uint32_t present = mavlink_msg_sys_status_get_onboard_control_sensors_present(&message);
+        const uint32_t enabled = mavlink_msg_sys_status_get_onboard_control_sensors_enabled(&message);
+        const uint32_t health = mavlink_msg_sys_status_get_onboard_control_sensors_health(&message);
+        _sysStatusSeen = true;
+        _magPresent = (present & MAV_SYS_STATUS_SENSOR_3D_MAG) && (enabled & MAV_SYS_STATUS_SENSOR_3D_MAG);
+        _magHealthy = _magPresent && (health & MAV_SYS_STATUS_SENSOR_3D_MAG);
+        break;
+    }
+    case MAVLINK_MSG_ID_EKF_STATUS_REPORT:
+        _ekfFlags = mavlink_msg_ekf_status_report_get_flags(&message);
+        break;
+    default:
+        break;
+    }
+}
+
+double FlightHealth::_param(const char *name) const
+{
+    if (!_vehicle) {
+        return qQNaN();
+    }
+    ParameterManager *pm = _vehicle->parameterManager();
+    if (!pm || !pm->parametersReady() || !pm->parameterExists(ParameterManager::defaultComponentId, QLatin1String(name))) {
+        return qQNaN();
+    }
+    Fact *fact = pm->getParameter(ParameterManager::defaultComponentId, QLatin1String(name));
+    return fact ? fact->rawValue().toDouble() : qQNaN();
+}
+
+void FlightHealth::_recompute()
+{
+    // freshness and message rate
+    _dataAge = _lastMsg.isValid() ? _lastMsg.elapsed() / 1000.0 : qQNaN();
+    _stale = !_vehicle || std::isnan(_dataAge) || _dataAge > _options->staleSec();
+    const qint64 windowMs = _rateWindow.elapsed();
+    if (windowMs >= 2000) {
+        _msgRate = _msgCount * 1000.0 / windowMs;
+        _msgCount = 0;
+        _rateWindow.restart();
+    }
+
+    const bool armed = _vehicle && _vehicle->armed();
+    const double volts = _power->voltage();
+    const double low = _param("BATT_LOW_VOLT");
+    const double crit = _param("BATT_CRT_VOLT");
+    const int rssi = _power->rssiPct();
+
+    // warnings: limits from the FC parameters, no user thresholds
+    _warnings.clear();
+    if (_vehicle) {
+        if (_stale) {
+            _warnings.append(warning(std::isnan(_dataAge) ? tr("НЕМАЄ ТЕЛЕМЕТРІЇ")
+                                                          : tr("ТЕЛЕМЕТРІЯ: %1 с без даних").arg(std::lround(_dataAge)), 2));
+        }
+        if (failsafe()) {
+            _warnings.append(warning(tr("FAILSAFE ПОЛЬОТНИКА"), 2));
+        }
+        if (crit > 0 && !std::isnan(volts) && volts < crit) {
+            _warnings.append(warning(tr("АКБ КРИТИЧНО: %1 В").arg(volts, 0, 'f', 1), 2));
+        } else if (low > 0 && !std::isnan(volts) && volts < low) {
+            _warnings.append(warning(tr("АКБ НИЗЬКА: %1 В").arg(volts, 0, 'f', 1), 1));
+        }
+        if (rssi >= 0 && rssi < kRssiLowPct) {
+            _warnings.append(warning(tr("СЛАБКИЙ СИГНАЛ ELRS: %1%").arg(rssi), rssi < 10 ? 2 : 1));
+        }
+        if (armed && ekfKnown() && !ekfAttitude()) {
+            _warnings.append(warning(tr("EKF: НЕМАЄ ОРІЄНТАЦІЇ"), 2));
+        }
+        if (armed && _sysStatusSeen && !_magHealthy) {
+            _warnings.append(warning(tr("КУРС БЕЗ КОМПАСА — «ДІМ» ПЛИВЕ"), 1));
+        }
+    }
+
+    // pre-flight check list: each item from live telemetry or an FC parameter
+    _checks.clear();
+    if (_vehicle) {
+        _checks.append(check(tr("Телеметрія"), _stale ? 0 : 1,
+                             std::isnan(_dataAge) ? tr("немає") : tr("%1 повідомл./с").arg(_msgRate, 0, 'f', 1)));
+        _checks.append(check(tr("Сигнал пульта (ELRS)"), rssi > kRssiLowPct ? 1 : (rssi >= 0 ? 2 : 0),
+                             rssi >= 0 ? QStringLiteral("%1%").arg(rssi) : tr("немає даних (RSSI_TYPE?)")));
+
+        const double pct = _power->percent();
+        _checks.append(check(tr("Заряд АКБ у спокої"),
+                             std::isnan(pct) ? 0 : (pct >= kRestChargeOkPct ? 1 : 2),
+                             std::isnan(pct) ? tr("немає даних")
+                                             : tr("~%1% · %2 В/банку").arg(std::lround(pct)).arg(_power->cellVoltage(), 0, 'f', 2)));
+
+        const double cap = _param("BATT_CAPACITY");
+        _checks.append(check(tr("Ємність паку (BATT_CAPACITY)"), cap > 0 ? 2 : 0,
+                             cap > 0 ? tr("%1 мА·год — звірте з паком").arg(std::lround(cap)) : tr("не задано")));
+
+        const double fsThr = _param("FS_THR_ENABLE");
+        _checks.append(check(tr("Failsafe пульта (FS_THR_ENABLE)"),
+                             std::isnan(fsThr) ? 2 : (fsThr > 0 ? 1 : 0),
+                             std::isnan(fsThr) ? tr("параметри не завантажено") : QString::number(fsThr)));
+
+        const double fsEkf = _param("FS_EKF_ACTION");
+        _checks.append(check(tr("Дія при збої EKF (FS_EKF_ACTION)"),
+                             std::isnan(fsEkf) ? 2 : (fsEkf == 2 ? 1 : 2),
+                             std::isnan(fsEkf) ? tr("параметри не завантажено")
+                                               : (fsEkf == 2 ? tr("2 — AltHold") : tr("%1 — план вимагає 2 (AltHold)").arg(fsEkf))));
+
+        const double modeCh = _param("FLTMODE_CH");
+        _checks.append(check(tr("Канал режимів (FLTMODE_CH)"), std::isnan(modeCh) ? 2 : (modeCh == 6 ? 1 : 2),
+                             std::isnan(modeCh) ? tr("параметри не завантажено")
+                                                : (modeCh == 6 ? QStringLiteral("CH6") : tr("CH%1 — задумано CH6").arg(modeCh))));
+
+        _checks.append(check(tr("Курс"), !_sysStatusSeen ? 2 : (_magHealthy ? 1 : 2),
+                             !_sysStatusSeen ? tr("немає даних") : (_magHealthy ? tr("компас") : tr("лише гіро: азимут «ДІМ» пливе"))));
+
+        const bool skLink = _stabK && _stabK->connected();
+        const int sk = skLink ? _stabK->state() : StabKController::StateNoLink;
+        const bool skBad = sk == StabKController::StateNoCamera || sk == StabKController::StateLost || sk == StabKController::StateError;
+        _checks.append(check(tr("Stab-K"), (!skLink || skBad) ? 0 : 1,
+                             skLink ? _stabK->stateText() : tr("немає зв'язку з Pi")));
+    }
+
+    emit changed();
+}

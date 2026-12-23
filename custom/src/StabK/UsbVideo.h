@@ -88,6 +88,7 @@ private:
     QJniObject _usbDevice;
     QJniObject _connection;
     bool _permissionAsked = false;
+    bool _cameraAsked = false;
     uvc_context *_uvc = nullptr;
     uvc_device_handle *_devh = nullptr;
     bool _streaming = false;

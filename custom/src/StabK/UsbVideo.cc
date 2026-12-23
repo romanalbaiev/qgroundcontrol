@@ -9,6 +9,7 @@
 #ifdef STABK_USB_VIDEO
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJniEnvironment>
+#include <QtCore/QPermissions>
 #include <libusb.h>
 #include <libuvc/libuvc.h>
 
@@ -271,13 +272,30 @@ bool UsbVideo::_open()
         emit stateChanged();
     }
 
+    // Android 9+ opens a USB video-class device only for an app that holds the CAMERA permission
+    const QCameraPermission cameraPermission;
+    switch (qApp->checkPermission(cameraPermission)) {
+    case Qt::PermissionStatus::Granted:
+        break;
+    case Qt::PermissionStatus::Undetermined:
+        if (!_cameraAsked) {
+            _cameraAsked = true;
+            qApp->requestPermission(cameraPermission, this, [this](const QPermission &) { _tick(); });
+        }
+        _setState(false, tr("дозвольте застосунку «Камеру»"));
+        return false;
+    case Qt::PermissionStatus::Denied:
+        _setState(false, tr("немає дозволу «Камера»: Налаштування Android → Програми → StabK-GCS → Дозволи"));
+        return false;
+    }
+
     const bool permitted = manager.callMethod<jboolean>("hasPermission", "(Landroid/hardware/usb/UsbDevice;)Z", device.object());
     if (!permitted) {
         if (!_permissionAsked) {
             _permissionAsked = true;
             requestPermission(manager, device);
         }
-        _setState(false, tr("дозвольте доступ до карти"));
+        _setState(false, tr("дозвольте доступ до карти (або від'єднайте й під'єднайте її)"));
         return false;
     }
 

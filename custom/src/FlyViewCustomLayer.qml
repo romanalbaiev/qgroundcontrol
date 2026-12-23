@@ -106,14 +106,17 @@ Item {
         onPickDrone:        mapPick.mode = "drone"
     }
 
-    // FR-18: O3 tilt (from the tilt servo output or the fixed angle in settings), under the Stab-K panel
+    // FR-18: O3 tilt from the FC mount (servo gimbal): the angle the pilot set, to the horizon when the
+    // mount holds it (СТАБ) or to the frame (ФІКС). Without mount data: servo output or the fixed angle (~)
     Item {
         id:     tiltScale
         x:      _root.width - 170 * _root.s
         y:      stabKPanel.y + stabKPanel.height * stabKPanel.scale + 16 * _root.s
         width:  200 * _root.s
         height: 290 * _root.s
-        readonly property real tilt: _root._nav ? _root._nav.cameraTilt : 0
+        readonly property real tilt:    _root._nav ? _root._nav.cameraTiltSet : 0
+        readonly property bool known:   !!_root._nav && _root._nav.gimbalKnown
+        readonly property int  mode:    _root._nav ? _root._nav.gimbalMode : 0
         function ty(a) { return (16 + (-a) / 90 * 230) * _root.s }
         Rectangle { x: 112 * _root.s; y: tiltScale.ty(0); width: 3 * _root.s; height: 230 * _root.s; color: "#ffffff" }
         Repeater {
@@ -131,7 +134,30 @@ Item {
             y: tiltScale.ty(tiltScale.tilt) - height / 2
             width: tiltLbl.implicitWidth + 24 * _root.s; height: 40 * _root.s; radius: 8 * _root.s
             color: "#e6141619"
-            Text { id: tiltLbl; anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 24 * _root.s; font.bold: true; text: Math.round(tiltScale.tilt) + "°" }
+            Text {
+                id: tiltLbl; anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 24 * _root.s; font.bold: true
+                text: (tiltScale.known ? "" : "~") + Math.round(tiltScale.tilt) + "°"
+            }
+        }
+        Rectangle {
+            visible:    tiltScale.known && tiltScale.mode > 0
+            x:          150 * _root.s - width
+            y:          tiltScale.ty(-90) + 24 * _root.s
+            width:      modeCol.implicitWidth + 20 * _root.s; height: modeCol.implicitHeight + 10 * _root.s; radius: 8 * _root.s
+            color:      tiltScale.mode === 1 ? "#e6141619" : "#e60f3a55"
+            Column {
+                id: modeCol; anchors.centerIn: parent
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#ffffff"; font.pixelSize: 18 * _root.s; font.bold: true
+                    text: tiltScale.mode === 1 ? qsTr("ФІКС") : qsTr("СТАБ")
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#c9ced3"; font.pixelSize: 13 * _root.s
+                    text: tiltScale.mode === 1 ? qsTr("до рами") : qsTr("до горизонту")
+                }
+            }
         }
     }
 

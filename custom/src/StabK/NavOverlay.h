@@ -15,8 +15,9 @@ class Vehicle;
 ///  - take-off point picked on the map -> SET_GPS_GLOBAL_ORIGIN + DO_SET_HOME on the FC (before flight)
 ///  - projection of "Home" and mission waypoints onto the video (camera model: FOV + tilt)
 ///
-/// Camera tilt comes from the O3 tilt servo output (SERVO_OUTPUT_RAW) when a channel is set,
-/// otherwise a fixed angle. Projection is rectilinear; the O3 wide lens is not, so markers near
+/// Camera tilt comes from the FC mount (MNT1_TYPE servo: GIMBAL_DEVICE_ATTITUDE_STATUS, the demanded
+/// body-frame servo angle). Without it: the O3 tilt servo output (SERVO_OUTPUT_RAW) when a channel is
+/// set, otherwise a fixed angle. Projection is rectilinear; the O3 wide lens is not, so markers near
 /// the frame edge are approximate.
 class NavOverlay : public QObject
 {
@@ -25,7 +26,13 @@ class NavOverlay : public QObject
     Q_PROPERTY(QVariantList points          READ points         NOTIFY pointsChanged)
     Q_PROPERTY(bool         hasPosition     READ hasPosition    NOTIFY pointsChanged)
     Q_PROPERTY(bool         originKnown     READ originKnown    NOTIFY pointsChanged)
-    Q_PROPERTY(double       cameraTilt      READ cameraTilt     NOTIFY pointsChanged)   ///< deg, negative = down
+    Q_PROPERTY(double       cameraTilt      READ cameraTilt     NOTIFY pointsChanged)   ///< deg to the frame, negative = down
+    /// Angle the pilot set: to the horizon when the mount holds it, to the frame when it is fixed to the frame
+    Q_PROPERTY(double       cameraTiltSet   READ cameraTiltSet  NOTIFY pointsChanged)
+    Q_PROPERTY(bool         gimbalKnown     READ gimbalKnown    NOTIFY pointsChanged)   ///< FC mount reports its angle
+    /// From the switch with RCn_OPTION 185 (Mount Roll/Pitch Lock): 0 unknown, 1 fixed to the frame,
+    /// 2 pitch held to the horizon, 3 roll and pitch held
+    Q_PROPERTY(int          gimbalMode      READ gimbalMode     NOTIFY pointsChanged)
     Q_PROPERTY(QString      lastMessage     READ lastMessage    NOTIFY lastMessageChanged)
     /// Flight time, s. Read here: QML must not call Vehicle.getFact() — it returns a member Fact
     /// without parent, the QML engine takes ownership and later deletes it (crash on startup).
@@ -46,6 +53,9 @@ public:
     bool hasPosition() const;
     bool originKnown() const { return _originKnown; }
     double cameraTilt() const;
+    double cameraTiltSet() const;
+    bool gimbalKnown() const;
+    int gimbalMode() const;
     QString lastMessage() const { return _lastMessage; }
     double flightTime() const { return _flightTime; }
 
@@ -103,6 +113,9 @@ private:
     QElapsedTimer _lastPos;
     bool _originKnown = false;
     uint16_t _servo[16] = {};
+    uint16_t _rc[18] = {};
+    double _gimbalPitchBf = 0;   ///< deg, servo demand relative to the frame
+    QElapsedTimer _lastGimbal;
     QElapsedTimer _lastOriginRequest;
     double _homeLat = 0;
     double _homeLon = 0;

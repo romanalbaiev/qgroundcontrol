@@ -6,6 +6,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 #include "Fact.h"
+#include "ParameterManager.h"
 
 #include <QtCore/QSettings>
 
@@ -15,6 +16,8 @@
 namespace {
 constexpr const char *kGroup = "StabK/Overlay";
 constexpr double kDeg = std::numbers::pi / 180.0;
+constexpr qint64 kGimbalStaleMs = 5000;   // EXTRA3 at 1 Hz over ELRS
+constexpr int kAuxMountRpLock = 185;      // RCn_OPTION: Mount Roll/Pitch Lock
 constexpr int kStaleMs = 3000;
 
 // Rotation about Y (pitch), aerospace convention, applied as transpose: v' = Ry(a)^T v
@@ -92,6 +95,8 @@ OV_SETTER(setOriginAltAmsl, _originAltAmsl, double)
 void NavOverlay::setVehicle(Vehicle *vehicle)
 {
     _vehicle = vehicle;
+    _lastGimbal.invalidate();
+    std::fill(std::begin(_rc), std::end(_rc), uint16_t(0));
     _originKnown = false;
     _lastPos.invalidate();
     _recompute();
@@ -102,8 +107,50 @@ bool NavOverlay::hasPosition() const
     return _lastPos.isValid() && _lastPos.elapsed() < kStaleMs;
 }
 
+bool NavOverlay::gimbalKnown() const
+{
+    return _lastGimbal.isValid() && _lastGimbal.elapsed() < kGimbalStaleMs;
+}
+
+int NavOverlay::gimbalMode() const
+{
+    if (!_vehicle) {
+        return 0;
+    }
+    ParameterManager *pm = _vehicle->parameterManager();
+    if (!pm || !pm->parametersReady()) {
+        return 0;
+    }
+    for (int ch = 1; ch <= 16; ++ch) {
+        const QString name = QStringLiteral("RC%1_OPTION").arg(ch);
+        if (!pm->parameterExists(ParameterManager::defaultComponentId, name)) {
+            continue;
+        }
+        if (pm->getParameter(ParameterManager::defaultComponentId, name)->rawValue().toInt() != kAuxMountRpLock) {
+            continue;
+        }
+        const uint16_t pwm = _rc[ch - 1];
+        if (pwm == 0 || pwm == UINT16_MAX) {
+            return 0;
+        }
+        // ArduPilot aux switch: low < 1200 < middle < 1800 < high
+        return pwm > 1800 ? 3 : (pwm < 1200 ? 1 : 2);
+    }
+    return 0;
+}
+
+double NavOverlay::cameraTiltSet() const
+{
+    const double tilt = cameraTilt();
+    // A held mount points at (set angle); the servo demand is that minus the frame pitch
+    return (gimbalKnown() && gimbalMode() >= 2) ? tilt + _pitch / kDeg : tilt;
+}
+
 double NavOverlay::cameraTilt() const
 {
+    if (gimbalKnown()) {
+        return _gimbalPitchBf;
+    }
     if (_tiltChannel >= 1 && _tiltChannel <= 16 && _servo[_tiltChannel - 1] > 0
             && std::fabs(_tiltPwmDown - _tiltPwmLevel) > 1) {
         const double k = (_servo[_tiltChannel - 1] - _tiltPwmLevel) / (_tiltPwmDown - _tiltPwmLevel);
@@ -114,7 +161,20 @@ double NavOverlay::cameraTilt() const
 
 void NavOverlay::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
 {
-    if (vehicle != _vehicle || message.compid != MAV_COMP_ID_AUTOPILOT1) {
+    if (vehicle != _vehicle) {
+        return;
+    }
+    // QGC's ArduPilot plugin re-sends RC_CHANNELS under its own component id (RSSI rescaled)
+    if (message.msgid == MAVLINK_MSG_ID_RC_CHANNELS) {
+        mavlink_rc_channels_t rc;
+        mavlink_msg_rc_channels_decode(&message, &rc);
+        const uint16_t raw[18] = { rc.chan1_raw, rc.chan2_raw, rc.chan3_raw, rc.chan4_raw, rc.chan5_raw, rc.chan6_raw,
+                                   rc.chan7_raw, rc.chan8_raw, rc.chan9_raw, rc.chan10_raw, rc.chan11_raw, rc.chan12_raw,
+                                   rc.chan13_raw, rc.chan14_raw, rc.chan15_raw, rc.chan16_raw, rc.chan17_raw, rc.chan18_raw };
+        std::copy(raw, raw + 18, _rc);
+        return;
+    }
+    if (message.compid != MAV_COMP_ID_AUTOPILOT1) {
         return;
     }
     switch (message.msgid) {
@@ -141,6 +201,17 @@ void NavOverlay::handleMessage(Vehicle *vehicle, const mavlink_message_t &messag
         mavlink_gps_global_origin_t o;
         mavlink_msg_gps_global_origin_decode(&message, &o);
         _originKnown = (o.latitude != 0 || o.longitude != 0);
+        break;
+    }
+    case MAVLINK_MSG_ID_GIMBAL_DEVICE_ATTITUDE_STATUS: {
+        mavlink_gimbal_device_attitude_status_t g;
+        mavlink_msg_gimbal_device_attitude_status_decode(&message, &g);
+        if (g.gimbal_device_id <= 1 && !std::isnan(g.q[0])) {
+            // q = w, x, y, z; pitch of the servo demand (ArduPilot reports body-frame angles for a servo mount)
+            const double sinp = qBound(-1.0, 2.0 * (double(g.q[0]) * g.q[2] - double(g.q[3]) * g.q[1]), 1.0);
+            _gimbalPitchBf = std::asin(sinp) / kDeg;
+            _lastGimbal.start();
+        }
         break;
     }
     case MAVLINK_MSG_ID_SERVO_OUTPUT_RAW: {

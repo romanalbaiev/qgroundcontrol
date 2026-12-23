@@ -67,6 +67,15 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing:                10 * root.s
 
+            Rectangle {                                                                                            // QGC menu: settings, vehicle setup, analyze
+                width: 44 * root.s; height: width; radius: 8 * root.s
+                color: menuArea.pressed ? "#2b3035" : root.chipColor
+                Column {
+                    anchors.centerIn: parent; spacing: 5 * root.s
+                    Repeater { model: 3; Rectangle { width: 22 * root.s; height: 3 * root.s; radius: height / 2; color: "#f4f4f4" } }
+                }
+                MouseArea { id: menuArea; anchors.fill: parent; onClicked: mainWindow.showToolSelectDialog() }
+            }
             OsdChip { s: root.s; text: root.vehicle ? root.vehicle.flightMode : "—"; textColor: root.blue }       // FR-12
             OsdChip { s: root.s;                                                                                   // FR-12
                 text: root.vehicle && root.vehicle.armed ? "ARM" : "DISARM"
@@ -313,10 +322,6 @@ Item {
             OsdChip {
                 s: root.s * 0.85; text: qsTr("ДІАГН.")
                 MouseArea { anchors.fill: parent; onClicked: root.openDiag() }
-            }
-            OsdChip {
-                s: root.s * 0.85; text: root.ui && root.ui.showQgcToolbar ? qsTr("МЕНЮ ▲") : qsTr("МЕНЮ ▼")
-                MouseArea { anchors.fill: parent; onClicked: if (root.ui) root.ui.showQgcToolbar = !root.ui.showQgcToolbar }
             }
         }
     }

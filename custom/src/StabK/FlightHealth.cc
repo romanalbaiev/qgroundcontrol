@@ -40,7 +40,7 @@ QString FlightHealth::headingSource() const
     if (!_sysStatusSeen) {
         return QStringLiteral("—");
     }
-    return (_magPresent && _magHealthy) ? tr("компас") : tr("гіро");
+    return (_magPresent && _magHealthy) ? tr("КОМПАС") : tr("ГІРО");
 }
 
 void FlightHealth::setVehicle(Vehicle *vehicle)

@@ -61,7 +61,7 @@ Item {
 
     QGCToolInsets {
         id:                     _toolInsets
-        topEdgeLeftInset:       toolbar.height
+        topEdgeLeftInset:       0   // the QGC toolbar only overlays during a guided confirmation
         topEdgeCenterInset:     topEdgeLeftInset
         topEdgeRightInset:      topEdgeLeftInset
         leftEdgeBottomInset:    _pipView.leftEdgeBottomInset
@@ -118,7 +118,7 @@ Item {
             anchors.left:           parent.left
             anchors.right:          guidedValueSlider.visible ? guidedValueSlider.left : parent.right
             anchors.margins:        _widgetMargin
-            anchors.topMargin:      toolbar.height + _widgetMargin
+            anchors.topMargin:      _widgetMargin
             z:                      _fullItemZorder + 2
             parentToolInsets:       _toolInsets
             mapControl:             _mapControl
@@ -159,7 +159,7 @@ Item {
             anchors.right:      parent.right
             anchors.top:        parent.top
             anchors.bottom:     parent.bottom
-            anchors.topMargin:  toolbar.height
+            anchors.topMargin:  ScreenTools.toolbarHeight
             z:                  QGroundControl.zOrderTopMost
             visible:            false
         }
@@ -185,11 +185,16 @@ Item {
         }
     }
 
-    // Stab-K GCS: the QGC toolbar is hidden behind the OSD strip; «МЕНЮ» in the bottom bar shows it
+    // Stab-K GCS: the OSD strip replaces the QGC toolbar. The toolbar also hosts the slider that confirms
+    // guided commands (takeoff, land, RTL, pause), so it stays visible but parked above the screen and
+    // slides in only while a confirmation is pending. The QGC menu opens from the strip («☰»).
     FlyViewToolBar {
         id:                 toolbar
         guidedValueSlider:  _guidedValueSlider
-        visible:            !QGroundControl.videoManager.fullScreen && QGroundControl.corePlugin.ui.showQgcToolbar
-        height:             visible ? ScreenTools.toolbarHeight : 0
+        height:             ScreenTools.toolbarHeight
+        width:              parent.width
+        z:                  QGroundControl.zOrderTopMost
+        y:                  _guidedController.guidedUIVisible && !QGroundControl.videoManager.fullScreen ? 0 : -height - ScreenTools.defaultFontPixelHeight * 4
+        Behavior on y { NumberAnimation { duration: 150 } }
     }
 }

@@ -29,7 +29,6 @@ GcsOptions::GcsOptions(QObject *parent)
     _reticleMode = std::clamp(s.value("reticleMode", 0).toInt(), 0, 2);
     _osdScalePct = std::clamp(s.value("osdScalePct", 100).toInt(), 60, 150);
     _staleSec = std::clamp(s.value("staleSec", 3).toInt(), 1, 10);
-    _showQgcToolbar = s.value("showQgcToolbar", false).toBool();
     _motorsX = s.value("motorsX", -1.0).toDouble();
     _motorsY = s.value("motorsY", -1.0).toDouble();
     _pipWidthPct = std::clamp(s.value("pipWidthPct", 25).toInt(), 10, 75);
@@ -54,7 +53,6 @@ void GcsOptions::_save()
     s.setValue("reticleMode", _reticleMode);
     s.setValue("osdScalePct", _osdScalePct);
     s.setValue("staleSec", _staleSec);
-    s.setValue("showQgcToolbar", _showQgcToolbar);
     s.setValue("motorsX", _motorsX);
     s.setValue("motorsY", _motorsY);
     s.setValue("pipWidthPct", _pipWidthPct);
@@ -95,14 +93,6 @@ void GcsOptions::setStaleSec(int v)
     v = std::clamp(v, 1, 10);
     if (v != _staleSec) {
         _staleSec = v;
-        _save();
-    }
-}
-
-void GcsOptions::setShowQgcToolbar(bool v)
-{
-    if (v != _showQgcToolbar) {
-        _showQgcToolbar = v;
         _save();
     }
 }

@@ -107,7 +107,6 @@ Rectangle {
                     Text { anchors.centerIn: parent; text: qsTr("Повернути панель горизонту на місце"); color: "#ffffff"; font.pixelSize: 14 }
                     MouseArea { anchors.fill: parent; onClicked: root.ui.resetLayout() }
                 }
-                NumRow { label: qsTr("Показувати рядок QGroundControl (меню)"); isSwitch: true; value: root.ui && root.ui.showQgcToolbar ? 1 : 0; onChanged: (v) => root.ui.showQgcToolbar = v >= 0.5 }
 
                 Section { text: qsTr("Камера O3 для міток на відео") }
                 NumRow { label: qsTr("Горизонтальний кут огляду"); value: root.nav.hfov; step: 1; min: 30; max: 170; units: "°"; onChanged: (v) => root.nav.hfov = v }

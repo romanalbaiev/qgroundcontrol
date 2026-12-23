@@ -55,7 +55,7 @@ Item {
         leftEdgeCenterInset:    leftEdgeTopInset
         leftEdgeBottomInset:    parentToolInsets.leftEdgeBottomInset
         rightEdgeTopInset:      _root.width - stabKPanel.defX
-        rightEdgeCenterInset:   _root.width - tiltScale.x
+        rightEdgeCenterInset:   _root.width - tiltScale.defX
         rightEdgeBottomInset:   _root.width - pfd.defX
         topEdgeLeftInset:       180 * s
         topEdgeCenterInset:     180 * s
@@ -142,11 +142,18 @@ Item {
     // mount holds it (СТАБ) or to the frame (ФІКС). Without mount data: servo output or the fixed angle (~)
     Item {
         id:     tiltScale
-        x:      _root.width - 170 * _root.s
-        // under the Stab-K panel while it is in its place, otherwise at a fixed height
-        y:      _root.docked("stabk") ? stabKPanel.y + stabKPanel.height * stabKPanel.scale + 16 * _root.s : 200 * _root.s
-        width:  200 * _root.s
+        width:  170 * _root.s
         height: 290 * _root.s
+        // default: right edge, under the Stab-K panel while that is in its place, otherwise at a fixed height
+        readonly property real defX: _root.width - width
+        readonly property real defY: _root.docked("stabk") ? stabKPanel.y + stabKPanel.height * stabKPanel.scale + 16 * _root.s
+                                                           : 200 * _root.s
+        function place() {
+            x = Qt.binding(function() { return _root.placeX("tilt", tiltScale, defX) })
+            y = Qt.binding(function() { return _root.placeY("tilt", tiltScale, defY) })
+        }
+        Component.onCompleted: place()
+        DragMove { ui: _root._ui; key: "tilt" }
         readonly property real tilt:    _root._nav ? _root._nav.cameraTiltSet : 0
         readonly property bool known:   !!_root._nav && _root._nav.gimbalKnown
         readonly property int  mode:    _root._nav ? _root._nav.gimbalMode : 0

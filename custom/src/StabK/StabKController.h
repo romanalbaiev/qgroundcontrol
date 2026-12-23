@@ -135,7 +135,10 @@ private:
     void _handleStatus(int32_t packed);
     void _handleParamValue(const mavlink_message_t &message);
     void _sendParamSet(const QString &name, double value);
-    static void _ackHandler(void *resultHandlerData, int compId, const mavlink_command_ack_t &ack, VehicleTypes::MavCmdResultFailureCode_t failureCode);
+    // Own command path instead of QGC's queue (1.2 s per try): over ELRS the Pi's ack often comes later
+    void _transmitCommand();
+    void _commandTimeout();
+    void _finishCommand(const QString &message);
 
     Vehicle *_vehicle = nullptr;
     int _compId = kDefaultCompId;
@@ -160,6 +163,11 @@ private:
 
     QString _lastMessage;
     bool _commandPending = false;
+    QTimer _commandTimer;
+    int _pendingAction = 0;
+    int _commandTries = 0;
+    double _pendingLat = qQNaN();
+    double _pendingLon = qQNaN();
 
     QMap<QString, Setting> _settings;
     bool _settingsLoaded = false;

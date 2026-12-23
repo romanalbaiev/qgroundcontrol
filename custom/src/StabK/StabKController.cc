@@ -66,6 +66,10 @@ QString paramIdToString(const char *id)
     return QString::fromLatin1(buf);
 }
 
+// ELRS round trip with the Pi behind the FC can exceed a second: 3 tries, 2.5 s apart
+constexpr int kCommandRetryMs = 2500;
+constexpr int kCommandTries = 3;
+
 } // namespace
 
 StabKController::StabKController(QObject *parent)
@@ -74,6 +78,9 @@ StabKController::StabKController(QObject *parent)
     _staleTimer.setInterval(500);
     (void) connect(&_staleTimer, &QTimer::timeout, this, &StabKController::_checkStale);
     _staleTimer.start();
+
+    _commandTimer.setSingleShot(true);
+    (void) connect(&_commandTimer, &QTimer::timeout, this, &StabKController::_commandTimeout);
 
     _retryTimer.setInterval(1500);
     (void) connect(&_retryTimer, &QTimer::timeout, this, &StabKController::_retryPendingSets);
@@ -116,6 +123,12 @@ double StabKController::statusAge() const
 void StabKController::_activeVehicleChanged(Vehicle *vehicle)
 {
     _vehicle = vehicle;
+    if (_commandPending) {
+        _commandTimer.stop();
+        _pendingAction = 0;
+        _commandPending = false;
+        emit commandPendingChanged();
+    }
     _resetStatus();
     _settings.clear();
     _settingsLoaded = false;
@@ -203,6 +216,21 @@ bool StabKController::handleMessage(Vehicle *vehicle, const mavlink_message_t &m
         _setLastMessage(QString::fromUtf8(text));
         return true; // QGC also shows it in the messages list
     }
+    case MAVLINK_MSG_ID_COMMAND_ACK: {
+        mavlink_command_ack_t ack;
+        mavlink_msg_command_ack_decode(&message, &ack);
+        if (!_commandPending || ack.command != MAV_CMD_USER_1) {
+            return true;
+        }
+        if (ack.result == MAV_RESULT_ACCEPTED) {
+            _finishCommand(tr("Команду прийнято"));
+        } else if (ack.result == MAV_RESULT_DENIED || ack.result == MAV_RESULT_TEMPORARILY_REJECTED) {
+            _finishCommand(tr("Stab-K відхилив команду"));
+        } else {
+            _finishCommand(tr("Команда не виконана (код %1)").arg(ack.result));
+        }
+        return false; // ours: QGC's command queue did not send it
+    }
     case MAVLINK_MSG_ID_PARAM_VALUE:
         _handleParamValue(message);
         return false; // ours, keep ParameterManager out of it
@@ -224,6 +252,11 @@ void StabKController::_handleStatus(int32_t packed)
     _fps = (packed >> kFpsShift) & 0xFF;
     _temp = (packed >> kTempShift) & 0x7F;
     emit statusChanged();
+
+    // The status already shows the result: no need to wait for an ack that ELRS may have dropped
+    if (_commandPending && ((_pendingAction == ActionEnable && _enabled) || (_pendingAction == ActionDisable && !_enabled))) {
+        _finishCommand(tr("Команду прийнято"));
+    }
 }
 
 void StabKController::requestSettings()
@@ -370,45 +403,69 @@ void StabKController::_sendAction(int action)
         _setLastMessage(tr("Немає зв'язку зі Stab-K"));
         return;
     }
-    const Vehicle::MavCmdAckHandlerInfo_t handlerInfo = { &StabKController::_ackHandler, this, nullptr, nullptr };
+    if (_commandPending) {
+        _setLastMessage(tr("Попередня команда ще виконується"));
+        return;
+    }
+    _pendingAction = action;
+    _commandTries = 0;
     _commandPending = true;
     emit commandPendingChanged();
-    _vehicle->sendMavCommandWithHandler(&handlerInfo, _compId, static_cast<MAV_CMD>(MAV_CMD_USER_1),
-                                        static_cast<float>(action));
+    _transmitCommand();
 }
 
 void StabKController::setDronePosition(double lat, double lon)
 {
-    if (!_vehicle || _state == StateNoLink) {
-        _setLastMessage(tr("Немає зв'язку зі Stab-K"));
-        return;
-    }
-    const Vehicle::MavCmdAckHandlerInfo_t handlerInfo = { &StabKController::_ackHandler, this, nullptr, nullptr };
-    _commandPending = true;
-    emit commandPendingChanged();
-    _vehicle->sendMavCommandIntWithHandler(&handlerInfo, _compId, static_cast<MAV_CMD>(MAV_CMD_USER_1),
-                                           MAV_FRAME_GLOBAL, ActionDronePosition, 0, 0, 0, lat, lon, 0);
+    _pendingLat = lat;
+    _pendingLon = lon;
+    _sendAction(ActionDronePosition);
 }
 
-void StabKController::_ackHandler(void *resultHandlerData, int compId, const mavlink_command_ack_t &ack,
-                                  VehicleTypes::MavCmdResultFailureCode_t failureCode)
+void StabKController::_transmitCommand()
 {
-    Q_UNUSED(compId);
-    auto *self = static_cast<StabKController *>(resultHandlerData);
-    self->_commandPending = false;
-    emit self->commandPendingChanged();
-
-    if (failureCode == VehicleTypes::MavCmdResultFailureNoResponseToCommand) {
-        self->_setLastMessage(tr("Stab-K не відповів на команду"));
-    } else if (failureCode == VehicleTypes::MavCmdResultFailureDuplicateCommand) {
-        self->_setLastMessage(tr("Попередня команда ще виконується"));
-    } else if (ack.result == MAV_RESULT_ACCEPTED) {
-        self->_setLastMessage(tr("Команду прийнято"));
-    } else if (ack.result == MAV_RESULT_DENIED || ack.result == MAV_RESULT_TEMPORARILY_REJECTED) {
-        self->_setLastMessage(tr("Stab-K відхилив команду"));
-    } else {
-        self->_setLastMessage(tr("Команда не виконана (код %1)").arg(ack.result));
+    const SharedLinkInterfacePtr link = _vehicle ? _vehicle->vehicleLinkManager()->primaryLink().lock() : nullptr;
+    if (link) {
+        mavlink_message_t msg{};
+        const uint8_t sysId = MAVLinkProtocol::instance()->getSystemId();
+        const uint8_t compId = MAVLinkProtocol::getComponentId();
+        if (_pendingAction == ActionDronePosition) {
+            mavlink_msg_command_int_pack_chan(sysId, compId, link->mavlinkChannel(), &msg,
+                                              static_cast<uint8_t>(_vehicle->id()), static_cast<uint8_t>(_compId),
+                                              MAV_FRAME_GLOBAL, MAV_CMD_USER_1, 0, 0,
+                                              ActionDronePosition, 0, 0, 0,
+                                              static_cast<int32_t>(std::lround(_pendingLat * 1e7)),
+                                              static_cast<int32_t>(std::lround(_pendingLon * 1e7)), 0);
+        } else {
+            mavlink_msg_command_long_pack_chan(sysId, compId, link->mavlinkChannel(), &msg,
+                                               static_cast<uint8_t>(_vehicle->id()), static_cast<uint8_t>(_compId),
+                                               MAV_CMD_USER_1, static_cast<uint8_t>(_commandTries),
+                                               static_cast<float>(_pendingAction), 0, 0, 0, 0, 0, 0);
+        }
+        (void) _vehicle->sendMessageOnLinkThreadSafe(link.get(), msg);
     }
+    ++_commandTries;
+    _commandTimer.start(kCommandRetryMs);
+}
+
+void StabKController::_commandTimeout()
+{
+    if (!_commandPending) {
+        return;
+    }
+    if (_commandTries < kCommandTries) {
+        _transmitCommand();   // the Pi's actions are idempotent: a repeat is harmless
+        return;
+    }
+    _finishCommand(tr("Stab-K не відповів на команду"));
+}
+
+void StabKController::_finishCommand(const QString &message)
+{
+    _commandTimer.stop();
+    _pendingAction = 0;
+    _commandPending = false;
+    emit commandPendingChanged();
+    _setLastMessage(message);
 }
 
 void StabKController::_setLastMessage(const QString &text)

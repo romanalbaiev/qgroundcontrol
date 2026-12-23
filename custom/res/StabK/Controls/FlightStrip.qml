@@ -24,7 +24,7 @@ Item {
     // Telemetry older than the stale limit: values are dimmed, the warning bar says how old
     readonly property real _dataOpacity: health && health.stale ? 0.4 : 1.0
 
-    readonly property color barColor:  "#0d0f11"
+    readonly property color barColor:  "#cc0d0f11"   // 20 % transparent
     readonly property color chipColor: "#191c1f"
     readonly property color green:     "#3fc173"
     readonly property color yellow:    "#f4c430"

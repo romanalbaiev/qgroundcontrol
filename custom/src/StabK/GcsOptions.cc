@@ -27,6 +27,8 @@ GcsOptions::GcsOptions(QObject *parent)
     _osdScalePct = std::clamp(s.value("osdScalePct", 100).toInt(), 60, 150);
     _staleSec = std::clamp(s.value("staleSec", 3).toInt(), 1, 10);
     _showQgcToolbar = s.value("showQgcToolbar", false).toBool();
+    _motorsX = s.value("motorsX", -1.0).toDouble();
+    _motorsY = s.value("motorsY", -1.0).toDouble();
     s.endGroup();
 
     _timer.setInterval(kStreamRepeatMs);
@@ -43,6 +45,8 @@ void GcsOptions::_save()
     s.setValue("osdScalePct", _osdScalePct);
     s.setValue("staleSec", _staleSec);
     s.setValue("showQgcToolbar", _showQgcToolbar);
+    s.setValue("motorsX", _motorsX);
+    s.setValue("motorsY", _motorsY);
     s.endGroup();
     emit changed();
 }
@@ -90,6 +94,30 @@ void GcsOptions::setShowQgcToolbar(bool v)
         _showQgcToolbar = v;
         _save();
     }
+}
+
+void GcsOptions::setMotorsX(double v)
+{
+    v = (v < 0) ? -1.0 : std::clamp(v, 0.0, 1.0);
+    if (v != _motorsX) {
+        _motorsX = v;
+        _save();
+    }
+}
+
+void GcsOptions::setMotorsY(double v)
+{
+    v = (v < 0) ? -1.0 : std::clamp(v, 0.0, 1.0);
+    if (v != _motorsY) {
+        _motorsY = v;
+        _save();
+    }
+}
+
+void GcsOptions::resetLayout()
+{
+    _motorsX = _motorsY = -1.0;
+    _save();
 }
 
 void GcsOptions::setVehicle(Vehicle *vehicle)

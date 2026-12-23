@@ -21,6 +21,8 @@ class GcsOptions : public QObject
     Q_PROPERTY(int    osdScalePct    READ osdScalePct    WRITE setOsdScalePct    NOTIFY changed) ///< 60..150
     Q_PROPERTY(int    staleSec       READ staleSec       WRITE setStaleSec       NOTIFY changed) ///< telemetry age that greys the OSD
     Q_PROPERTY(bool   showQgcToolbar READ showQgcToolbar WRITE setShowQgcToolbar NOTIFY changed)
+    Q_PROPERTY(double motorsX        READ motorsX        WRITE setMotorsX        NOTIFY changed) ///< 0..1 of free width, -1 = default
+    Q_PROPERTY(double motorsY        READ motorsY        WRITE setMotorsY        NOTIFY changed) ///< 0..1 of free height, -1 = default
     Q_PROPERTY(QString streamStatus  READ streamStatus   NOTIFY streamStatusChanged)
 
 public:
@@ -31,6 +33,8 @@ public:
     int osdScalePct() const { return _osdScalePct; }
     int staleSec() const { return _staleSec; }
     bool showQgcToolbar() const { return _showQgcToolbar; }
+    double motorsX() const { return _motorsX; }
+    double motorsY() const { return _motorsY; }
     QString streamStatus() const { return _streamStatus; }
 
     void setStreamPolicy(int v);
@@ -38,6 +42,9 @@ public:
     void setOsdScalePct(int v);
     void setStaleSec(int v);
     void setShowQgcToolbar(bool v);
+    void setMotorsX(double v);
+    void setMotorsY(double v);
+    Q_INVOKABLE void resetLayout();
 
     void setVehicle(Vehicle *vehicle);
 
@@ -56,5 +63,7 @@ private:
     int _osdScalePct = 100;
     int _staleSec = 3;
     bool _showQgcToolbar = false;
+    double _motorsX = -1;
+    double _motorsY = -1;
     QString _streamStatus;
 };

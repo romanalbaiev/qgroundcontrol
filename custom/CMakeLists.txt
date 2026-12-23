@@ -20,6 +20,7 @@ set(STABK_QML
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/PreflightPanel.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/DiagPanel.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/ChoiceRow.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/AttitudePfd.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/HoldButton.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/FlightStrip.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/VideoMarkers.qml

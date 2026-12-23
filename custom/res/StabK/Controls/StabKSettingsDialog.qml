@@ -102,6 +102,11 @@ Rectangle {
                 }
                 NumRow { label: qsTr("Масштаб OSD"); value: root.ui ? root.ui.osdScalePct : 100; step: 10; min: 60; max: 150; units: "%"; onChanged: (v) => root.ui.osdScalePct = v }
                 NumRow { label: qsTr("Дані вважаються застарілими через"); value: root.ui ? root.ui.staleSec : 3; step: 1; min: 1; max: 10; units: qsTr("с"); onChanged: (v) => root.ui.staleSec = v }
+                Rectangle {
+                    Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: "#24282c"; border.color: "#5b5f63"
+                    Text { anchors.centerIn: parent; text: qsTr("Повернути панель горизонту на місце"); color: "#ffffff"; font.pixelSize: 14 }
+                    MouseArea { anchors.fill: parent; onClicked: root.ui.resetLayout() }
+                }
                 NumRow { label: qsTr("Показувати рядок QGroundControl (меню)"); isSwitch: true; value: root.ui && root.ui.showQgcToolbar ? 1 : 0; onChanged: (v) => root.ui.showQgcToolbar = v >= 0.5 }
 
                 Section { text: qsTr("Камера O3 для міток на відео") }

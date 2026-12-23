@@ -109,7 +109,7 @@ Item {
     // FR-18: O3 tilt (from the tilt servo output or the fixed angle in settings), under the Stab-K panel
     Item {
         id:     tiltScale
-        x:      1700 * _root.s
+        x:      _root.width - 170 * _root.s
         y:      stabKPanel.y + stabKPanel.height * stabKPanel.scale + 16 * _root.s
         width:  200 * _root.s
         height: 290 * _root.s
@@ -133,18 +133,23 @@ Item {
             color: "#e6141619"
             Text { id: tiltLbl; anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 24 * _root.s; font.bold: true; text: Math.round(tiltScale.tilt) + "°" }
         }
-        Text {
-            x: 40 * _root.s; y: 256 * _root.s; color: "#e8e8e8"; font.pixelSize: 15 * _root.s
-            text: _root._nav && _root._nav.tiltChannel > 0 ? qsTr("нахил O3") : qsTr("нахил O3 (заданий)")
-        }
     }
 
+    // Draggable; position kept as a fraction of the free area, -1 = default bottom right
     MotorsPanel {
         id:                     motors
-        anchors.right:          parent.right
-        anchors.rightMargin:    25 * _root.s
-        anchors.bottom:         parent.bottom
-        anchors.bottomMargin:   86 * _root.s
+        readonly property real defX: _root.width - width - 25 * _root.s
+        readonly property real defY: _root.height - height - 86 * _root.s
+        function place() {
+            x = Qt.binding(function() { return _root._ui && _root._ui.motorsX >= 0 ? _root._ui.motorsX * (_root.width - width) : defX })
+            y = Qt.binding(function() { return _root._ui && _root._ui.motorsY >= 0 ? _root._ui.motorsY * (_root.height - height) : defY })
+        }
+        Component.onCompleted: place()
+        onMoved: {
+            _root._ui.motorsX = (_root.width - width) > 0 ? x / (_root.width - width) : 0
+            _root._ui.motorsY = (_root.height - height) > 0 ? y / (_root.height - height) : 0
+            place()
+        }
         s:                      _root.s
         vehicle:                _root._vehicle
         eff:                    _root._eff

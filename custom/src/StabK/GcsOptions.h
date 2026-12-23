@@ -23,6 +23,7 @@ class GcsOptions : public QObject
     Q_PROPERTY(bool   showQgcToolbar READ showQgcToolbar WRITE setShowQgcToolbar NOTIFY changed)
     Q_PROPERTY(double motorsX        READ motorsX        WRITE setMotorsX        NOTIFY changed) ///< 0..1 of free width, -1 = default
     Q_PROPERTY(double motorsY        READ motorsY        WRITE setMotorsY        NOTIFY changed) ///< 0..1 of free height, -1 = default
+    Q_PROPERTY(int    pipWidthPct    READ pipWidthPct    WRITE setPipWidthPct    NOTIFY changed) ///< map/video PiP width, % of the view
     Q_PROPERTY(QString streamStatus  READ streamStatus   NOTIFY streamStatusChanged)
 
 public:
@@ -35,6 +36,7 @@ public:
     bool showQgcToolbar() const { return _showQgcToolbar; }
     double motorsX() const { return _motorsX; }
     double motorsY() const { return _motorsY; }
+    int pipWidthPct() const { return _pipWidthPct; }
     QString streamStatus() const { return _streamStatus; }
 
     void setStreamPolicy(int v);
@@ -44,6 +46,7 @@ public:
     void setShowQgcToolbar(bool v);
     void setMotorsX(double v);
     void setMotorsY(double v);
+    void setPipWidthPct(int v);
     Q_INVOKABLE void resetLayout();
 
     void setVehicle(Vehicle *vehicle);
@@ -65,5 +68,6 @@ private:
     bool _showQgcToolbar = false;
     double _motorsX = -1;
     double _motorsY = -1;
+    int _pipWidthPct = 25;
     QString _streamStatus;
 };

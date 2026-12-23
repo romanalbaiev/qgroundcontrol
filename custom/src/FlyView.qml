@@ -95,7 +95,7 @@ Item {
             anchors.bottom:         parent.bottom
             anchors.leftMargin:     _toolsMargin
             anchors.bottomMargin:   _toolsMargin + 80 * customOverlay.osdScale   // Stab-K GCS: above the OSD bottom bar
-            item1IsFullSettingsKey: "MainFlyWindowIsMap"
+            item1IsFullSettingsKey: "StabKMainIsMap"   // Stab-K GCS: video is the main view by default (set in GcsOptions)
             item1:                  mapControl
             item2:                  QGroundControl.videoManager.hasVideo ? videoControl : null
             show:                   QGroundControl.videoManager.hasVideo && !QGroundControl.videoManager.fullScreen &&
@@ -104,6 +104,11 @@ Item {
 
             property real leftEdgeBottomInset: visible ? width + anchors.leftMargin : 0
             property real bottomEdgeLeftInset: visible ? height + anchors.bottomMargin : 0
+
+            // Stab-K GCS: PiP size (resize handle in its corner) is kept between runs
+            readonly property var _ui: QGroundControl.corePlugin.ui
+            _pipSize: parent ? parent.width * (_ui ? _ui.pipWidthPct : 25) / 100 : 0
+            on_PipSizeChanged: if (_ui && parent && parent.width > 0 && _pipSize > 0) _ui.pipWidthPct = Math.round(_pipSize / parent.width * 100)
         }
 
         FlyViewWidgetLayer {

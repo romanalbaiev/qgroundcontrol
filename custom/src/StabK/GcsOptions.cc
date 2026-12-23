@@ -15,6 +15,9 @@
 namespace {
 constexpr const char *kGroup = "StabK/Ui";
 constexpr int kStreamRepeatMs = 10000;   // same period QGC uses for its own re-request
+// FlyView PiP: which item is full is kept by QGC under this key; video is the main view until the pilot swaps
+constexpr const char *kQmlGlobalGroup = "QGCQml";
+constexpr const char *kMainIsMapKey = "StabKMainIsMap";
 }
 
 GcsOptions::GcsOptions(QObject *parent)
@@ -29,6 +32,13 @@ GcsOptions::GcsOptions(QObject *parent)
     _showQgcToolbar = s.value("showQgcToolbar", false).toBool();
     _motorsX = s.value("motorsX", -1.0).toDouble();
     _motorsY = s.value("motorsY", -1.0).toDouble();
+    _pipWidthPct = std::clamp(s.value("pipWidthPct", 25).toInt(), 10, 75);
+    s.endGroup();
+
+    s.beginGroup(kQmlGlobalGroup);
+    if (!s.contains(kMainIsMapKey)) {
+        s.setValue(kMainIsMapKey, false);
+    }
     s.endGroup();
 
     _timer.setInterval(kStreamRepeatMs);
@@ -47,6 +57,7 @@ void GcsOptions::_save()
     s.setValue("showQgcToolbar", _showQgcToolbar);
     s.setValue("motorsX", _motorsX);
     s.setValue("motorsY", _motorsY);
+    s.setValue("pipWidthPct", _pipWidthPct);
     s.endGroup();
     emit changed();
 }
@@ -114,9 +125,19 @@ void GcsOptions::setMotorsY(double v)
     }
 }
 
+void GcsOptions::setPipWidthPct(int v)
+{
+    v = std::clamp(v, 10, 75);
+    if (v != _pipWidthPct) {
+        _pipWidthPct = v;
+        _save();
+    }
+}
+
 void GcsOptions::resetLayout()
 {
     _motorsX = _motorsY = -1.0;
+    _pipWidthPct = 25;
     _save();
 }
 

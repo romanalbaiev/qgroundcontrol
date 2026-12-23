@@ -12,6 +12,7 @@ Rectangle {
     property var eff
     property var vehicle
     property var ui
+    property var usbVideo: QGroundControl.corePlugin.usbVideo
     signal closed()
 
     color: "#99000000"
@@ -106,6 +107,25 @@ Rectangle {
                     Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: "#24282c"; border.color: "#5b5f63"
                     Text { anchors.centerIn: parent; text: qsTr("Повернути панель горизонту на місце"); color: "#ffffff"; font.pixelSize: 14 }
                     MouseArea { anchors.fill: parent; onClicked: root.ui.resetLayout() }
+                }
+
+                Section {
+                    text: qsTr("Відео з USB-карти захоплення")
+                    visible: !!root.usbVideo && root.usbVideo.supported
+                }
+                NumRow {
+                    visible: !!root.usbVideo && root.usbVideo.supported
+                    label: qsTr("Брати відео з USB-карти"); isSwitch: true
+                    value: root.usbVideo && root.usbVideo.enabled ? 1 : 0
+                    onChanged: (v) => root.usbVideo.enabled = v >= 0.5
+                }
+                Text {
+                    visible: !!root.usbVideo && root.usbVideo.supported
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    text: !root.usbVideo ? "" : qsTr("Стан: %1%2%3. У Video Source застосунку лишайте «Video Stream Disabled».")
+                          .arg(root.usbVideo.status)
+                          .arg(root.usbVideo.device ? " · " + root.usbVideo.device : "")
+                          .arg(root.usbVideo.format ? " · " + root.usbVideo.format : "")
                 }
 
                 Section { text: qsTr("Камера O3 для міток на відео") }

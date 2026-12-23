@@ -44,8 +44,11 @@ Rectangle {
         { label: qsTr("Температура Pi"),     value: stabK && stabK.connected ? stabK.cpuTemp + " °C" : "—" },
         { label: qsTr("Похибка позиції"),    value: stabK ? num(stabK.hAcc, 1, qsTr("м")) : "—" },
         { section: qsTr("Відео") },
-        { label: qsTr("Потік"),              value: QGroundControl.videoManager.hasVideo ? qsTr("є") : qsTr("немає") }
+        { label: qsTr("Потік"),              value: QGroundControl.videoManager.hasVideo ? qsTr("є") : qsTr("немає") },
+        { label: qsTr("USB-карта"),          value: !_usb || !_usb.supported ? qsTr("лише на Android")
+                                                    : _usb.status + (_usb.format ? " · " + _usb.format : "") + (_usb.active ? " · " + _usb.fps.toFixed(0) + qsTr(" к/с") : "") }
     ]
+    readonly property var _usb: QGroundControl.corePlugin.usbVideo
 
     MouseArea { anchors.fill: parent; onClicked: root.closed() }
 

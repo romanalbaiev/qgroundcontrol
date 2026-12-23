@@ -6,6 +6,7 @@
 #include "PowerLink.h"
 #include "GcsOptions.h"
 #include "FlightHealth.h"
+#include "UsbVideo.h"
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
 
@@ -44,6 +45,7 @@ CustomPlugin::CustomPlugin(QObject *parent)
     , _power(new PowerLink(this))
     , _ui(new GcsOptions(this))
     , _health(new FlightHealth(_power, _stabK, _ui, this))
+    , _usbVideo(new UsbVideo(this))
 {
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _cruise, &CruiseControl::setVehicle);

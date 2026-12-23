@@ -10,6 +10,8 @@ import QtQml.Models
 
 import QGroundControl
 import QGroundControl.Controls
+
+import StabK.Controls
 import QGroundControl.FlyView
 import QGroundControl.FlightMap
 import QGroundControl.Toolbar
@@ -31,6 +33,10 @@ Item {
         Component.onCompleted:  start()
     }
 
+    // Stab-K GCS: video from QGC's own source or from the USB capture card read by UsbVideo (Android)
+    readonly property var  _usbVideo:       QGroundControl.corePlugin.usbVideo
+    readonly property bool _usbVideoActive: !!_usbVideo && _usbVideo.active
+    readonly property bool _hasVideo:       QGroundControl.videoManager.hasVideo || _usbVideoActive
     property bool   _mainWindowIsMap:       mapControl.pipState.state === mapControl.pipState.fullState
     property bool   _isFullWindowItemDark:  _mainWindowIsMap ? mapControl.isSatelliteMap : true
     property var    _activeVehicle:         QGroundControl.multiVehicleManager.activeVehicle
@@ -87,6 +93,12 @@ Item {
         FlyViewVideo {
             id:         videoControl
             pipView:    _pipView
+
+            // Stab-K GCS: the USB capture card on Android (UsbVideo) shows in the same slot
+            UsbVideoView {
+                anchors.fill:   parent
+                visible:        _usbVideoActive
+            }
         }
 
         PipView {
@@ -97,8 +109,8 @@ Item {
             anchors.bottomMargin:   _toolsMargin + 80 * customOverlay.osdScale   // Stab-K GCS: above the OSD bottom bar
             item1IsFullSettingsKey: "StabKMainIsMap"   // Stab-K GCS: video is the main view by default (set in GcsOptions)
             item1:                  mapControl
-            item2:                  QGroundControl.videoManager.hasVideo ? videoControl : null
-            show:                   QGroundControl.videoManager.hasVideo && !QGroundControl.videoManager.fullScreen &&
+            item2:                  _hasVideo ? videoControl : null
+            show:                   _hasVideo && !QGroundControl.videoManager.fullScreen &&
                                         (videoControl.pipState.state === videoControl.pipState.pipState || mapControl.pipState.state === mapControl.pipState.pipState)
             z:                      QGroundControl.zOrderWidgets
 

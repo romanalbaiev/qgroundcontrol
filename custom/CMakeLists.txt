@@ -31,6 +31,7 @@ set(STABK_QML
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/OsdChip.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/OsdValue.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/NumRow.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/UsbVideoView.qml
 )
 qgc_set_qt_resource_alias(${STABK_QML})
 
@@ -59,6 +60,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/GcsOptions.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FlightHealth.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FlightHealth.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.h
     CACHE INTERNAL "" FORCE
 )
 
@@ -72,7 +75,66 @@ set_source_files_properties(${_stabk_cxx_sources}
     PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>"
 )
 
-set(CUSTOM_LIBRARIES StabKControlsModule CACHE INTERNAL "" FORCE)
+set(_stabk_libraries StabKControlsModule)
+
+# ----------------------------------------------------------------------------
+# Android: HDMI/USB capture card read directly with libusb + libuvc (UsbVideo).
+# Most Android tablets do not expose external UVC cameras through the camera
+# service, so QGC's own video source never lists the card there.
+# ----------------------------------------------------------------------------
+if(ANDROID)
+    CPMAddPackage(NAME stabk_libusb GITHUB_REPOSITORY libusb/libusb GIT_TAG v1.0.29 DOWNLOAD_ONLY YES)
+    CPMAddPackage(NAME stabk_libuvc GITHUB_REPOSITORY libuvc/libuvc GIT_TAG v0.0.9 DOWNLOAD_ONLY YES)
+
+    set(_usb ${stabk_libusb_SOURCE_DIR})
+    set(_uvc ${stabk_libuvc_SOURCE_DIR})
+
+    add_library(StabKUsbVideo STATIC
+        ${_usb}/libusb/core.c
+        ${_usb}/libusb/descriptor.c
+        ${_usb}/libusb/hotplug.c
+        ${_usb}/libusb/io.c
+        ${_usb}/libusb/strerror.c
+        ${_usb}/libusb/sync.c
+        ${_usb}/libusb/os/linux_usbfs.c
+        ${_usb}/libusb/os/linux_netlink.c
+        ${_usb}/libusb/os/events_posix.c
+        ${_usb}/libusb/os/threads_posix.c
+        ${_uvc}/src/ctrl.c
+        ${_uvc}/src/ctrl-gen.c
+        ${_uvc}/src/device.c
+        ${_uvc}/src/diag.c
+        ${_uvc}/src/frame.c
+        ${_uvc}/src/init.c
+        ${_uvc}/src/misc.c
+        ${_uvc}/src/stream.c
+    )
+
+    # libuvc's config header, without JPEG (frames are decoded by Qt)
+    set(libuvc_VERSION 0.0.9)
+    set(libuvc_VERSION_MAJOR 0)
+    set(libuvc_VERSION_MINOR 0)
+    set(libuvc_VERSION_PATCH 9)
+    configure_file(${_uvc}/include/libuvc/libuvc_config.h.in
+                   ${CMAKE_CURRENT_BINARY_DIR}/stabk_uvc/include/libuvc/libuvc_config.h @ONLY)
+
+    target_include_directories(StabKUsbVideo
+        PRIVATE
+            ${_usb}/android
+            ${_usb}/libusb/os
+        PUBLIC
+            ${_usb}/libusb
+            ${_uvc}/include
+            ${CMAKE_CURRENT_BINARY_DIR}/stabk_uvc/include
+    )
+    target_compile_options(StabKUsbVideo PRIVATE -fvisibility=hidden -pthread -w)
+    target_link_libraries(StabKUsbVideo PUBLIC log)
+    target_compile_definitions(StabKUsbVideo INTERFACE STABK_USB_VIDEO)
+
+    list(APPEND _stabk_libraries StabKUsbVideo)
+endif()
+
+set(CUSTOM_LIBRARIES ${_stabk_libraries} CACHE INTERNAL "" FORCE)
 
 set(CUSTOM_INCLUDE_DIRECTORIES
     ${CMAKE_CURRENT_SOURCE_DIR}/src

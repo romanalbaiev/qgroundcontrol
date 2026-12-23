@@ -170,9 +170,10 @@ void FlightHealth::_recompute()
                                                : (fsEkf == 2 ? tr("2 — AltHold") : tr("%1 — план вимагає 2 (AltHold)").arg(fsEkf))));
 
         const double modeCh = _param("FLTMODE_CH");
-        _checks.append(check(tr("Канал режимів (FLTMODE_CH)"), std::isnan(modeCh) ? 2 : (modeCh == 6 ? 1 : 2),
+        // the switch channel is wiring-specific (CH7 on our quad, checked 23.12): show it, do not judge it
+        _checks.append(check(tr("Канал режимів (FLTMODE_CH)"), std::isnan(modeCh) ? 2 : (modeCh > 0 ? 1 : 0),
                              std::isnan(modeCh) ? tr("параметри не завантажено")
-                                                : (modeCh == 6 ? QStringLiteral("CH6") : tr("CH%1 — задумано CH6").arg(modeCh))));
+                                                : (modeCh > 0 ? QStringLiteral("CH%1").arg(modeCh) : tr("не задано"))));
 
         _checks.append(check(tr("Курс"), !_sysStatusSeen ? 2 : (_magHealthy ? 1 : 2),
                              !_sysStatusSeen ? tr("немає даних") : (_magHealthy ? tr("компас") : tr("лише гіро: азимут «ДІМ» пливе"))));

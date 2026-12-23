@@ -16,6 +16,7 @@ class GcsOptions;
 class FlightHealth;
 class UsbVideo;
 class FcParams;
+class BatteryBook;
 class QQmlApplicationEngine;
 
 Q_DECLARE_LOGGING_CATEGORY(CustomLog)
@@ -58,6 +59,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_MOC_INCLUDE("GcsOptions.h")
     Q_MOC_INCLUDE("FlightHealth.h")
     Q_MOC_INCLUDE("UsbVideo.h")
+    Q_MOC_INCLUDE("BatteryBook.h")
     Q_PROPERTY(StabKController  *stabK      READ stabK      CONSTANT)
     Q_PROPERTY(FlightEfficiency *efficiency READ efficiency CONSTANT)
     Q_PROPERTY(CruiseControl    *cruise     READ cruise     CONSTANT)
@@ -66,6 +68,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_PROPERTY(GcsOptions       *ui         READ ui         CONSTANT)
     Q_PROPERTY(FlightHealth     *health     READ health     CONSTANT)
     Q_PROPERTY(UsbVideo         *usbVideo   READ usbVideo   CONSTANT)
+    Q_PROPERTY(BatteryBook      *batteries  READ batteries  CONSTANT)
     /// STABK_DEMO_BACKGROUND=/path/image.png: draws the image as fake video (demos, training, screenshots)
     Q_PROPERTY(QString          demoBackground READ demoBackground CONSTANT)
 
@@ -82,6 +85,7 @@ public:
     GcsOptions *ui() const { return _ui; }
     FlightHealth *health() const { return _health; }
     UsbVideo *usbVideo() const { return _usbVideo; }
+    BatteryBook *batteries() const { return _batteries; }
     QString demoBackground() const;
 
     QGCOptions *options() final { return _options; }
@@ -102,6 +106,7 @@ private:
     FlightHealth *_health = nullptr;
     UsbVideo *_usbVideo = nullptr;
     FcParams *_fcParams = nullptr;
+    BatteryBook *_batteries = nullptr;
     QQmlApplicationEngine *_qmlEngine = nullptr;
     class CustomOverrideInterceptor *_urlInterceptor = nullptr;
 };

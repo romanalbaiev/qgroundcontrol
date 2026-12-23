@@ -20,6 +20,9 @@ Item {
     signal cruiseDisengage()
     signal openPreflight()
     signal openDiag()
+    signal openBatteries()
+
+    readonly property var _book: QGroundControl.corePlugin.batteries
 
     // Telemetry older than the stale limit: values are dimmed, the warning bar says how old
     readonly property real _dataOpacity: health && health.stale ? 0.4 : 1.0
@@ -157,7 +160,10 @@ Item {
                 dot:  root.vehicle && root.vehicle.armed ? root.red : "transparent"
             }
             OsdChip { s: root.s;                                                                                   // FR-01, FR-01.1
-                text: (isNaN(root._pct) ? "—" : (root._pctRough ? "~" : "") + Math.round(root._pct) + "%")
+                // tap: choose the installed pack
+                MouseArea { anchors.fill: parent; onClicked: root.openBatteries() }
+                text: (root._book && root._book.activeName ? root._book.activeName + " · " : "")
+                      + (isNaN(root._pct) ? "—" : (root._pctRough ? "~" : "") + Math.round(root._pct) + "%")
                       + " · " + (isNaN(root._volt) ? "—" : root._volt.toFixed(1) + " В")
                       + (root._cells > 0 ? " (" + (root._volt / root._cells).toFixed(2) + ")" : "")
                       + (isNaN(root._tRemain) || root._tRemain <= 0 ? "" : " · " + Math.round(root._tRemain / 60) + " хв")

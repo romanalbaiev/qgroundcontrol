@@ -9,6 +9,7 @@
 
 class Vehicle;
 class FcParams;
+class BatteryBook;
 
 /// ELRS link quality from RC_CHANNELS.rssi (ArduPilot reports 0..254; QGC's APM plugin rescales
 /// it to 0..100 and re-encodes the message as its own component before plugins see it).
@@ -47,10 +48,12 @@ public:
     void setVehicle(Vehicle *vehicle);
 
     void setFcParams(FcParams *params) { _fcParams = params; }
+    void setBatteryBook(BatteryBook *book) { _book = book; }
     void handleMessage(Vehicle *vehicle, const mavlink_message_t &message);
 
     /// Resting LiPo cell voltage -> charge, %. Approximate: the curve differs between packs.
     static double lipoPercent(double cellVolts);
+    double _cellPercent(double cellVolts) const;
 
 signals:
     void changed();
@@ -59,6 +62,7 @@ private:
     void _recompute();
     double _param(const char *name) const;
     FcParams *_fcParams = nullptr;
+    BatteryBook *_book = nullptr;
 
     QPointer<Vehicle> _vehicle;
     QTimer _timer;

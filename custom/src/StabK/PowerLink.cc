@@ -1,5 +1,6 @@
 #include "PowerLink.h"
 #include "FcParams.h"
+#include "BatteryBook.h"
 
 #include "ParameterManager.h"
 #include "Vehicle.h"
@@ -46,6 +47,15 @@ double PowerLink::lipoPercent(double cellVolts)
         }
     }
     return 100;
+}
+
+double PowerLink::_cellPercent(double cellVolts) const
+{
+    // the installed pack's chemistry and limits, else a LiPo curve
+    if (_book && _book->activeIndex() >= 0) {
+        return BatteryBook::percentFromCell(_book->activeChemistry(), _book->activeVMin(), _book->activeVFull(), cellVolts);
+    }
+    return lipoPercent(cellVolts);
 }
 
 double PowerLink::cellVoltage() const
@@ -124,19 +134,22 @@ void PowerLink::_recompute()
         return;
     }
 
-    // Cell count from the FC's motor voltage limit (set per pack), else from the voltage itself.
+    // Cell count and capacity: the installed pack from the pilot's list, else the FC parameters
+    // (cells from the motor voltage limit, else from the voltage itself).
+    const int bookCells = _book ? _book->activeCells() : 0;
     const double vMax = _param("MOT_BAT_VOLT_MAX");
-    _cells = (vMax > 0) ? static_cast<int>(std::lround(vMax / kFullCellV))
+    _cells = (bookCells > 0) ? bookCells
+           : (vMax > 0) ? static_cast<int>(std::lround(vMax / kFullCellV))
                         : static_cast<int>(std::ceil(_voltage / (kFullCellV + 0.05)));
     _cells = std::max(1, _cells);
 
-    const double capacity = _param("BATT_CAPACITY");
+    const double capacity = (_book && _book->activeCapacity() > 0) ? _book->activeCapacity() : _param("BATT_CAPACITY");
     const bool armed = _vehicle->armed();
     const bool canCount = capacity > 0 && !std::isnan(_consumedMah);
 
     if (!armed) {
         if (std::isnan(_currentA) || _currentA < kRestCurrentA) {
-            const double p = lipoPercent(_voltage / _cells);
+            const double p = _cellPercent(_voltage / _cells);
             _restPercent = std::isnan(_restPercent) ? p : _restPercent * 0.8 + p * 0.2;
         }
         _percent = _restPercent;
@@ -150,7 +163,7 @@ void PowerLink::_recompute()
             _percent = std::clamp(_armPercent - (_consumedMah - _armConsumedMah) / capacity * 100.0, 0.0, 100.0);
             _fromVoltage = false;
         } else {
-            _percent = lipoPercent(_voltage / _cells);   // under load: reads low
+            _percent = _cellPercent(_voltage / _cells);   // under load: reads low
             _fromVoltage = true;
         }
     }

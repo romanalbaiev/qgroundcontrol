@@ -1,4 +1,5 @@
 #include "FlightEfficiency.h"
+#include "BatteryBook.h"
 
 #include <QtCore/QSettings>
 
@@ -15,7 +16,7 @@ FlightEfficiency::FlightEfficiency(QObject *parent)
 {
     QSettings s;
     s.beginGroup(QLatin1String(kGroup));
-    _massG      = s.value(QStringLiteral("massG"), 0.0).toDouble();
+    _massG      = s.value(QStringLiteral("dryMassG"), 0.0).toDouble();   // the old "massG" included a pack
     _motorCount = s.value(QStringLiteral("motorCount"), 4).toInt();
     _maxRpm     = s.value(QStringLiteral("maxRpm"), 0.0).toDouble();
     _loadGreen  = s.value(QStringLiteral("loadGreen"), 60.0).toDouble();
@@ -35,7 +36,7 @@ void FlightEfficiency::_save()
 {
     QSettings s;
     s.beginGroup(QLatin1String(kGroup));
-    s.setValue(QStringLiteral("massG"), _massG);
+    s.setValue(QStringLiteral("dryMassG"), _massG);
     s.setValue(QStringLiteral("motorCount"), _motorCount);
     s.setValue(QStringLiteral("maxRpm"), _maxRpm);
     s.setValue(QStringLiteral("loadGreen"), _loadGreen);
@@ -207,8 +208,9 @@ void FlightEfficiency::_recompute()
     _power = (!qIsNaN(_voltage) && !qIsNaN(_current) && _current > 0.5) ? _voltage * _current : qQNaN();
     _eff = qQNaN();
     const double tilt = std::cos(_roll) * std::cos(_pitch);
-    if (!qIsNaN(_power) && _massG > 0 && _motorCount > 0 && tilt > 0.3) {
-        const double thrustTotal = _massG / tilt;
+    const double mass = totalMassG();
+    if (!qIsNaN(_power) && mass > 0 && _motorCount > 0 && tilt > 0.3) {
+        const double thrustTotal = mass / tilt;
         const double ref = passportGpw(thrustTotal / _motorCount);
         if (!qIsNaN(ref)) {
             _eff = (thrustTotal / _power) / ref * 100.0;
@@ -236,4 +238,19 @@ void FlightEfficiency::_recompute()
     _zone = zone;
     _reason = why.join(QStringLiteral(", "));
     emit updated();
+}
+
+double FlightEfficiency::totalMassG() const
+{
+    // without a chosen pack (or its weight) the mass is unknown: the efficiency is not estimated
+    const double pack = _book ? _book->activeWeight() : 0.0;
+    return (_massG > 0 && pack > 0) ? _massG + pack : 0.0;
+}
+
+void FlightEfficiency::setBatteryBook(BatteryBook *book)
+{
+    _book = book;
+    if (_book) {
+        (void) connect(_book, &BatteryBook::changed, this, &FlightEfficiency::settingsChanged);
+    }
 }

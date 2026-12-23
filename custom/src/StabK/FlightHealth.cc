@@ -1,5 +1,6 @@
 #include "FlightHealth.h"
 #include "FcParams.h"
+#include "BatteryBook.h"
 
 #include "GcsOptions.h"
 #include "ParameterManager.h"
@@ -118,7 +119,11 @@ void FlightHealth::_recompute()
         if (failsafe()) {
             _warnings.append(warning(tr("FAILSAFE ПОЛЬОТНИКА"), 2));
         }
-        if (crit > 0 && !std::isnan(volts) && volts < crit) {
+        // the installed pack's own minimum per cell, on top of the FC's thresholds
+        const double packMin = (_book && _book->activeIndex() >= 0) ? _book->activeVMin() * _book->activeCells() : qQNaN();
+        if (!std::isnan(packMin) && !std::isnan(volts) && volts < packMin) {
+            _warnings.append(warning(tr("АКБ НИЖЧЕ МІНІМУМУ ПАКА: %1 В (мін. %2 В)").arg(volts, 0, 'f', 1).arg(packMin, 0, 'f', 1), 2));
+        } else if (crit > 0 && !std::isnan(volts) && volts < crit) {
             _warnings.append(warning(tr("АКБ КРИТИЧНО: %1 В").arg(volts, 0, 'f', 1), 2));
         } else if (low > 0 && !std::isnan(volts) && volts < low) {
             _warnings.append(warning(tr("АКБ НИЗЬКА: %1 В").arg(volts, 0, 'f', 1), 1));
@@ -148,9 +153,27 @@ void FlightHealth::_recompute()
                              std::isnan(pct) ? tr("немає даних")
                                              : tr("~%1% · %2 В/банку").arg(std::lround(pct)).arg(_power->cellVoltage(), 0, 'f', 2)));
 
-        const double cap = _param("BATT_CAPACITY");
-        _checks.append(check(tr("Ємність паку (BATT_CAPACITY)"), cap > 0 ? 2 : 0,
-                             cap > 0 ? tr("%1 мА·год — звірте з паком").arg(std::lround(cap)) : tr("не задано")));
+        if (_book && _book->activeIndex() >= 0) {
+            // The chosen pack must match what the voltage says is plugged in
+            const double cellV = _power->cellVoltage();
+            const double vMin = _book->activeVMin();
+            const double vFull = _book->activeVFull();
+            const bool plausible = std::isnan(cellV) || (cellV > vMin - 0.3 && cellV < vFull + 0.15);
+            _checks.append(check(tr("Встановлена батарея"), plausible ? 1 : 0,
+                                 plausible ? tr("%1 · %2S · %3 мА·год").arg(_book->activeName()).arg(_book->activeCells())
+                                                 .arg(std::lround(_book->activeCapacity()))
+                                           : tr("%1: %2S не збігається з напругою").arg(_book->activeName()).arg(_book->activeCells())));
+            // the FC lands on BATT_CRT_VOLT: below the pack's own minimum it would over-discharge it
+            const double packMin = vMin * _book->activeCells();
+            if (crit > 0 && crit < packMin - 0.05) {
+                _checks.append(check(tr("Критична напруга польотника (BATT_CRT_VOLT)"), 2,
+                                     tr("%1 В нижче мінімуму пака %2 В").arg(crit, 0, 'f', 1).arg(packMin, 0, 'f', 1)));
+            }
+        } else {
+            const double cap = _param("BATT_CAPACITY");
+            _checks.append(check(tr("Батарея (не обрано, BATT_CAPACITY)"), cap > 0 ? 2 : 0,
+                                 cap > 0 ? tr("%1 мА·год — оберіть пак у списку батарей").arg(std::lround(cap)) : tr("не задано")));
+        }
 
         const double fsThr = _param("FS_THR_ENABLE");
         _checks.append(check(tr("Failsafe пульта (FS_THR_ENABLE)"),

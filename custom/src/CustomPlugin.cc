@@ -8,6 +8,7 @@
 #include "FlightHealth.h"
 #include "UsbVideo.h"
 #include "FcParams.h"
+#include "BatteryBook.h"
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
 
@@ -48,7 +49,13 @@ CustomPlugin::CustomPlugin(QObject *parent)
     , _health(new FlightHealth(_power, _stabK, _ui, this))
     , _usbVideo(new UsbVideo(this))
     , _fcParams(new FcParams(this))
+    , _batteries(new BatteryBook(this))
 {
+    _power->setBatteryBook(_batteries);
+    _efficiency->setBatteryBook(_batteries);
+    _health->setBatteryBook(_batteries);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
+                   _batteries, &BatteryBook::setVehicle);
     _nav->setFcParams(_fcParams);
     _power->setFcParams(_fcParams);
     _health->setFcParams(_fcParams);
@@ -88,6 +95,9 @@ void CustomPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaD
         } else if (metaData.name() == AppSettings::offlineEditingVehicleClassName) {
             metaData.setRawDefaultValue(QGCMAVLink::VehicleClassMultiRotor);
             userVisible = false;
+        } else if (metaData.name() == AppSettings::indoorPaletteName) {
+            // Dark QGC widgets (tool strip, dialogs) to match the OSD over the video
+            metaData.setRawDefaultValue(1);
         }
     }
     if (metaData.name() == MavlinkSettings::apmStartMavlinkStreamsName) {

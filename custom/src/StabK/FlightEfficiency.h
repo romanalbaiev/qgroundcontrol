@@ -8,12 +8,14 @@
 #include "MAVLinkLib.h"
 
 class Vehicle;
+class BatteryBook;
 
 /// FR-22.1: flight optimality indicator + per-motor outputs ("ОБЕРТИ").
 ///
 /// Load       = output of the most loaded motor (SERVO_OUTPUT_RAW), or RPM / max RPM when ESC telemetry exists.
 /// Efficiency = actual g/W (estimated thrust / electrical power) relative to the motor+prop passport g/W
-///              at the same per-motor thrust. Thrust ≈ mass / (cos roll · cos pitch).
+///              at the same per-motor thrust. Thrust ≈ mass / (cos roll · cos pitch),
+///              mass = dry mass + installed pack (BatteryBook).
 /// Zones: green  load ≤ loadGreen  and eff ≥ effGreen
 ///        yellow load ≤ loadYellow and eff ≥ effYellow
 ///        red    otherwise
@@ -31,7 +33,8 @@ class FlightEfficiency : public QObject
     Q_PROPERTY(QVariantList motorRpm        READ motorRpm       NOTIFY updated)   ///< rpm per motor (empty without ESC telemetry)
     Q_PROPERTY(QString      reason          READ reason         NOTIFY updated)
 
-    Q_PROPERTY(double  massG        READ massG        WRITE setMassG        NOTIFY settingsChanged)
+    Q_PROPERTY(double  massG        READ massG        WRITE setMassG        NOTIFY settingsChanged)   ///< drone without battery, g
+    Q_PROPERTY(double  totalMassG   READ totalMassG   NOTIFY settingsChanged)   ///< + installed pack, g (0 = unknown)
     Q_PROPERTY(int     motorCount   READ motorCount   WRITE setMotorCount   NOTIFY settingsChanged)
     Q_PROPERTY(double  maxRpm       READ maxRpm       WRITE setMaxRpm       NOTIFY settingsChanged)
     Q_PROPERTY(double  loadGreen    READ loadGreen    WRITE setLoadGreen    NOTIFY settingsChanged)
@@ -53,6 +56,8 @@ public:
     QString reason() const { return _reason; }
 
     double massG() const { return _massG; }
+    double totalMassG() const;
+    void setBatteryBook(BatteryBook *book);
     int motorCount() const { return _motorCount; }
     double maxRpm() const { return _maxRpm; }
     double loadGreen() const { return _loadGreen; }
@@ -106,6 +111,7 @@ private:
     QTimer _timer;
 
     double _massG = 0;
+    BatteryBook *_book = nullptr;
     int _motorCount = 4;
     double _maxRpm = 0;
     double _loadGreen = 60;

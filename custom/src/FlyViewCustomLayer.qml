@@ -96,6 +96,7 @@ Item {
         videoMain:      _root._videoMain
         onOpenPreflight:   preflight.visible = true
         onOpenDiag:        diag.visible = true
+        onOpenBatteries:   batteryDialog.visible = true
         onCruiseEngage:    _root._cruise.engage()
         onCruiseDisengage: _root._cruise.disengage()
     }
@@ -293,6 +294,15 @@ Item {
         eff:            _root._eff
         vehicle:        _root._vehicle
         ui:             _root._ui
+        onClosed:       visible = false
+        onOpenBatteries: { visible = false; batteryDialog.visible = true }
+    }
+
+    BatteryDialog {
+        id:             batteryDialog
+        anchors.fill:   parent
+        visible:        false
+        book:           QGroundControl.corePlugin.batteries
         onClosed:       visible = false
     }
 

@@ -14,6 +14,7 @@ Rectangle {
     property var ui
     property var usbVideo: QGroundControl.corePlugin.usbVideo
     signal closed()
+    signal openBatteries()
 
     color: "#99000000"
 
@@ -83,6 +84,18 @@ Rectangle {
                     MouseArea { anchors.fill: parent; onClicked: root.stabK.requestSettings() }
                 }
 
+                Section { text: qsTr("Батареї") }
+                Rectangle {
+                    Layout.preferredWidth: 300; Layout.preferredHeight: 40; radius: 6; color: "#24282c"; border.color: "#5b5f63"
+                    Text {
+                        anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 14
+                        text: QGroundControl.corePlugin.batteries && QGroundControl.corePlugin.batteries.activeName
+                              ? qsTr("Батареї · встановлено: %1").arg(QGroundControl.corePlugin.batteries.activeName)
+                              : qsTr("Батареї · не обрано")
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: root.openBatteries() }
+                }
+
                 Section { text: qsTr("Інтерфейс і телеметрія") }
                 ChoiceRow {
                     label: qsTr("Хто задає частоти телеметрії")
@@ -137,7 +150,13 @@ Rectangle {
                 NumRow { label: qsTr("Висота точки зльоту над рівнем моря"); value: root.nav.originAltAmsl; step: 5; min: -100; max: 3000; units: qsTr("м"); onChanged: (v) => root.nav.originAltAmsl = v }
 
                 Section { text: qsTr("Ефективність польоту (FR-22.1)") }
-                NumRow { label: qsTr("Злітна маса"); value: root.eff.massG; step: 50; min: 0; max: 20000; units: qsTr("г"); onChanged: (v) => root.eff.massG = v }
+                NumRow { label: qsTr("Маса дрона без батареї"); value: root.eff.massG; step: 10; min: 0; max: 20000; units: qsTr("г"); onChanged: (v) => root.eff.massG = v }
+                Text {
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    text: root.eff.totalMassG > 0
+                          ? qsTr("Злітна маса з батареєю «%1»: %2 г").arg(QGroundControl.corePlugin.batteries.activeName).arg(Math.round(root.eff.totalMassG))
+                          : qsTr("Злітна маса невідома: задайте масу дрона й оберіть батарею з вагою (меню «Батареї»)")
+                }
                 NumRow { label: qsTr("Максимальні оберти мотора (0 — за виходом)"); value: root.eff.maxRpm; step: 500; min: 0; max: 60000; onChanged: (v) => root.eff.maxRpm = v }
                 NumRow { label: qsTr("Межа зеленої зони навантаження"); value: root.eff.loadGreen; step: 5; min: 10; max: 95; units: "%"; onChanged: (v) => root.eff.loadGreen = v }
                 NumRow { label: qsTr("Межа жовтої зони навантаження"); value: root.eff.loadYellow; step: 5; min: 15; max: 100; units: "%"; onChanged: (v) => root.eff.loadYellow = v }

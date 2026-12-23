@@ -10,6 +10,8 @@ Rectangle {
     property var  stabK
     property bool vehicleConnected: false
     property bool armed: false
+    property bool collapsed: false     ///< only the state and the lock quality
+    signal toggleCollapsed()
     signal openSettings()
     signal pickTakeoff()
     signal pickDrone()
@@ -28,6 +30,10 @@ Rectangle {
     radius:         8
     color:          Qt.rgba(0.04, 0.05, 0.055, 0.82)
 
+    // Drag on the free area (labels, background) to move the panel; buttons keep their clicks
+    property alias dragArea: drag
+    DragMove { id: drag }
+
     component Lbl: Text { color: "#b8bcc2"; font.pixelSize: 12 }
     component Val: Text { color: "#f2f2f2"; font.pixelSize: 13 }
 
@@ -43,6 +49,12 @@ Rectangle {
             Layout.fillWidth: true
             Text { text: "Stab-K"; color: "#f2f2f2"; font.pixelSize: 14; font.bold: true }
             Item { Layout.fillWidth: true }
+            Rectangle {     // collapse / expand
+                implicitWidth: 26; implicitHeight: 20; radius: 4
+                color: foldArea.pressed ? "#3a3f44" : "#24282c"
+                Text { anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 12; text: root.collapsed ? "▼" : "▲" }
+                MouseArea { id: foldArea; anchors.fill: parent; anchors.margins: -6; onClicked: root.toggleCollapsed() }
+            }
             Rectangle {
                 radius:         4
                 color:          root.stabK ? Style.stateColor(root.stabK.state, root.stabK.sendingPosition) : "#5E5E5E"
@@ -86,7 +98,7 @@ Rectangle {
             columns:            2
             columnSpacing:      8
             rowSpacing:         2
-            visible:            root._link
+            visible:            root._link && !root.collapsed
 
             Lbl { text: qsTr("Режим") }
             Val { text: root.stabK && root.stabK.highAltMode ? qsTr("Опорний кадр") : qsTr("Кадр-до-кадру") }
@@ -110,7 +122,7 @@ Rectangle {
 
         Text {
             Layout.fillWidth:   true
-            visible:            !root._link
+            visible:            !root._link && !root.collapsed
             wrapMode:           Text.WordWrap
             color:              "#b8bcc2"
             font.pixelSize:     12
@@ -121,7 +133,7 @@ Rectangle {
 
         HoldButton {
             Layout.fillWidth:   true
-            visible:            root._link
+            visible:            root._link && !root.collapsed
             busy:               root.stabK && root.stabK.commandPending
             accent:             root.stabK && root.stabK.positionEnabled ? "#E24B4A" : "#5DCAA5"
             text:               root.stabK && root.stabK.positionEnabled
@@ -132,7 +144,7 @@ Rectangle {
 
         HoldButton {
             Layout.fillWidth:   true
-            visible:            root._link
+            visible:            root._link && !root.collapsed
             holdRequired:       false
             busy:               root.stabK && root.stabK.commandPending
             text:               qsTr("Новий опорний кадр")
@@ -141,6 +153,7 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth:   true
+            visible:            !root.collapsed
             spacing:            6
             HoldButton {
                 Layout.fillWidth:   true
@@ -160,7 +173,7 @@ Rectangle {
 
         HoldButton {    // GPS on the Pi is only a hint: one deliberate hold, only after 30 s of agreement
             Layout.fillWidth:   true
-            visible:            root.stabK && root.stabK.gpsReported
+            visible:            root.stabK && root.stabK.gpsReported && !root.collapsed
             enabled:            root.stabK && root.stabK.gpsState === 1 && root.stabK.gpsOkSeconds >= 30
             accent:             "#f4c430"
             text:               root.stabK && root.stabK.gpsState === 1
@@ -171,6 +184,7 @@ Rectangle {
 
         HoldButton {
             Layout.fillWidth:   true
+            visible:            !root.collapsed
             holdRequired:       false
             text:               qsTr("Налаштування")
             onActivated:        root.openSettings()
@@ -178,7 +192,7 @@ Rectangle {
 
         Text {
             Layout.fillWidth:   true
-            visible:            root.stabK && root.stabK.lastMessage !== ""
+            visible:            root.stabK && root.stabK.lastMessage !== "" && !root.collapsed
             wrapMode:           Text.WordWrap
             color:              "#b8bcc2"
             font.pixelSize:     11

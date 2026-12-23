@@ -7,6 +7,7 @@
 #include "GcsOptions.h"
 #include "FlightHealth.h"
 #include "UsbVideo.h"
+#include "FcParams.h"
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
 
@@ -46,7 +47,13 @@ CustomPlugin::CustomPlugin(QObject *parent)
     , _ui(new GcsOptions(this))
     , _health(new FlightHealth(_power, _stabK, _ui, this))
     , _usbVideo(new UsbVideo(this))
+    , _fcParams(new FcParams(this))
 {
+    _nav->setFcParams(_fcParams);
+    _power->setFcParams(_fcParams);
+    _health->setFcParams(_fcParams);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
+                   _fcParams, &FcParams::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _cruise, &CruiseControl::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
@@ -103,12 +110,19 @@ void CustomPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaD
 bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message)
 {
     Q_UNUSED(link);
+    _fcParams->handleMessage(vehicle, message);
     _efficiency->handleMessage(vehicle, message);
     _cruise->handleMessage(vehicle, message);
     _nav->handleMessage(vehicle, message);
     _power->handleMessage(vehicle, message);
     _health->handleMessage(vehicle, message);
     return _stabK->handleMessage(vehicle, message);
+}
+
+bool CustomPlugin::skipInitialDownloads(Vehicle *vehicle)
+{
+    // Over ELRS a full parameter download takes minutes and starves the telemetry: FcParams fetches what we use
+    return _ui->isRadioLink(vehicle);
 }
 
 QQmlApplicationEngine *CustomPlugin::createQmlApplicationEngine(QObject *parent)

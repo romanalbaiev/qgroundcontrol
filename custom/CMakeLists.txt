@@ -32,6 +32,7 @@ set(STABK_QML
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/OsdValue.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/NumRow.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/UsbVideoView.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/DragMove.qml
 )
 qgc_set_qt_resource_alias(${STABK_QML})
 
@@ -60,6 +61,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/GcsOptions.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FlightHealth.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FlightHealth.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FcParams.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FcParams.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.h
     CACHE INTERNAL "" FORCE

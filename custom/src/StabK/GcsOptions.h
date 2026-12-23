@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QtCore/QHash>
 #include <QtCore/QObject>
+#include <QtCore/QPointF>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
 
@@ -20,8 +22,8 @@ class GcsOptions : public QObject
     Q_PROPERTY(int    reticleMode    READ reticleMode    WRITE setReticleMode    NOTIFY changed) ///< 0 cross, 1 large cross, 2 off
     Q_PROPERTY(int    osdScalePct    READ osdScalePct    WRITE setOsdScalePct    NOTIFY changed) ///< 60..150
     Q_PROPERTY(int    staleSec       READ staleSec       WRITE setStaleSec       NOTIFY changed) ///< telemetry age that greys the OSD
-    Q_PROPERTY(double motorsX        READ motorsX        WRITE setMotorsX        NOTIFY changed) ///< 0..1 of free width, -1 = default
-    Q_PROPERTY(double motorsY        READ motorsY        WRITE setMotorsY        NOTIFY changed) ///< 0..1 of free height, -1 = default
+    Q_PROPERTY(bool   stabKCollapsed READ stabKCollapsed WRITE setStabKCollapsed NOTIFY changed) ///< Stab-K panel shows only the lock quality
+    Q_PROPERTY(int    layoutRevision READ layoutRevision NOTIFY layoutChanged)  ///< bumps when a panel position changes
     Q_PROPERTY(int    pipWidthPct    READ pipWidthPct    WRITE setPipWidthPct    NOTIFY changed) ///< map/video PiP width, % of the view
     Q_PROPERTY(QString streamStatus  READ streamStatus   NOTIFY streamStatusChanged)
 
@@ -32,8 +34,8 @@ public:
     int reticleMode() const { return _reticleMode; }
     int osdScalePct() const { return _osdScalePct; }
     int staleSec() const { return _staleSec; }
-    double motorsX() const { return _motorsX; }
-    double motorsY() const { return _motorsY; }
+    bool stabKCollapsed() const { return _stabKCollapsed; }
+    int layoutRevision() const { return _layoutRevision; }
     int pipWidthPct() const { return _pipWidthPct; }
     QString streamStatus() const { return _streamStatus; }
 
@@ -41,16 +43,24 @@ public:
     void setReticleMode(int v);
     void setOsdScalePct(int v);
     void setStaleSec(int v);
-    void setMotorsX(double v);
-    void setMotorsY(double v);
+    void setStabKCollapsed(bool v);
     void setPipWidthPct(int v);
     Q_INVOKABLE void resetLayout();
 
+    /// Dragged panel position as a fraction (0..1) of the free width/height; -1 = default place
+    Q_INVOKABLE double posX(const QString &key) const { return _positions.value(key, QPointF(-1, -1)).x(); }
+    Q_INVOKABLE double posY(const QString &key) const { return _positions.value(key, QPointF(-1, -1)).y(); }
+    Q_INVOKABLE void setPos(const QString &key, double x, double y);
+
     void setVehicle(Vehicle *vehicle);
+    /// Slow radio link (ELRS): the FC sets the stream rates and the full parameter download is skipped.
+    /// Auto: every UDP link (Wi-Fi to the ELRS Backpack); USB/serial is a fast link.
+    bool isRadioLink(Vehicle *vehicle) const;
 
 signals:
     void changed();
     void streamStatusChanged();
+    void layoutChanged();
 
 private:
     void _save();
@@ -62,8 +72,9 @@ private:
     int _reticleMode = 0;
     int _osdScalePct = 100;
     int _staleSec = 3;
-    double _motorsX = -1;
-    double _motorsY = -1;
+    bool _stabKCollapsed = false;
+    QHash<QString, QPointF> _positions;
+    int _layoutRevision = 0;
     int _pipWidthPct = 25;
     QString _streamStatus;
 };

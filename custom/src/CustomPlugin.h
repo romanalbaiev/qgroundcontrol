@@ -15,6 +15,7 @@ class PowerLink;
 class GcsOptions;
 class FlightHealth;
 class UsbVideo;
+class FcParams;
 class QQmlApplicationEngine;
 
 Q_DECLARE_LOGGING_CATEGORY(CustomLog)
@@ -86,6 +87,7 @@ public:
     QGCOptions *options() final { return _options; }
     void adjustSettingMetaData(const QString &settingsGroup, FactMetaData &metaData, bool &userVisible) final;
     bool mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message) final;
+    bool skipInitialDownloads(Vehicle *vehicle) final;
     QQmlApplicationEngine *createQmlApplicationEngine(QObject *parent) final;
     void destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine) final;
 
@@ -99,6 +101,7 @@ private:
     GcsOptions *_ui = nullptr;
     FlightHealth *_health = nullptr;
     UsbVideo *_usbVideo = nullptr;
+    FcParams *_fcParams = nullptr;
     QQmlApplicationEngine *_qmlEngine = nullptr;
     class CustomOverrideInterceptor *_urlInterceptor = nullptr;
 };

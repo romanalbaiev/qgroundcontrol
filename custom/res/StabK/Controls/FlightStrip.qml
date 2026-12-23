@@ -196,15 +196,30 @@ Item {
         height: 104 * root.s
         radius: 8 * root.s
         color: "#59000000"
+        DragMove { target: tape; ui: root.ui; key: "heading" }   // the whole backing is the handle
     }
     Item {
         id:                         tape
-        anchors.top:                batBar.bottom
-        anchors.topMargin:          12 * root.s
-        anchors.horizontalCenter:   parent.horizontalCenter
         width:                      920 * root.s
         height:                     50 * root.s
         clip:                       true
+        // Draggable like the other panels; default: centred under the battery bar
+        readonly property real defX: (root.width - width) / 2
+        readonly property real defY: batBar.y + batBar.height + 12 * root.s
+        function place() {
+            x = Qt.binding(function() {
+                const rev = root.ui ? root.ui.layoutRevision : 0
+                const f = root.ui ? root.ui.posX("heading") : -1
+                return f >= 0 ? f * (root.width - width) : defX
+            })
+            y = Qt.binding(function() {
+                const rev = root.ui ? root.ui.layoutRevision : 0
+                const f = root.ui ? root.ui.posY("heading") : -1
+                return f >= 0 ? f * (root.height - height) : defY
+            })
+        }
+        Component.onCompleted: place()
+        DragMove { ui: root.ui; key: "heading" }
         readonly property real span: 120
         readonly property real pxPerDeg: width / span
 

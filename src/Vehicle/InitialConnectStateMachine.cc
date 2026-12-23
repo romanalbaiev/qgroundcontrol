@@ -248,6 +248,9 @@ bool InitialConnectStateMachine::_shouldSkipAutopilotVersionRequest() const
 
 bool InitialConnectStateMachine::_shouldSkipForFlying() const
 {
+    if (QGCCorePlugin::instance()->skipInitialDownloads(vehicle())) {
+        return true;
+    }
     if (!SettingsManager::instance()->mavlinkSettings()->noInitialDownloadWhenFlying()->rawValue().toBool()) {
         return false;
     }

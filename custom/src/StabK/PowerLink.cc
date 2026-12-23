@@ -1,4 +1,5 @@
 #include "PowerLink.h"
+#include "FcParams.h"
 
 #include "ParameterManager.h"
 #include "Vehicle.h"
@@ -107,15 +108,8 @@ void PowerLink::handleMessage(Vehicle *vehicle, const mavlink_message_t &message
 
 double PowerLink::_param(const char *name) const
 {
-    if (!_vehicle) {
-        return qQNaN();
-    }
-    ParameterManager *pm = _vehicle->parameterManager();
-    if (!pm || !pm->parametersReady() || !pm->parameterExists(ParameterManager::defaultComponentId, QLatin1String(name))) {
-        return qQNaN();
-    }
-    Fact *fact = pm->getParameter(ParameterManager::defaultComponentId, QLatin1String(name));
-    return fact ? fact->rawValue().toDouble() : qQNaN();
+    // Live value when QGC loaded all parameters, else the copy FcParams keeps (ELRS: no full download)
+    return _fcParams ? _fcParams->value(QLatin1String(name)) : qQNaN();
 }
 
 void PowerLink::_recompute()

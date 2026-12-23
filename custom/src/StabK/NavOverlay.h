@@ -10,6 +10,7 @@
 #include "VehicleTypes.h"
 
 class Vehicle;
+class FcParams;
 
 /// Navigation helpers for GPS-free flight:
 ///  - take-off point picked on the map -> SET_GPS_GLOBAL_ORIGIN + DO_SET_HOME on the FC (before flight)
@@ -82,6 +83,7 @@ public:
     Q_INVOKABLE QVariantMap project(double lat, double lon, double altRel) const;
 
     void setVehicle(Vehicle *vehicle);
+    void setFcParams(FcParams *params) { _fcParams = params; }
     void handleMessage(Vehicle *vehicle, const mavlink_message_t &message);
 
 signals:
@@ -99,6 +101,7 @@ private:
     static void _homeAck(void *data, int compId, const mavlink_command_ack_t &ack, VehicleTypes::MavCmdResultFailureCode_t failureCode);
 
     Vehicle *_vehicle = nullptr;
+    FcParams *_fcParams = nullptr;
     QVariantList _points;
     double _flightTime = qQNaN();
     QString _lastMessage;

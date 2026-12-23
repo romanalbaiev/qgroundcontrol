@@ -1,4 +1,5 @@
 #include "FlightHealth.h"
+#include "FcParams.h"
 
 #include "GcsOptions.h"
 #include "ParameterManager.h"
@@ -85,15 +86,8 @@ void FlightHealth::handleMessage(Vehicle *vehicle, const mavlink_message_t &mess
 
 double FlightHealth::_param(const char *name) const
 {
-    if (!_vehicle) {
-        return qQNaN();
-    }
-    ParameterManager *pm = _vehicle->parameterManager();
-    if (!pm || !pm->parametersReady() || !pm->parameterExists(ParameterManager::defaultComponentId, QLatin1String(name))) {
-        return qQNaN();
-    }
-    Fact *fact = pm->getParameter(ParameterManager::defaultComponentId, QLatin1String(name));
-    return fact ? fact->rawValue().toDouble() : qQNaN();
+    // Live value when QGC loaded all parameters, else the copy FcParams keeps (ELRS: no full download)
+    return _fcParams ? _fcParams->value(QLatin1String(name)) : qQNaN();
 }
 
 void FlightHealth::_recompute()
@@ -161,18 +155,18 @@ void FlightHealth::_recompute()
         const double fsThr = _param("FS_THR_ENABLE");
         _checks.append(check(tr("Failsafe пульта (FS_THR_ENABLE)"),
                              std::isnan(fsThr) ? 2 : (fsThr > 0 ? 1 : 0),
-                             std::isnan(fsThr) ? tr("параметри не завантажено") : QString::number(fsThr)));
+                             std::isnan(fsThr) ? tr("ще не отримано") : QString::number(fsThr)));
 
         const double fsEkf = _param("FS_EKF_ACTION");
         _checks.append(check(tr("Дія при збої EKF (FS_EKF_ACTION)"),
                              std::isnan(fsEkf) ? 2 : (fsEkf == 2 ? 1 : 2),
-                             std::isnan(fsEkf) ? tr("параметри не завантажено")
+                             std::isnan(fsEkf) ? tr("ще не отримано")
                                                : (fsEkf == 2 ? tr("2 — AltHold") : tr("%1 — план вимагає 2 (AltHold)").arg(fsEkf))));
 
         const double modeCh = _param("FLTMODE_CH");
         // the switch channel is wiring-specific (CH7 on our quad, checked 23.12): show it, do not judge it
         _checks.append(check(tr("Канал режимів (FLTMODE_CH)"), std::isnan(modeCh) ? 2 : (modeCh > 0 ? 1 : 0),
-                             std::isnan(modeCh) ? tr("параметри не завантажено")
+                             std::isnan(modeCh) ? tr("ще не отримано")
                                                 : (modeCh > 0 ? QStringLiteral("CH%1").arg(modeCh) : tr("не задано"))));
 
         _checks.append(check(tr("Курс"), !_sysStatusSeen ? 2 : (_magHealthy ? 1 : 2),

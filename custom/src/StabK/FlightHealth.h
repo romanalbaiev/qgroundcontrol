@@ -9,6 +9,7 @@
 #include "MAVLinkLib.h"
 
 class Vehicle;
+class FcParams;
 class PowerLink;
 class StabKController;
 class GcsOptions;
@@ -49,6 +50,8 @@ public:
     QVariantList checks() const { return _checks; }
 
     void setVehicle(Vehicle *vehicle);
+
+    void setFcParams(FcParams *params) { _fcParams = params; }
     void handleMessage(Vehicle *vehicle, const mavlink_message_t &message);
 
 signals:
@@ -57,6 +60,7 @@ signals:
 private:
     void _recompute();
     double _param(const char *name) const;
+    FcParams *_fcParams = nullptr;
 
     PowerLink *_power;
     StabKController *_stabK;

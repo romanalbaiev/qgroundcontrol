@@ -32,20 +32,37 @@ Item {
     property bool _videoMain: _demoBg !== "" || (mapControl && mapControl.pipState.state !== mapControl.pipState.fullState
                                                  && QGroundControl.videoManager.hasVideo)
 
+    // Dragged panels: stored fraction of the free area, or the default place (-1)
+    function placeX(key, item, def) {
+        const rev = _ui ? _ui.layoutRevision : 0
+        const f = _ui ? _ui.posX(key) : -1
+        return f >= 0 ? f * (width - item.width * item.scale) : def
+    }
+    function placeY(key, item, def) {
+        const rev = _ui ? _ui.layoutRevision : 0
+        const f = _ui ? _ui.posY(key) : -1
+        return f >= 0 ? f * (height - item.height * item.scale) : def
+    }
+    function docked(key) {
+        const rev = _ui ? _ui.layoutRevision : 0
+        return !_ui || _ui.posX(key) < 0
+    }
+
+    // Insets from the default places: panels the pilot moved away do not reshape QGC's own widgets
     QGCToolInsets {
         id:                     _toolInsets
-        leftEdgeTopInset:       Math.max(parentToolInsets.leftEdgeTopInset, efficiencyBar.x + efficiencyBar.width)
+        leftEdgeTopInset:       Math.max(parentToolInsets.leftEdgeTopInset, efficiencyBar.defX + efficiencyBar.width)
         leftEdgeCenterInset:    leftEdgeTopInset
         leftEdgeBottomInset:    parentToolInsets.leftEdgeBottomInset
-        rightEdgeTopInset:      _root.width - stabKPanel.x
+        rightEdgeTopInset:      _root.width - stabKPanel.defX
         rightEdgeCenterInset:   _root.width - tiltScale.x
-        rightEdgeBottomInset:   _root.width - motors.x
+        rightEdgeBottomInset:   _root.width - pfd.defX
         topEdgeLeftInset:       180 * s
         topEdgeCenterInset:     180 * s
         topEdgeRightInset:      180 * s
         bottomEdgeLeftInset:    Math.max(parentToolInsets.bottomEdgeLeftInset, 60 * s)
         bottomEdgeCenterInset:  60 * s
-        bottomEdgeRightInset:   _root.height - motors.y
+        bottomEdgeRightInset:   _root.height - motors.defY
     }
 
     // Demo / training: a still image in place of the O3 video
@@ -85,8 +102,14 @@ Item {
 
     EfficiencyBar {
         id:     efficiencyBar
-        x:      Math.max(20 * _root.s, (_root.parentToolInsets ? _root.parentToolInsets.leftEdgeTopInset : 0) + 10 * _root.s)
-        y:      200 * _root.s
+        readonly property real defX: Math.max(20 * _root.s, (_root.parentToolInsets ? _root.parentToolInsets.leftEdgeTopInset : 0) + 10 * _root.s)
+        readonly property real defY: 200 * _root.s
+        function place() {
+            x = Qt.binding(function() { return _root.placeX("efficiency", efficiencyBar, defX) })
+            y = Qt.binding(function() { return _root.placeY("efficiency", efficiencyBar, defY) })
+        }
+        Component.onCompleted: place()
+        DragMove { ui: _root._ui; key: "efficiency" }
         s:      _root.s
         eff:    _root._eff
     }
@@ -95,9 +118,18 @@ Item {
         id:                 stabKPanel
         width:              340
         scale:              _root.s * 1.2
-        transformOrigin:    Item.TopRight
-        x:                  _root.width - width - 18 * _root.s
-        y:                  76 * _root.s
+        transformOrigin:    Item.TopLeft
+        readonly property real defX: _root.width - width * scale - 18 * _root.s
+        readonly property real defY: 76 * _root.s
+        function place() {
+            x = Qt.binding(function() { return _root.placeX("stabk", stabKPanel, defX) })
+            y = Qt.binding(function() { return _root.placeY("stabk", stabKPanel, defY) })
+        }
+        Component.onCompleted: place()
+        dragArea.ui:        _root._ui
+        dragArea.key:       "stabk"
+        collapsed:          _root._ui ? _root._ui.stabKCollapsed : false
+        onToggleCollapsed:  _root._ui.stabKCollapsed = !_root._ui.stabKCollapsed
         stabK:              _root._stabK
         vehicleConnected:   !!_root._vehicle
         armed:              _root._vehicle ? _root._vehicle.armed : false
@@ -111,7 +143,8 @@ Item {
     Item {
         id:     tiltScale
         x:      _root.width - 170 * _root.s
-        y:      stabKPanel.y + stabKPanel.height * stabKPanel.scale + 16 * _root.s
+        // under the Stab-K panel while it is in its place, otherwise at a fixed height
+        y:      _root.docked("stabk") ? stabKPanel.y + stabKPanel.height * stabKPanel.scale + 16 * _root.s : 200 * _root.s
         width:  200 * _root.s
         height: 290 * _root.s
         readonly property real tilt:    _root._nav ? _root._nav.cameraTiltSet : 0
@@ -161,24 +194,36 @@ Item {
         }
     }
 
-    // Draggable; position kept as a fraction of the free area, -1 = default bottom right
+    // Motor outputs and the attitude indicator (FR-11): separate, each dragged on its own
     MotorsPanel {
         id:                     motors
         readonly property real defX: _root.width - width - 25 * _root.s
         readonly property real defY: _root.height - height - 86 * _root.s
         function place() {
-            x = Qt.binding(function() { return _root._ui && _root._ui.motorsX >= 0 ? _root._ui.motorsX * (_root.width - width) : defX })
-            y = Qt.binding(function() { return _root._ui && _root._ui.motorsY >= 0 ? _root._ui.motorsY * (_root.height - height) : defY })
+            x = Qt.binding(function() { return _root.placeX("motors", motors, defX) })
+            y = Qt.binding(function() { return _root.placeY("motors", motors, defY) })
         }
         Component.onCompleted: place()
-        onMoved: {
-            _root._ui.motorsX = (_root.width - width) > 0 ? x / (_root.width - width) : 0
-            _root._ui.motorsY = (_root.height - height) > 0 ? y / (_root.height - height) : 0
-            place()
-        }
+        DragMove { ui: _root._ui; key: "motors" }
         s:                      _root.s
-        vehicle:                _root._vehicle
         eff:                    _root._eff
+    }
+
+    AttitudePfd {
+        id:     pfd
+        width:  160 * _root.s
+        height: width
+        readonly property real defX: motors.defX - width - 12 * _root.s
+        readonly property real defY: motors.defY + (motors.height - height) / 2
+        function place() {
+            x = Qt.binding(function() { return _root.placeX("pfd", pfd, defX) })
+            y = Qt.binding(function() { return _root.placeY("pfd", pfd, defY) })
+        }
+        Component.onCompleted: place()
+        DragMove { ui: _root._ui; key: "pfd" }
+        s:      _root.s
+        roll:   _root._vehicle ? _root._vehicle.roll.rawValue : 0
+        pitch:  _root._vehicle ? _root._vehicle.pitch.rawValue : 0
     }
 
     // Critical and caution messages in the centre: FC/link warnings first, then Stab-K

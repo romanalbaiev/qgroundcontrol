@@ -120,6 +120,10 @@ public:
     /// Allows the plugin to override the release of VideoSink.
     virtual void releaseVideoSink(void *sink);
 
+    /// Allows the plugin to skip the parameter and plan downloads on connect, as when the vehicle is flying
+    /// (e.g. on a slow radio link where a full download would starve the telemetry streams)
+    virtual bool skipInitialDownloads(Vehicle *vehicle) { Q_UNUSED(vehicle); return false; }
+
     /// Allows the plugin to see all mavlink traffic to a vehicle
     /// @return true: Allow vehicle to continue processing, false: Vehicle should not process message
     virtual bool mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message) { Q_UNUSED(vehicle); Q_UNUSED(link); Q_UNUSED(message); return true; }

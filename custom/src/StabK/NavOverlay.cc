@@ -6,7 +6,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 #include "Fact.h"
-#include "ParameterManager.h"
+#include "FcParams.h"
 
 #include <QtCore/QSettings>
 
@@ -114,19 +114,11 @@ bool NavOverlay::gimbalKnown() const
 
 int NavOverlay::gimbalMode() const
 {
-    if (!_vehicle) {
-        return 0;
-    }
-    ParameterManager *pm = _vehicle->parameterManager();
-    if (!pm || !pm->parametersReady()) {
+    if (!_vehicle || !_fcParams) {
         return 0;
     }
     for (int ch = 1; ch <= 16; ++ch) {
-        const QString name = QStringLiteral("RC%1_OPTION").arg(ch);
-        if (!pm->parameterExists(ParameterManager::defaultComponentId, name)) {
-            continue;
-        }
-        if (pm->getParameter(ParameterManager::defaultComponentId, name)->rawValue().toInt() != kAuxMountRpLock) {
+        if (_fcParams->value(QStringLiteral("RC%1_OPTION").arg(ch)) != kAuxMountRpLock) {
             continue;
         }
         const uint16_t pwm = _rc[ch - 1];

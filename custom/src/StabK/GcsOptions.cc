@@ -29,8 +29,12 @@ GcsOptions::GcsOptions(QObject *parent)
     _reticleMode = std::clamp(s.value("reticleMode", 0).toInt(), 0, 2);
     _osdScalePct = std::clamp(s.value("osdScalePct", 100).toInt(), 60, 150);
     _staleSec = std::clamp(s.value("staleSec", 3).toInt(), 1, 10);
-    _motorsX = s.value("motorsX", -1.0).toDouble();
-    _motorsY = s.value("motorsY", -1.0).toDouble();
+    _stabKCollapsed = s.value("stabKCollapsed", false).toBool();
+    s.beginGroup("pos");
+    for (const QString &key : s.childKeys()) {
+        _positions.insert(key, s.value(key).toPointF());
+    }
+    s.endGroup();
     _pipWidthPct = std::clamp(s.value("pipWidthPct", 25).toInt(), 10, 75);
     s.endGroup();
 
@@ -53,8 +57,15 @@ void GcsOptions::_save()
     s.setValue("reticleMode", _reticleMode);
     s.setValue("osdScalePct", _osdScalePct);
     s.setValue("staleSec", _staleSec);
-    s.setValue("motorsX", _motorsX);
-    s.setValue("motorsY", _motorsY);
+    s.setValue("stabKCollapsed", _stabKCollapsed);
+    s.remove("motorsX");   // before panel positions became per-panel
+    s.remove("motorsY");
+    s.remove("pos");
+    s.beginGroup("pos");
+    for (auto it = _positions.cbegin(); it != _positions.cend(); ++it) {
+        s.setValue(it.key(), it.value());
+    }
+    s.endGroup();
     s.setValue("pipWidthPct", _pipWidthPct);
     s.endGroup();
     emit changed();
@@ -97,22 +108,20 @@ void GcsOptions::setStaleSec(int v)
     }
 }
 
-void GcsOptions::setMotorsX(double v)
+void GcsOptions::setStabKCollapsed(bool v)
 {
-    v = (v < 0) ? -1.0 : std::clamp(v, 0.0, 1.0);
-    if (v != _motorsX) {
-        _motorsX = v;
+    if (v != _stabKCollapsed) {
+        _stabKCollapsed = v;
         _save();
     }
 }
 
-void GcsOptions::setMotorsY(double v)
+void GcsOptions::setPos(const QString &key, double x, double y)
 {
-    v = (v < 0) ? -1.0 : std::clamp(v, 0.0, 1.0);
-    if (v != _motorsY) {
-        _motorsY = v;
-        _save();
-    }
+    _positions.insert(key, QPointF(std::clamp(x, 0.0, 1.0), std::clamp(y, 0.0, 1.0)));
+    ++_layoutRevision;
+    _save();
+    emit layoutChanged();
 }
 
 void GcsOptions::setPipWidthPct(int v)
@@ -126,9 +135,12 @@ void GcsOptions::setPipWidthPct(int v)
 
 void GcsOptions::resetLayout()
 {
-    _motorsX = _motorsY = -1.0;
+    _positions.clear();
+    _stabKCollapsed = false;
     _pipWidthPct = 25;
+    ++_layoutRevision;
     _save();
+    emit layoutChanged();
 }
 
 void GcsOptions::setVehicle(Vehicle *vehicle)
@@ -141,6 +153,16 @@ void GcsOptions::setVehicle(Vehicle *vehicle)
         (void) connect(_vehicle->vehicleLinkManager(), &VehicleLinkManager::primaryLinkChanged, this, &GcsOptions::_tick);
     }
     _tick();
+}
+
+bool GcsOptions::isRadioLink(Vehicle *vehicle) const
+{
+    if (!vehicle) {
+        return false;
+    }
+    const SharedLinkInterfacePtr link = vehicle->vehicleLinkManager()->primaryLink().lock();
+    const bool udp = link && link->linkConfiguration() && link->linkConfiguration()->type() == LinkConfiguration::TypeUdp;
+    return (_streamPolicy == 2) || (_streamPolicy == 0 && udp);
 }
 
 void GcsOptions::_tick()
@@ -159,10 +181,8 @@ void GcsOptions::_tick()
     if (!_vehicle || !_vehicle->apmFirmware()) {
         status = tr("немає ArduPilot");
     } else {
-        const SharedLinkInterfacePtr link = _vehicle->vehicleLinkManager()->primaryLink().lock();
-        const bool udp = link && link->linkConfiguration() && link->linkConfiguration()->type() == LinkConfiguration::TypeUdp;
-        request = (_streamPolicy == 1) || (_streamPolicy == 0 && !udp);
-        status = request ? tr("станція замовляє потоки") : tr("частоти задає польотник (MAVn_*)");
+        request = !isRadioLink(_vehicle);
+        status = request ? tr("станція замовляє потоки") : tr("частоти задає польотник (MAVn_*), параметри — лише потрібні");
     }
 
     if (request) {

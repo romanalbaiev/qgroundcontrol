@@ -23,6 +23,9 @@ class StabKController : public QObject
     Q_OBJECT
 
     Q_PROPERTY(bool         connected       READ connected          NOTIFY statusChanged)
+    /// Stab-K's messages come re-sent by the FC (stabk_relay.lua, the Pi's port does not forward): from
+    /// component 1, no heartbeat of the Pi and no COMMAND_ACK, so status and commands go by SK_STAT
+    Q_PROPERTY(bool         viaRelay        READ viaRelay           NOTIFY statusChanged)
     Q_PROPERTY(int          state           READ state              NOTIFY statusChanged)
     Q_PROPERTY(QString      stateText       READ stateText          NOTIFY statusChanged)
     Q_PROPERTY(bool         sendingPosition READ sendingPosition    NOTIFY statusChanged)
@@ -75,6 +78,7 @@ public:
     int state() const { return _state; }
     QString stateText() const;
     bool sendingPosition() const { return _sending; }
+    bool viaRelay() const { return _viaRelay; }
     bool positionEnabled() const { return _enabled; }
     bool highAltMode() const { return _highAlt; }
     bool ffcFreeze() const { return _ffc; }
@@ -145,6 +149,8 @@ private:
 
     int _state = StateNoLink;
     bool _sending = false;
+    bool _viaRelay = false;
+    bool _isStabKMessage(const mavlink_message_t &message, bool &relayed) const;
     bool _enabled = false;
     bool _highAlt = false;
     bool _ffc = false;

@@ -139,7 +139,7 @@ void StabKController::_activeVehicleChanged(Vehicle *vehicle)
 void StabKController::_resetStatus()
 {
     _state = StateNoLink;
-    _sending = _enabled = _highAlt = _ffc = _origin = false;
+    _sending = _enabled = _highAlt = _ffc = _origin = _viaRelay = false;
     _quality = _fps = _temp = 0;
     _hAcc = qQNaN();
     _lastHeard.invalidate();
@@ -162,9 +162,50 @@ void StabKController::_checkStale()
     }
 }
 
+bool StabKController::_isStabKMessage(const mavlink_message_t &message, bool &relayed) const
+{
+    relayed = false;
+    if (message.compid == _compId) {
+        return true;
+    }
+    if (message.compid != MAV_COMP_ID_AUTOPILOT1) {
+        return false;
+    }
+    // Re-sent by stabk_relay.lua under the FC's own ids: told apart from the FC's messages by content
+    // (the FC has no SK_* names or parameters and does not prefix its texts with "Stab-K:")
+    relayed = true;
+    switch (message.msgid) {
+    case MAVLINK_MSG_ID_NAMED_VALUE_INT: {
+        char name[MAVLINK_MSG_NAMED_VALUE_INT_FIELD_NAME_LEN + 1] = {};
+        mavlink_msg_named_value_int_get_name(&message, name);
+        return std::strncmp(name, "SK_", 3) == 0;
+    }
+    case MAVLINK_MSG_ID_NAMED_VALUE_FLOAT: {
+        char name[MAVLINK_MSG_NAMED_VALUE_FLOAT_FIELD_NAME_LEN + 1] = {};
+        mavlink_msg_named_value_float_get_name(&message, name);
+        return std::strncmp(name, "SK_", 3) == 0;
+    }
+    case MAVLINK_MSG_ID_STATUSTEXT: {
+        char text[MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN + 1] = {};
+        mavlink_msg_statustext_get_text(&message, text);
+        return std::strncmp(text, "Stab-K:", 7) == 0;
+    }
+    case MAVLINK_MSG_ID_PARAM_VALUE: {
+        char id[MAVLINK_MSG_PARAM_VALUE_FIELD_PARAM_ID_LEN + 1] = {};
+        mavlink_msg_param_value_get_param_id(&message, id);
+        return std::strncmp(id, "SK_", 3) == 0;
+    }
+    case MAVLINK_MSG_ID_COMMAND_ACK:
+        return mavlink_msg_command_ack_get_command(&message) == MAV_CMD_USER_1;
+    default:
+        return false;
+    }
+}
+
 bool StabKController::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
 {
-    if (vehicle != _vehicle || message.compid != _compId) {
+    bool relayed = false;
+    if (vehicle != _vehicle || !_isStabKMessage(message, relayed)) {
         return true;
     }
 
@@ -188,6 +229,7 @@ bool StabKController::handleMessage(Vehicle *vehicle, const mavlink_message_t &m
         std::memcpy(name, nv.name, MAVLINK_MSG_NAMED_VALUE_INT_FIELD_NAME_LEN);
         if (std::strcmp(name, "SK_STAT") == 0) {
             _lastHeard.start();
+            _viaRelay = relayed;
             _handleStatus(nv.value);
         } else if (std::strcmp(name, "SK_GPS") == 0) {
             _gpsHeard.start();
@@ -214,6 +256,10 @@ bool StabKController::handleMessage(Vehicle *vehicle, const mavlink_message_t &m
         char text[MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN + 1] = {};
         std::memcpy(text, st.text, MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN);
         _setLastMessage(QString::fromUtf8(text));
+        // A text while a command waits is the Pi's answer to it (e.g. why it refused to enable)
+        if (_commandPending) {
+            _finishCommand(QString::fromUtf8(text));
+        }
         return true; // QGC also shows it in the messages list
     }
     case MAVLINK_MSG_ID_COMMAND_ACK: {
@@ -254,7 +300,8 @@ void StabKController::_handleStatus(int32_t packed)
     emit statusChanged();
 
     // The status already shows the result: no need to wait for an ack that ELRS may have dropped
-    if (_commandPending && ((_pendingAction == ActionEnable && _enabled) || (_pendingAction == ActionDisable && !_enabled))) {
+    if (_commandPending && ((_pendingAction == ActionEnable && _enabled) || (_pendingAction == ActionDisable && !_enabled)
+                            || (_pendingAction == ActionSetOrigin && _origin))) {
         _finishCommand(tr("Команду прийнято"));
     }
 }
@@ -450,6 +497,13 @@ void StabKController::_transmitCommand()
 void StabKController::_commandTimeout()
 {
     if (!_commandPending) {
+        return;
+    }
+    // Through the FC's relay no COMMAND_ACK comes back: an action the status does not show is
+    // reported as sent, not as unanswered
+    const bool shownInStatus = _pendingAction == ActionEnable || _pendingAction == ActionDisable || _pendingAction == ActionSetOrigin;
+    if (_viaRelay && !shownInStatus) {
+        _finishCommand(tr("Команду надіслано (через політник Stab-K не підтверджує)"));
         return;
     }
     if (_commandTries < kCommandTries) {

@@ -40,6 +40,7 @@ Rectangle {
         { label: qsTr("Failsafe"),           value: health ? (health.failsafe ? qsTr("АКТИВНИЙ") : qsTr("ні")) : "—" },
         { section: qsTr("Stab-K") },
         { label: qsTr("Стан"),               value: stabK ? stabK.stateText : "—" },
+        { label: qsTr("Зв'язок зі Stab-K"),  value: stabK && stabK.connected ? (stabK.viaRelay ? qsTr("через політник (stabk_relay.lua)") : qsTr("напряму")) : "—" },
         { label: qsTr("Якість · кадри/с"),   value: stabK && stabK.connected ? stabK.quality + "% · " + stabK.fps : "—" },
         { label: qsTr("Температура Pi"),     value: stabK && stabK.connected ? stabK.cpuTemp + " °C" : "—" },
         { label: qsTr("Похибка позиції"),    value: stabK ? num(stabK.hAcc, 1, qsTr("м")) : "—" },

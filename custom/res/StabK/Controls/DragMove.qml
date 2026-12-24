@@ -8,6 +8,7 @@ MouseArea {
     property Item   target: parent
     property var    ui
     property string key
+    property real   reserveBottom: 0    // room kept under the target (e.g. its grip)
 
     readonly property real _w: target.width * target.scale     // panels scale from their top-left corner
     readonly property real _h: target.height * target.scale
@@ -19,7 +20,7 @@ MouseArea {
     drag.minimumX:  0
     drag.minimumY:  0
     drag.maximumX:  target.parent ? target.parent.width - _w : 0
-    drag.maximumY:  target.parent ? target.parent.height - _h : 0
+    drag.maximumY:  target.parent ? target.parent.height - _h - reserveBottom : 0
     drag.threshold: 8
     cursorShape:    drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
@@ -30,7 +31,7 @@ MouseArea {
             return
         }
         const fw = target.parent.width - _w
-        const fh = target.parent.height - _h
+        const fh = target.parent.height - _h - reserveBottom
         ui.setPos(key, fw > 0 ? target.x / fw : 0, fh > 0 ? target.y / fh : 0)
         target.place()
     }

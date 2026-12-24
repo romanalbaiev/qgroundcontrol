@@ -14,6 +14,8 @@ import QGroundControl.FlyView
 import QGroundControl.FlightMap
 import QGroundControl.Viewer3D
 
+import StabK.Controls
+
 // This is the ui overlay layer for the widgets/tools for Fly View
 Item {
     id: _root
@@ -150,13 +152,29 @@ Item {
         }
     }
 
+    // Stab-K GCS: the Takeoff/Land/Return strip is moved by the grip under it; the place is kept like the OSD panels
+    readonly property var _ui: QGroundControl.corePlugin.ui
+
     FlyViewToolStrip {
         id:                     toolStrip
-        anchors.left:           parent.left
-        anchors.top:            parent.top
-        anchors.topMargin:      180 * _osdS   // Stab-K GCS: below the OSD top bar and heading tape
         z:                      QGroundControl.zOrderWidgets
-        maxHeight:              parent.height - y - parentToolInsets.bottomEdgeLeftInset - _toolsMargin
+
+        readonly property real defX: 0
+        readonly property real defY: 180 * _osdS   // below the OSD top bar and heading tape
+        function place() {
+            x = Qt.binding(function() {
+                const rev = _root._ui ? _root._ui.layoutRevision : 0
+                const f = _root._ui ? _root._ui.posX("toolstrip") : -1
+                return f >= 0 ? f * (_root.width - width) : defX
+            })
+            y = Qt.binding(function() {
+                const rev = _root._ui ? _root._ui.layoutRevision : 0
+                const f = _root._ui ? _root._ui.posY("toolstrip") : -1
+                return f >= 0 ? f * (_root.height - height - toolStripGrip.height) : defY
+            })
+        }
+        Component.onCompleted: place()
+        maxHeight:              parent.height - y - parentToolInsets.bottomEdgeLeftInset - _toolsMargin - toolStripGrip.height
         visible:                !QGroundControl.videoManager.fullScreen
 
         onDisplayPreFlightChecklist: {
@@ -169,6 +187,31 @@ Item {
         property real topEdgeLeftInset:     visible ? y + height : 0
         property real leftEdgeTopInset:     visible ? x + width : 0
         property real leftEdgeCenterInset:  leftEdgeTopInset
+    }
+
+    Rectangle {
+        id:                 toolStripGrip
+        visible:            toolStrip.visible
+        anchors.top:        toolStrip.bottom
+        anchors.topMargin:  2
+        x:                  toolStrip.x
+        width:              toolStrip.width
+        height:             Math.max(28, 34 * _osdS)
+        radius:             toolStrip.radius
+        color:              qgcPal.windowTransparent
+        z:                  toolStrip.z
+        Text {
+            anchors.centerIn:   parent
+            text:               "⠿"
+            color:              "#d0d4d8"
+            font.pixelSize:     parent.height * 0.6
+        }
+        DragMove {
+            target:         toolStrip
+            ui:             _root._ui
+            key:            "toolstrip"
+            reserveBottom:  toolStripGrip.height + toolStripGrip.anchors.topMargin
+        }
     }
 
     VehicleWarnings {

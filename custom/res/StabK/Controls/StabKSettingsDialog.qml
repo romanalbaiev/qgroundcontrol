@@ -25,32 +25,46 @@ Rectangle {
     property string _backupMessage: ""
     property bool   _backupOk: false
 
-    FileDialog {
-        id:             saveDialog
-        title:          qsTr("Зберегти налаштування")
-        fileMode:       FileDialog.SaveFile
-        nameFilters:    [qsTr("Налаштування (*.ini)")]
-        defaultSuffix:  "ini"
-        onAccepted: {
-            const err = root.ui.exportSettings(selectedFile)
-            root._backupOk = err === ""
-            root._backupMessage = err === "" ? qsTr("Збережено: %1").arg(selectedFile.toString().split("/").pop()) : qsTr("Не збережено: %1").arg(err)
+    // Android's picker filters by MIME type and knows none for .ini (the file showed greyed out), and a
+    // FileDialog closed from the system picker would not open again: so no filter on Android and a new
+    // dialog for every press, destroyed once it is answered.
+    readonly property var _iniFilters: Qt.platform.os === "android" ? [] : [qsTr("Налаштування (*.ini)"), qsTr("Усі файли (*)")]
+
+    Component {
+        id: saveDialogComponent
+        FileDialog {
+            title:          qsTr("Зберегти налаштування")
+            fileMode:       FileDialog.SaveFile
+            nameFilters:    root._iniFilters
+            defaultSuffix:  "ini"
+            onAccepted: {
+                const err = root.ui.exportSettings(selectedFile)
+                root._backupOk = err === ""
+                root._backupMessage = err === "" ? qsTr("Збережено: %1").arg(decodeURIComponent(selectedFile.toString().split("/").pop()))
+                                                 : qsTr("Не збережено: %1").arg(err)
+                destroy()
+            }
+            onRejected: destroy()
         }
     }
-    FileDialog {
-        id:             openDialog
-        title:          qsTr("Завантажити налаштування")
-        fileMode:       FileDialog.OpenFile
-        nameFilters:    [qsTr("Налаштування (*.ini)"), qsTr("Усі файли (*)")]
-        onAccepted: {
-            const err = root.ui.importSettings(selectedFile)
-            root._backupOk = err === ""
-            if (err === "") {
-                root._backupMessage = qsTr("Завантажено. Застосунок закриється за 3 с — відкрийте його знову.")
-                quitTimer.start()
-            } else {
-                root._backupMessage = qsTr("Не завантажено: %1").arg(err)
+    Component {
+        id: openDialogComponent
+        FileDialog {
+            title:          qsTr("Завантажити налаштування")
+            fileMode:       FileDialog.OpenFile
+            nameFilters:    root._iniFilters
+            onAccepted: {
+                const err = root.ui.importSettings(selectedFile)
+                root._backupOk = err === ""
+                if (err === "") {
+                    root._backupMessage = qsTr("Завантажено. Застосунок закриється за 3 с — відкрийте його знову.")
+                    quitTimer.start()
+                } else {
+                    root._backupMessage = qsTr("Не завантажено: %1").arg(err)
+                }
+                destroy()
             }
+            onRejected: destroy()
         }
     }
     Timer { id: quitTimer; interval: 3000; onTriggered: root.ui.quitApp() }
@@ -150,10 +164,11 @@ Rectangle {
                                 onClicked: {
                                     root._backupMessage = ""
                                     if (index === 0) {
-                                        saveDialog.selectedFile = saveDialog.currentFolder + "/" + root.ui.backupFileName()
-                                        saveDialog.open()
+                                        const d = saveDialogComponent.createObject(root)
+                                        d.selectedFile = d.currentFolder + "/" + root.ui.backupFileName()
+                                        d.open()
                                     } else {
-                                        openDialog.open()
+                                        openDialogComponent.createObject(root).open()
                                     }
                                 }
                             }

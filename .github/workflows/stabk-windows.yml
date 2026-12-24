@@ -4,12 +4,8 @@ name: StabK-GCS Windows
 # Trimmed from windows.yml: one variant, the custom executable name, and no
 # release upload; the installer is published as a workflow artifact.
 
+# Built only on request (Roman, 24.12.2026): Actions -> StabK-GCS Windows -> Run workflow.
 on:
-  push:
-    branches:
-      - stabk
-    paths-ignore:
-      - 'docs/**'
   workflow_dispatch:
 
 concurrency:

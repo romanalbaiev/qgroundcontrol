@@ -62,7 +62,27 @@ runs:
   using: composite
   steps:
     # Gradle caching is handled by gradle/actions/setup-gradle inside build-setup (mode=android branch).
+    # Prefer the JDK already on the runner image: setup-java asks the Adoptium API first,
+    # and when that API is down the whole build fails before it starts.
+    - name: Use preinstalled JDK
+      id: jdk
+      shell: bash
+      env:
+        JAVA_VERSION: ${{ inputs.java-version }}
+      run: |
+        var="JAVA_HOME_${JAVA_VERSION}_X64"
+        home="${!var:-}"
+        if [[ -n "$home" && -x "$home/bin/java" ]]; then
+          echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
+          echo "$home/bin" >> "$GITHUB_PATH"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+          "$home/bin/java" -version
+        else
+          echo "found=false" >> "$GITHUB_OUTPUT"
+        fi
+
     - name: Setup Java Environment
+      if: steps.jdk.outputs.found != 'true'
       uses: actions/setup-java@v5
       with:
         distribution: temurin

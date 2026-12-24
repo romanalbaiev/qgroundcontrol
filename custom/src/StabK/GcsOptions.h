@@ -20,6 +20,7 @@ class GcsOptions : public QObject
 
     Q_PROPERTY(int    streamPolicy   READ streamPolicy   WRITE setStreamPolicy   NOTIFY changed) ///< 0 auto (not on UDP), 1 always, 2 never
     Q_PROPERTY(int    reticleMode    READ reticleMode    WRITE setReticleMode    NOTIFY changed) ///< 0 cross, 1 large cross, 2 off
+    Q_PROPERTY(int    reticleColor   READ reticleColor   WRITE setReticleColor   NOTIFY changed) ///< index into StabKStyle.reticleColors
     Q_PROPERTY(int    osdScalePct    READ osdScalePct    WRITE setOsdScalePct    NOTIFY changed) ///< 60..150
     Q_PROPERTY(int    staleSec       READ staleSec       WRITE setStaleSec       NOTIFY changed) ///< telemetry age that greys the OSD
     Q_PROPERTY(bool   stabKCollapsed READ stabKCollapsed WRITE setStabKCollapsed NOTIFY changed) ///< Stab-K panel shows only the lock quality
@@ -32,6 +33,7 @@ public:
 
     int streamPolicy() const { return _streamPolicy; }
     int reticleMode() const { return _reticleMode; }
+    int reticleColor() const { return _reticleColor; }
     int osdScalePct() const { return _osdScalePct; }
     int staleSec() const { return _staleSec; }
     bool stabKCollapsed() const { return _stabKCollapsed; }
@@ -41,6 +43,7 @@ public:
 
     void setStreamPolicy(int v);
     void setReticleMode(int v);
+    void setReticleColor(int v);
     void setOsdScalePct(int v);
     void setStaleSec(int v);
     void setStabKCollapsed(bool v);
@@ -70,6 +73,7 @@ private:
     QTimer _timer;
     int _streamPolicy = 0;
     int _reticleMode = 0;
+    int _reticleColor = 0;
     int _osdScalePct = 100;
     int _staleSec = 3;
     bool _stabKCollapsed = false;

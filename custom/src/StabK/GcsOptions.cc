@@ -14,6 +14,7 @@
 
 namespace {
 constexpr const char *kGroup = "StabK/Ui";
+constexpr int kReticleColorCount = 6;   // StabKStyle.reticleColors
 constexpr int kStreamRepeatMs = 10000;   // same period QGC uses for its own re-request
 // FlyView PiP: which item is full is kept by QGC under this key; video is the main view until the pilot swaps
 constexpr const char *kQmlGlobalGroup = "QGCQml";
@@ -27,6 +28,7 @@ GcsOptions::GcsOptions(QObject *parent)
     s.beginGroup(kGroup);
     _streamPolicy = std::clamp(s.value("streamPolicy", 0).toInt(), 0, 2);
     _reticleMode = std::clamp(s.value("reticleMode", 0).toInt(), 0, 2);
+    _reticleColor = std::clamp(s.value("reticleColor", 0).toInt(), 0, kReticleColorCount - 1);
     _osdScalePct = std::clamp(s.value("osdScalePct", 100).toInt(), 60, 150);
     _staleSec = std::clamp(s.value("staleSec", 3).toInt(), 1, 10);
     _stabKCollapsed = s.value("stabKCollapsed", false).toBool();
@@ -55,6 +57,7 @@ void GcsOptions::_save()
     s.beginGroup(kGroup);
     s.setValue("streamPolicy", _streamPolicy);
     s.setValue("reticleMode", _reticleMode);
+    s.setValue("reticleColor", _reticleColor);
     s.setValue("osdScalePct", _osdScalePct);
     s.setValue("staleSec", _staleSec);
     s.setValue("stabKCollapsed", _stabKCollapsed);
@@ -86,6 +89,15 @@ void GcsOptions::setReticleMode(int v)
     v = std::clamp(v, 0, 2);
     if (v != _reticleMode) {
         _reticleMode = v;
+        _save();
+    }
+}
+
+void GcsOptions::setReticleColor(int v)
+{
+    v = std::clamp(v, 0, kReticleColorCount - 1);
+    if (v != _reticleColor) {
+        _reticleColor = v;
         _save();
     }
 }

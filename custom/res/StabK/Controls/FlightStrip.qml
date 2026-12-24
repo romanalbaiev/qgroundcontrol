@@ -2,6 +2,8 @@ import QtQuick
 
 import QGroundControl
 
+import "StabKStyle.js" as Style
+
 // Board B/D: top status bar, battery forecast bar, heading tape with "ДІМ", reticle, bottom bar.
 // Sizes are in board pixels (1920 wide) multiplied by s.
 Item {
@@ -284,15 +286,16 @@ Item {
     Item {
         readonly property int  mode:  root.ui ? root.ui.reticleMode : 0
         readonly property real k:     mode === 1 ? 2.5 : 1.0
+        readonly property color col:  Style.reticleColors[root.ui ? root.ui.reticleColor : 0] || "#ffffff"
         visible:            root.videoMain && mode !== 2
         anchors.centerIn:   parent
         width: 84 * root.s * k; height: width
         readonly property real arm: 32 * root.s * k
         readonly property real gap: width - 2 * arm
-        Rectangle { x: 0;                           y: parent.height / 2 - 1.5 * root.s; width: parent.arm; height: 3 * root.s; color: "#ffffff" }
-        Rectangle { x: parent.arm + parent.gap;     y: parent.height / 2 - 1.5 * root.s; width: parent.arm; height: 3 * root.s; color: "#ffffff" }
-        Rectangle { y: 0;                           x: parent.width / 2 - 1.5 * root.s;  height: parent.arm; width: 3 * root.s; color: "#ffffff" }
-        Rectangle { y: parent.arm + parent.gap;     x: parent.width / 2 - 1.5 * root.s;  height: parent.arm; width: 3 * root.s; color: "#ffffff" }
+        Rectangle { x: 0;                           y: parent.height / 2 - 1.5 * root.s; width: parent.arm; height: 3 * root.s; color: parent.col }
+        Rectangle { x: parent.arm + parent.gap;     y: parent.height / 2 - 1.5 * root.s; width: parent.arm; height: 3 * root.s; color: parent.col }
+        Rectangle { y: 0;                           x: parent.width / 2 - 1.5 * root.s;  height: parent.arm; width: 3 * root.s; color: parent.col }
+        Rectangle { y: parent.arm + parent.gap;     x: parent.width / 2 - 1.5 * root.s;  height: parent.arm; width: 3 * root.s; color: parent.col }
     }
 
     // ---------------- bottom bar (FR-05, 06, 07, 03) ----------------

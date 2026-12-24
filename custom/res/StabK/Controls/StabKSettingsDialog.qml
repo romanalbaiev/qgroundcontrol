@@ -4,6 +4,8 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.FactControls
 
+import "StabKStyle.js" as Style
+
 // Settings: Stab-K (Pi parameters), video overlay camera, efficiency model, cruise (FC script parameters)
 Rectangle {
     id: root
@@ -113,6 +115,13 @@ Rectangle {
                     choices: [qsTr("Хрест"), qsTr("Великий хрест"), qsTr("Вимкнено")]
                     current: root.ui ? root.ui.reticleMode : 0
                     onPicked: (i) => root.ui.reticleMode = i
+                }
+                ChoiceRow {
+                    label: qsTr("Колір перехрестя")
+                    choices: Style.reticleColorNames
+                    swatches: Style.reticleColors
+                    current: root.ui ? root.ui.reticleColor : 0
+                    onPicked: (i) => root.ui.reticleColor = i
                 }
                 NumRow { label: qsTr("Масштаб OSD"); value: root.ui ? root.ui.osdScalePct : 100; step: 10; min: 60; max: 150; units: "%"; onChanged: (v) => root.ui.osdScalePct = v }
                 NumRow { label: qsTr("Дані вважаються застарілими через"); value: root.ui ? root.ui.staleSec : 3; step: 1; min: 1; max: 10; units: qsTr("с"); onChanged: (v) => root.ui.staleSec = v }

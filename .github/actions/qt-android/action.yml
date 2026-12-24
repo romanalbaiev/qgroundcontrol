@@ -63,16 +63,24 @@ runs:
   steps:
     # Gradle caching is handled by gradle/actions/setup-gradle inside build-setup (mode=android branch).
     # Prefer the JDK already on the runner image: setup-java asks the Adoptium API first,
-    # and when that API is down the whole build fails before it starts.
+    # and when that API is down the whole build fails before it starts. Then Azul (zulu),
+    # then Temurin as before.
     - name: Use preinstalled JDK
       id: jdk
       shell: bash
       env:
         JAVA_VERSION: ${{ inputs.java-version }}
       run: |
-        var="JAVA_HOME_${JAVA_VERSION}_X64"
-        home="${!var:-}"
-        if [[ -n "$home" && -x "$home/bin/java" ]]; then
+        env | grep -E '^JAVA_HOME' || true
+        ls -d /usr/lib/jvm/* 2>/dev/null || true
+        home=""
+        for v in "$JAVA_VERSION" 21 17; do
+          var="JAVA_HOME_${v}_X64"
+          cand="${!var:-}"
+          [[ -z "$cand" ]] && cand="$(ls -d /usr/lib/jvm/*-"$v"-* /usr/lib/jvm/*"$v"*jdk* 2>/dev/null | head -1)"
+          if [[ -n "$cand" && -x "$cand/bin/javac" ]]; then home="$cand"; break; fi
+        done
+        if [[ -n "$home" ]]; then
           echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
           echo "$home/bin" >> "$GITHUB_PATH"
           echo "found=true" >> "$GITHUB_OUTPUT"
@@ -81,8 +89,17 @@ runs:
           echo "found=false" >> "$GITHUB_OUTPUT"
         fi
 
-    - name: Setup Java Environment
+    - name: Setup Java Environment (Azul)
+      id: zulu
       if: steps.jdk.outputs.found != 'true'
+      continue-on-error: true
+      uses: actions/setup-java@v5
+      with:
+        distribution: zulu
+        java-version: ${{ inputs.java-version }}
+
+    - name: Setup Java Environment
+      if: steps.jdk.outputs.found != 'true' && steps.zulu.outcome != 'success'
       uses: actions/setup-java@v5
       with:
         distribution: temurin

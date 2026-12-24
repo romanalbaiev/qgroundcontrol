@@ -29,8 +29,10 @@ Item {
     property var  _health:    QGroundControl.corePlugin.health
     property var  _ui:        QGroundControl.corePlugin.ui
     property string _demoBg:  QGroundControl.corePlugin.demoBackground
+    // Video is the main view: QGC's own stream or the USB capture card (UsbVideo, Android), and the map is not full
+    property var  _usbVideo:  QGroundControl.corePlugin.usbVideo
     property bool _videoMain: _demoBg !== "" || (mapControl && mapControl.pipState.state !== mapControl.pipState.fullState
-                                                 && QGroundControl.videoManager.hasVideo)
+                                                 && (QGroundControl.videoManager.hasVideo || (!!_usbVideo && _usbVideo.active)))
 
     // Dragged panels: stored fraction of the free area, or the default place (-1)
     function placeX(key, item, def) {

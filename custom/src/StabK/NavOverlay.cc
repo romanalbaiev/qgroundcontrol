@@ -452,9 +452,19 @@ void NavOverlay::_sendHome()
         return;
     }
     _homeTries++;
+    // Height of "Дім" = the level the FC already counts relative altitude from (take-off), so the
+    // altitude shown stays "from the take-off point" and does not jump by the difference between the
+    // typed AMSL and the EKF's. AMSL minus relative altitude gives that level once the FC has a position;
+    // before that the origin just sent is the reference.
+    double homeAlt = _originAltAmsl;
+    const double amsl = _vehicle->altitudeAMSL()->rawValue().toDouble();
+    const double rel = _vehicle->altitudeRelative()->rawValue().toDouble();
+    if (_vehicle->coordinate().isValid() && std::isfinite(amsl) && std::isfinite(rel)) {
+        homeAlt = amsl - rel;
+    }
     const Vehicle::MavCmdAckHandlerInfo_t info = { &NavOverlay::_homeAck, this, nullptr, nullptr };
     _vehicle->sendMavCommandIntWithHandler(&info, MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_SET_HOME, MAV_FRAME_GLOBAL,
-                                           0, 0, 0, 0, _homeLat, _homeLon, static_cast<float>(_originAltAmsl));
+                                           0, 0, 0, 0, _homeLat, _homeLon, static_cast<float>(homeAlt));
 }
 
 void NavOverlay::_homeAck(void *data, int compId, const mavlink_command_ack_t &ack,

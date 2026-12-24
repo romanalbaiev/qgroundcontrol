@@ -34,6 +34,7 @@ GcsOptions::GcsOptions(QObject *parent)
     _reticleMode = std::clamp(s.value("reticleMode", 0).toInt(), 0, 2);
     _reticleColor = std::clamp(s.value("reticleColor", 0).toInt(), 0, kReticleColorCount - 1);
     _osdScalePct = std::clamp(s.value("osdScalePct", 100).toInt(), 60, 150);
+    _headingScalePct = std::clamp(s.value("headingScalePct", 100).toInt(), 50, 200);
     _staleSec = std::clamp(s.value("staleSec", 3).toInt(), 1, 10);
     _stabKCollapsed = s.value("stabKCollapsed", false).toBool();
     s.beginGroup("pos");
@@ -63,6 +64,7 @@ void GcsOptions::_save()
     s.setValue("reticleMode", _reticleMode);
     s.setValue("reticleColor", _reticleColor);
     s.setValue("osdScalePct", _osdScalePct);
+    s.setValue("headingScalePct", _headingScalePct);
     s.setValue("staleSec", _staleSec);
     s.setValue("stabKCollapsed", _stabKCollapsed);
     s.remove("motorsX");   // before panel positions became per-panel
@@ -102,6 +104,15 @@ void GcsOptions::setReticleColor(int v)
     v = std::clamp(v, 0, kReticleColorCount - 1);
     if (v != _reticleColor) {
         _reticleColor = v;
+        _save();
+    }
+}
+
+void GcsOptions::setHeadingScalePct(int v)
+{
+    v = std::clamp(v, 50, 200);
+    if (v != _headingScalePct) {
+        _headingScalePct = v;
         _save();
     }
 }

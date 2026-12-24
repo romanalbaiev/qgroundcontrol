@@ -193,6 +193,7 @@ Rectangle {
                     onPicked: (i) => root.ui.reticleColor = i
                 }
                 NumRow { label: qsTr("Масштаб OSD"); value: root.ui ? root.ui.osdScalePct : 100; step: 10; min: 60; max: 150; units: "%"; onChanged: (v) => root.ui.osdScalePct = v }
+                NumRow { label: qsTr("Розмір компаса (окремо від OSD)"); value: root.ui ? root.ui.headingScalePct : 100; step: 10; min: 50; max: 200; units: "%"; onChanged: (v) => root.ui.headingScalePct = v }
                 NumRow { label: qsTr("Дані вважаються застарілими через"); value: root.ui ? root.ui.staleSec : 3; step: 1; min: 1; max: 10; units: qsTr("с"); onChanged: (v) => root.ui.staleSec = v }
                 Rectangle {
                     Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: "#24282c"; border.color: "#5b5f63"

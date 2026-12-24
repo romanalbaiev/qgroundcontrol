@@ -197,23 +197,25 @@ Item {
     }
 
     // ---------------- heading tape (FR-10) with home marker (FR-07) ----------------
+    // Own size on top of the OSD scale (settings: «Розмір компаса»)
+    readonly property real hs: s * (ui ? ui.headingScalePct / 100 : 1)
     Rectangle {   // backing: keeps the tape readable over bright sky
         anchors.horizontalCenter: tape.horizontalCenter
-        y: tape.y - 6 * root.s
-        width: tape.width + 40 * root.s
-        height: 104 * root.s
-        radius: 8 * root.s
+        y: tape.y - 6 * root.hs
+        width: tape.width + 40 * root.hs
+        height: 104 * root.hs
+        radius: 8 * root.hs
         color: "#59000000"
         DragMove { target: tape; ui: root.ui; key: "heading" }   // the whole backing is the handle
     }
     Item {
         id:                         tape
-        width:                      920 * root.s
-        height:                     50 * root.s
+        width:                      920 * root.hs
+        height:                     50 * root.hs
         clip:                       true
         // Draggable like the other panels; default: centred under the battery bar
         readonly property real defX: (root.width - width) / 2
-        readonly property real defY: batBar.y + batBar.height + 12 * root.s
+        readonly property real defY: batBar.y + batBar.height + 12 * root.hs
         function place() {
             x = Qt.binding(function() {
                 const rev = root.ui ? root.ui.layoutRevision : 0
@@ -238,16 +240,16 @@ Item {
                 readonly property real xx:  tape.width / 2 + (deg - root._heading) * tape.pxPerDeg
                 x: xx; y: 0
                 Rectangle {
-                    width: 2 * root.s
-                    height: (parent.deg % 15 === 0) ? 18 * root.s : 10 * root.s
+                    width: 2 * root.hs
+                    height: (parent.deg % 15 === 0) ? 18 * root.hs : 10 * root.hs
                     color: "#ffffff"
                 }
                 Text {
                     visible: parent.deg % 15 === 0
-                    y: 20 * root.s
+                    y: 20 * root.hs
                     anchors.horizontalCenter: parent.left
                     color: "#ffffff"
-                    font.pixelSize: 19 * root.s
+                    font.pixelSize: 19 * root.hs
                     text: {
                         var d = root.norm(parent.deg)
                         return d === 0 ? "N" : d === 90 ? "E" : d === 180 ? "S" : d === 270 ? "W" : d.toFixed(0)
@@ -259,23 +261,23 @@ Item {
     Rectangle {
         anchors.horizontalCenter:   tape.horizontalCenter
         anchors.top:                tape.top
-        anchors.topMargin:          22 * root.s
-        width:  96 * root.s; height: 40 * root.s; radius: 8 * root.s
+        anchors.topMargin:          22 * root.hs
+        width:  96 * root.hs; height: 40 * root.hs; radius: 8 * root.hs
         color:  "#e6141619"
         Text {
             anchors.centerIn: parent
-            color: "#ffffff"; font.pixelSize: 27 * root.s; font.bold: true
+            color: "#ffffff"; font.pixelSize: 27 * root.hs; font.bold: true
             text: Math.round(root.norm(root._heading)) + "°"
         }
     }
     Text {                                                                                           // FR-07
         visible:                    !isNaN(root._homeHdg)
         anchors.left:               tape.left
-        anchors.leftMargin:         26 * root.s
+        anchors.leftMargin:         26 * root.hs
         anchors.top:                tape.bottom
-        anchors.topMargin:          4 * root.s
+        anchors.topMargin:          4 * root.hs
         color:                      root.yellow
-        font.pixelSize:             20 * root.s
+        font.pixelSize:             20 * root.hs
         font.bold:                  true
         readonly property real rel: ((root._homeHdg - root._heading + 540) % 360) - 180
         text: (rel < -3 ? "◀ " : "") + qsTr("ДІМ %1°").arg(Math.round(root.norm(root._homeHdg))) + (rel > 3 ? " ▶" : "")

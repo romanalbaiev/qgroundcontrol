@@ -2,8 +2,10 @@ name: StabK-GCS Android
 
 # Builds the Stab-K custom QGroundControl (custom/) as an arm64 APK.
 # Trimmed from android.yml: the Linux host leg only, no lint, no store upload.
-# The APK is signed with a key generated per run, so an update from another
-# run has to replace an uninstalled copy.
+# The APK is signed with the key in the repository secret STABK_KEYSTORE_B64
+# (base64 of a keystore, alias stabk, password android), so every build installs
+# over the previous one and keeps the app's data (packs, panel places, settings).
+# Without the secret a key is generated per run and an update needs an uninstall.
 
 on:
   push:
@@ -63,13 +65,21 @@ jobs:
       - name: Install host build dependencies
         uses: ./.github/actions/install-dependencies
 
-      - name: Create signing keystore
+      - name: Signing keystore
+        env:
+          STABK_KEYSTORE_B64: ${{ secrets.STABK_KEYSTORE_B64 }}
         run: |
-          keytool -genkey -v \
-            -keystore "${RUNNER_TEMP}/stabk.keystore" \
-            -storepass android -alias stabk -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=StabK-GCS,O=StabK,C=UA"
+          if [ -n "${STABK_KEYSTORE_B64}" ]; then
+            printf '%s' "${STABK_KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/stabk.keystore"
+            echo "Signing with the fixed key from STABK_KEYSTORE_B64"
+          else
+            echo "::warning::STABK_KEYSTORE_B64 is not set: one-off key, this APK will not install over another build"
+            keytool -genkey -v \
+              -keystore "${RUNNER_TEMP}/stabk.keystore" \
+              -storepass android -alias stabk -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=StabK-GCS,O=StabK,C=UA"
+          fi
           {
             echo "QT_ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/stabk.keystore"
             echo "QT_ANDROID_KEYSTORE_ALIAS=stabk"

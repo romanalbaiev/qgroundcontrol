@@ -238,10 +238,12 @@ void GcsOptions::_tick()
 
 namespace {
 
-// A content:// URL (Android's file picker) opens through QFile as its string; a file:// one by its path
+// A content:// URL (Android's file picker) opens through QFile as its string; a file:// one by its path.
+// The string must stay percent-encoded: decoded, "primary%3ADownload%2Fx.ini" becomes another document,
+// and the file the picker created stayed empty (0 bytes on the tablet).
 QString urlPath(const QUrl &url)
 {
-    return url.isLocalFile() ? url.toLocalFile() : url.toString();
+    return url.isLocalFile() ? url.toLocalFile() : url.toString(QUrl::FullyEncoded);
 }
 
 constexpr const char *kBackupMarker = "StabK/backup/app";
@@ -271,6 +273,15 @@ QString GcsOptions::exportSettings(const QUrl &url) const
         return tr("записано не все: %1").arg(out.errorString());
     }
     out.close();
+    if (out.error() != QFileDevice::NoError) {
+        return tr("файл не закрився: %1").arg(out.errorString());
+    }
+
+    // Read it back: a picker file that stayed empty must not look saved
+    QFile check(urlPath(url));
+    if (!check.open(QIODevice::ReadOnly) || check.readAll() != data) {
+        return tr("файл після запису порожній або інший (%1 байт замість %2)").arg(check.size()).arg(data.size());
+    }
     return {};
 }
 
@@ -281,6 +292,9 @@ QString GcsOptions::importSettings(const QUrl &url)
         return tr("не відкривається %1: %2").arg(url.toDisplayString(), in.errorString());
     }
     const QByteArray data = in.readAll();
+    if (data.isEmpty()) {
+        return tr("файл порожній (0 байт) — збережіть налаштування ще раз новою версією");
+    }
     QTemporaryDir dir;
     if (!dir.isValid()) {
         return tr("немає тимчасової папки");

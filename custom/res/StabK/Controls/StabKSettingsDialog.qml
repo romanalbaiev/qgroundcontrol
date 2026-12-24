@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs
 
 import QGroundControl
+import QGroundControl.Controls
 import QGroundControl.FactControls
 
 import "StabKStyle.js" as Style
@@ -19,6 +21,39 @@ Rectangle {
     signal openBatteries()
 
     color: "#99000000"
+
+    property string _backupMessage: ""
+    property bool   _backupOk: false
+
+    FileDialog {
+        id:             saveDialog
+        title:          qsTr("Зберегти налаштування")
+        fileMode:       FileDialog.SaveFile
+        nameFilters:    [qsTr("Налаштування (*.ini)")]
+        defaultSuffix:  "ini"
+        onAccepted: {
+            const err = root.ui.exportSettings(selectedFile)
+            root._backupOk = err === ""
+            root._backupMessage = err === "" ? qsTr("Збережено: %1").arg(selectedFile.toString().split("/").pop()) : qsTr("Не збережено: %1").arg(err)
+        }
+    }
+    FileDialog {
+        id:             openDialog
+        title:          qsTr("Завантажити налаштування")
+        fileMode:       FileDialog.OpenFile
+        nameFilters:    [qsTr("Налаштування (*.ini)"), qsTr("Усі файли (*)")]
+        onAccepted: {
+            const err = root.ui.importSettings(selectedFile)
+            root._backupOk = err === ""
+            if (err === "") {
+                root._backupMessage = qsTr("Завантажено. Застосунок закриється за 3 с — відкрийте його знову.")
+                quitTimer.start()
+            } else {
+                root._backupMessage = qsTr("Не завантажено: %1").arg(err)
+            }
+        }
+    }
+    Timer { id: quitTimer; interval: 3000; onTriggered: root.ui.quitApp() }
 
     // FactPanelController takes the active vehicle when it is created, so create it only once a vehicle exists
     Loader {
@@ -98,6 +133,40 @@ Rectangle {
                     MouseArea { anchors.fill: parent; onClicked: root.openBatteries() }
                 }
 
+                Section { text: qsTr("Резервна копія налаштувань") }
+                Text {
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    text: qsTr("Усі налаштування застосунку — батареї, панелі, відео, з'єднання, QGC — в один файл. Збережіть його перед видаленням застосунку і завантажте після встановлення; так само переносяться на інший планшет чи ноутбук.")
+                }
+                RowLayout {
+                    spacing: 10
+                    Repeater {
+                        model: [qsTr("Зберегти у файл"), qsTr("Завантажити з файлу")]
+                        Rectangle {
+                            Layout.preferredWidth: 200; Layout.preferredHeight: 40; radius: 6; color: "#24282c"; border.color: "#5b5f63"
+                            Text { anchors.centerIn: parent; text: modelData; color: "#ffffff"; font.pixelSize: 14 }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    root._backupMessage = ""
+                                    if (index === 0) {
+                                        saveDialog.selectedFile = saveDialog.currentFolder + "/" + root.ui.backupFileName()
+                                        saveDialog.open()
+                                    } else {
+                                        openDialog.open()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Text {
+                    visible: root._backupMessage !== ""
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 14; font.bold: true
+                    color: root._backupOk ? "#7ee081" : "#ff6b6b"
+                    text: root._backupMessage
+                }
+
                 Section { text: qsTr("Інтерфейс і телеметрія") }
                 ChoiceRow {
                     label: qsTr("Хто задає частоти телеметрії")
@@ -148,6 +217,41 @@ Rectangle {
                           .arg(root.usbVideo.status)
                           .arg(root.usbVideo.device ? " · " + root.usbVideo.device : "")
                           .arg(root.usbVideo.format ? " · " + root.usbVideo.format : "")
+                }
+                RowLayout {
+                    visible: !!root.usbVideo && root.usbVideo.supported
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Text { text: qsTr("Режим карти"); color: "#e8e8e8"; font.pixelSize: 15 }
+                    QGCComboBox {
+                        Layout.fillWidth: true
+                        model: root.usbVideo ? root.usbVideo.modes : []
+                        currentIndex: root.usbVideo ? root.usbVideo.modeIndex : 0
+                        onActivated: (index) => root.usbVideo.modeIndex = index
+                    }
+                }
+                Text {
+                    visible: !!root.usbVideo && root.usbVideo.supported
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    text: qsTr("Список — те, що віддає сама карта (з'являється, коли вона підключена). «Автоматично» бере найбільший розмір із плавною частотою (від 25 к/с) — 1080p, якщо карта його дає; без стиснення (YUYV) має перевагу над MJPEG. Чіткішим за вихід окулярів відео не стане.")
+                }
+                ChoiceRow {
+                    visible: !!root.usbVideo && root.usbVideo.supported
+                    label: qsTr("Кадр на екрані")
+                    choices: [qsTr("Вписати"), qsTr("Заповнити (обрізати)"), qsTr("Розтягнути")]
+                    current: root.usbVideo ? root.usbVideo.fillMode : 0
+                    onPicked: (i) => root.usbVideo.fillMode = i
+                }
+                NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Яскравість"); value: root.usbVideo ? root.usbVideo.brightness : 0; step: 5; min: -50; max: 50; units: "%"; onChanged: (v) => root.usbVideo.brightness = v }
+                NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Контраст"); value: root.usbVideo ? root.usbVideo.contrast : 100; step: 5; min: 50; max: 200; units: "%"; onChanged: (v) => root.usbVideo.contrast = v }
+                NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Насиченість"); value: root.usbVideo ? root.usbVideo.saturation : 100; step: 10; min: 0; max: 200; units: "%"; onChanged: (v) => root.usbVideo.saturation = v }
+                NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Гама (більше — світліші тіні)"); value: root.usbVideo ? root.usbVideo.gamma : 100; step: 5; min: 50; max: 200; units: "%"; onChanged: (v) => root.usbVideo.gamma = v }
+                NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Різкість"); value: root.usbVideo ? root.usbVideo.sharpness : 0; step: 10; min: 0; max: 200; units: "%"; onChanged: (v) => root.usbVideo.sharpness = v }
+                Rectangle {
+                    visible: !!root.usbVideo && root.usbVideo.supported
+                    Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: "#24282c"; border.color: "#5b5f63"
+                    Text { anchors.centerIn: parent; text: qsTr("Скинути обробку відео"); color: "#ffffff"; font.pixelSize: 14 }
+                    MouseArea { anchors.fill: parent; onClicked: root.usbVideo.resetProcessing() }
                 }
 
                 Section { text: qsTr("Камера O3 для міток на відео") }

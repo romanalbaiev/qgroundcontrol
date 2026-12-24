@@ -200,11 +200,9 @@ Item {
         radius:             toolStrip.radius
         color:              qgcPal.windowTransparent
         z:                  toolStrip.z
-        Text {
+        GripDots {
             anchors.centerIn:   parent
-            text:               "⠿"
-            color:              "#d0d4d8"
-            font.pixelSize:     parent.height * 0.6
+            dot:                Math.max(3, parent.height * 0.13)
         }
         DragMove {
             target:         toolStrip

@@ -3,6 +3,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
+#include <QtCore/QStringList>
 #include <QtCore/QTimer>
 #include <QtMultimedia/QVideoSink>
 #include <QtQmlIntegration/QtQmlIntegration>
@@ -38,6 +39,17 @@ class UsbVideo : public QObject
     Q_PROPERTY(QString     format    READ format    NOTIFY stateChanged)
     Q_PROPERTY(double      fps       READ fps       NOTIFY fpsChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink NOTIFY videoSinkChanged)
+    /// Choices for the mode picker: [0] is automatic, then what the card offers, best first
+    Q_PROPERTY(QStringList modes     READ modes     NOTIFY modesChanged)
+    Q_PROPERTY(int         modeIndex READ modeIndex WRITE setModeIndex NOTIFY modesChanged)
+    // Picture processing on the GPU (UsbVideoView), in percent; 0 / 100 leave the picture as is
+    Q_PROPERTY(int brightness READ brightness WRITE setBrightness NOTIFY processingChanged) ///< -50..50
+    Q_PROPERTY(int contrast   READ contrast   WRITE setContrast   NOTIFY processingChanged) ///< 50..200
+    Q_PROPERTY(int saturation READ saturation WRITE setSaturation NOTIFY processingChanged) ///< 0..200
+    Q_PROPERTY(int gamma      READ gamma      WRITE setGamma      NOTIFY processingChanged) ///< 50..200
+    Q_PROPERTY(int sharpness  READ sharpness  WRITE setSharpness  NOTIFY processingChanged) ///< 0..200
+    Q_PROPERTY(int fillMode   READ fillMode   WRITE setFillMode   NOTIFY processingChanged) ///< 0 fit, 1 fill (crop), 2 stretch
+    Q_PROPERTY(bool processed READ processed NOTIFY processingChanged)
 
 public:
     explicit UsbVideo(QObject *parent = nullptr);
@@ -51,20 +63,61 @@ public:
     QString format() const { return _format; }
     double fps() const { return _fps; }
     QVideoSink *videoSink() const { return _sink; }
+    QStringList modes() const;
+    int modeIndex() const;
+    int brightness() const { return _brightness; }
+    int contrast() const { return _contrast; }
+    int saturation() const { return _saturation; }
+    int gamma() const { return _gamma; }
+    int sharpness() const { return _sharpness; }
+    int fillMode() const { return _fillMode; }
+    bool processed() const;
 
     void setEnabled(bool enabled);
     void setVideoSink(QVideoSink *sink);
+    void setModeIndex(int index);
+    void setBrightness(int v);
+    void setContrast(int v);
+    void setSaturation(int v);
+    void setGamma(int v);
+    void setSharpness(int v);
+    void setFillMode(int v);
+    Q_INVOKABLE void resetProcessing();
 
 signals:
     void enabledChanged();
     void stateChanged();
     void fpsChanged();
     void videoSinkChanged();
+    void modesChanged();
+    void processingChanged();
 
 private:
     void _tick();
     void _setState(bool active, const QString &status);
     void _deliver(const QVideoFrame &frame);
+    void _setProcessing(int &field, int value, int min, int max, const char *key);
+    void _restartStream();
+
+    /// One stream mode of the card; key() is what the settings keep
+    struct CardMode
+    {
+        bool mjpeg = true;
+        int width = 0;
+        int height = 0;
+        int fps = 0;
+        QString key() const;
+        QString label() const;
+    };
+    QList<CardMode> _cardModes;     ///< from the card's descriptors, best first
+    QString _modeKey;               ///< empty: automatic
+    QString _modeNote;              ///< why the forced mode was not used
+    int _brightness = 0;
+    int _contrast = 100;
+    int _saturation = 100;
+    int _gamma = 100;
+    int _sharpness = 0;
+    int _fillMode = 0;
 
     QPointer<QVideoSink> _sink;
     QTimer _timer;

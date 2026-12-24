@@ -2,9 +2,12 @@
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QSettings>
+#include <QtCore/QStringList>
 #include <QtGui/QImage>
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoFrameFormat>
+
+#include <algorithm>
 
 #ifdef STABK_USB_VIDEO
 #include <QtCore/QCoreApplication>
@@ -105,29 +108,9 @@ void requestPermission(const QJniObject &manager, const QJniObject &device)
                              device.object(), pending.object());
 }
 
-struct Mode
-{
-    uvc_frame_format format;
-    int width;
-    int height;
-    int fps;
-};
-
-// MJPEG first: a USB 2.0 card can carry 720p30 only compressed; 720p decodes fast enough on a tablet
-constexpr Mode kModes[] = {
-    { UVC_FRAME_FORMAT_MJPEG, 1280, 720, 30 },
-    { UVC_FRAME_FORMAT_MJPEG, 1280, 720, 60 },
-    { UVC_FRAME_FORMAT_MJPEG, 1920, 1080, 30 },
-    { UVC_FRAME_FORMAT_MJPEG, 1280, 720, 25 },
-    { UVC_FRAME_FORMAT_MJPEG, 1920, 1080, 25 },
-    { UVC_FRAME_FORMAT_MJPEG, 1024, 768, 30 },
-    { UVC_FRAME_FORMAT_MJPEG, 800, 600, 30 },
-    { UVC_FRAME_FORMAT_MJPEG, 640, 480, 30 },
-    { UVC_FRAME_FORMAT_YUYV, 720, 576, 25 },
-    { UVC_FRAME_FORMAT_YUYV, 720, 480, 30 },
-    { UVC_FRAME_FORMAT_YUYV, 640, 480, 30 },
-    { UVC_FRAME_FORMAT_YUYV, 1280, 720, 10 },
-};
+// Automatic choice: the most pixels at a smooth rate first, so a 1080p card gives 1080p;
+// uncompressed YUYV beats MJPEG at the same size and rate (no compression artefacts)
+constexpr int kSmoothFps = 25;
 
 } // namespace
 #endif
@@ -138,6 +121,13 @@ UsbVideo::UsbVideo(QObject *parent)
     QSettings settings;
     settings.beginGroup(kGroup);
     _enabled = settings.value("enabled", true).toBool();
+    _modeKey = settings.value("mode").toString();
+    _brightness = std::clamp(settings.value("brightness", 0).toInt(), -50, 50);
+    _contrast = std::clamp(settings.value("contrast", 100).toInt(), 50, 200);
+    _saturation = std::clamp(settings.value("saturation", 100).toInt(), 0, 200);
+    _gamma = std::clamp(settings.value("gamma", 100).toInt(), 50, 200);
+    _sharpness = std::clamp(settings.value("sharpness", 0).toInt(), 0, 200);
+    _fillMode = std::clamp(settings.value("fillMode", 0).toInt(), 0, 2);
     settings.endGroup();
 
     _status = supported() ? tr("шукаю карту") : tr("лише на Android");
@@ -183,6 +173,111 @@ void UsbVideo::setEnabled(bool enabled)
     }
     _tick();
 #endif
+}
+
+QString UsbVideo::CardMode::key() const
+{
+    return QStringLiteral("%1 %2x%3 %4").arg(mjpeg ? QStringLiteral("MJPEG") : QStringLiteral("YUYV")).arg(width).arg(height).arg(fps);
+}
+
+QString UsbVideo::CardMode::label() const
+{
+    return QStringLiteral("%1×%2 · %3 к/с · %4").arg(width).arg(height).arg(fps)
+        .arg(mjpeg ? QStringLiteral("MJPEG") : QStringLiteral("YUYV, без стиснення"));
+}
+
+QStringList UsbVideo::modes() const
+{
+    QStringList list { tr("Автоматично — найкраща якість (1080p, якщо є)") };
+    bool savedListed = _modeKey.isEmpty();
+    for (const CardMode &mode : _cardModes) {
+        list << mode.label();
+        savedListed = savedListed || mode.key() == _modeKey;
+    }
+    if (!savedListed) {
+        // Card not plugged in yet: still show what was picked
+        list << tr("%1 (обрано; карти зараз немає)").arg(_modeKey);
+    }
+    return list;
+}
+
+int UsbVideo::modeIndex() const
+{
+    if (_modeKey.isEmpty()) {
+        return 0;
+    }
+    for (int i = 0; i < _cardModes.size(); ++i) {
+        if (_cardModes[i].key() == _modeKey) {
+            return i + 1;
+        }
+    }
+    return int(_cardModes.size()) + 1;
+}
+
+void UsbVideo::setModeIndex(int index)
+{
+    QString key;
+    if (index >= 1 && index <= _cardModes.size()) {
+        key = _cardModes[index - 1].key();
+    } else if (index != 0) {
+        return; // the "not plugged in" entry: keep the choice
+    }
+    if (key == _modeKey) {
+        return;
+    }
+    _modeKey = key;
+    QSettings settings;
+    settings.beginGroup(kGroup);
+    settings.setValue("mode", _modeKey);
+    settings.endGroup();
+    emit modesChanged();
+    _restartStream();
+}
+
+void UsbVideo::_restartStream()
+{
+#ifdef STABK_USB_VIDEO
+    if (_streaming || _devh) {
+        _close();
+        _setState(false, tr("перемикаю режим"));
+        QTimer::singleShot(0, this, &UsbVideo::_tick);
+    }
+#endif
+}
+
+bool UsbVideo::processed() const
+{
+    return _brightness != 0 || _contrast != 100 || _saturation != 100 || _gamma != 100 || _sharpness != 0;
+}
+
+void UsbVideo::_setProcessing(int &field, int value, int min, int max, const char *key)
+{
+    value = std::clamp(value, min, max);
+    if (value == field) {
+        return;
+    }
+    field = value;
+    QSettings settings;
+    settings.beginGroup(kGroup);
+    settings.setValue(key, value);
+    settings.endGroup();
+    emit processingChanged();
+}
+
+void UsbVideo::setBrightness(int v) { _setProcessing(_brightness, v, -50, 50, "brightness"); }
+void UsbVideo::setContrast(int v)   { _setProcessing(_contrast, v, 50, 200, "contrast"); }
+void UsbVideo::setSaturation(int v) { _setProcessing(_saturation, v, 0, 200, "saturation"); }
+void UsbVideo::setGamma(int v)      { _setProcessing(_gamma, v, 50, 200, "gamma"); }
+void UsbVideo::setSharpness(int v)  { _setProcessing(_sharpness, v, 0, 200, "sharpness"); }
+void UsbVideo::setFillMode(int v)   { _setProcessing(_fillMode, v, 0, 2, "fillMode"); }
+
+void UsbVideo::resetProcessing()
+{
+    setBrightness(0);
+    setContrast(100);
+    setSaturation(100);
+    setGamma(100);
+    setSharpness(0);
 }
 
 void UsbVideo::setVideoSink(QVideoSink *sink)
@@ -335,20 +430,82 @@ bool UsbVideo::_startStream()
         return false;
     }
 
+    // Every MJPEG / YUYV size and rate the card lists
+    QList<CardMode> found;
+    for (const uvc_format_desc_t *fmt = uvc_get_format_descs(_devh); fmt; fmt = fmt->next) {
+        bool mjpeg = false;
+        if (fmt->bDescriptorSubtype == UVC_VS_FORMAT_MJPEG) {
+            mjpeg = true;
+        } else if (fmt->bDescriptorSubtype == UVC_VS_FORMAT_UNCOMPRESSED) {
+            if (std::memcmp(fmt->guidFormat, "YUY2", 4) != 0) {
+                continue; // NV12 and others: not decoded here
+            }
+        } else {
+            continue;
+        }
+        for (const uvc_frame_desc_t *frame = fmt->frame_descs; frame; frame = frame->next) {
+            QList<int> rates;
+            if (frame->intervals) {
+                for (const uint32_t *iv = frame->intervals; *iv; ++iv) {
+                    rates << int(10000000 / *iv);
+                }
+            } else if (frame->dwMinFrameInterval > 0) {
+                rates << int(10000000 / frame->dwMinFrameInterval);
+            }
+            for (int fps : rates) {
+                if (fps <= 0) {
+                    continue;
+                }
+                const CardMode mode { mjpeg, frame->wWidth, frame->wHeight, fps };
+                bool dup = false;
+                for (const CardMode &m : found) {
+                    dup = dup || m.key() == mode.key();
+                }
+                if (!dup) {
+                    found << mode;
+                }
+            }
+        }
+    }
+    std::sort(found.begin(), found.end(), [](const CardMode &a, const CardMode &b) {
+        const bool smoothA = a.fps >= kSmoothFps, smoothB = b.fps >= kSmoothFps;
+        if (smoothA != smoothB) return smoothA;
+        const int pa = a.width * a.height, pb = b.width * b.height;
+        if (pa != pb) return pa > pb;
+        if (a.mjpeg != b.mjpeg) return !a.mjpeg;
+        return a.fps > b.fps;
+    });
+    _cardModes = found;
+    emit modesChanged();
+
     uvc_stream_ctrl_t ctrl;
-    const Mode *chosen = nullptr;
-    for (const Mode &mode : kModes) {
-        if (uvc_get_stream_ctrl_format_size(_devh, &ctrl, mode.format, mode.width, mode.height, mode.fps) == UVC_SUCCESS) {
-            chosen = &mode;
-            break;
+    const CardMode *chosen = nullptr;
+    _modeNote.clear();
+    auto tryMode = [&](const CardMode &mode) {
+        return uvc_get_stream_ctrl_format_size(_devh, &ctrl, mode.mjpeg ? UVC_FRAME_FORMAT_MJPEG : UVC_FRAME_FORMAT_YUYV,
+                                               mode.width, mode.height, mode.fps) == UVC_SUCCESS;
+    };
+    if (!_modeKey.isEmpty()) {
+        for (const CardMode &mode : _cardModes) {
+            if (mode.key() == _modeKey && tryMode(mode)) {
+                chosen = &mode;
+            }
+        }
+        if (!chosen) {
+            _modeNote = tr("обраного режиму %1 карта не дає — автоматично").arg(_modeKey);
+        }
+    }
+    for (int i = 0; !chosen && i < _cardModes.size(); ++i) {
+        if (tryMode(_cardModes[i])) {
+            chosen = &_cardModes[i];
         }
     }
     if (!chosen) {
-        _setState(false, tr("карта не дає MJPEG чи YUYV у знайомих розмірах"));
+        _setState(false, tr("карта не дає MJPEG чи YUYV"));
         return false;
     }
 
-    _mjpeg = chosen->format == UVC_FRAME_FORMAT_MJPEG;
+    _mjpeg = chosen->mjpeg;
     _framePending = false;
     _decodeErrors = 0;
     res = uvc_start_streaming(_devh, &ctrl, &UsbVideo::_frameCallback, this, 0);
@@ -359,9 +516,8 @@ bool UsbVideo::_startStream()
 
     _streaming = true;
     _sinceFrame.restart();
-    _format = QStringLiteral("%1 %2×%3 %4 к/с")
-                  .arg(_mjpeg ? QStringLiteral("MJPEG") : QStringLiteral("YUYV"))
-                  .arg(chosen->width).arg(chosen->height).arg(chosen->fps);
+    _format = chosen->label() + (_modeKey.isEmpty() ? tr(" (авто)") : QString())
+              + (_modeNote.isEmpty() ? QString() : QStringLiteral(" — ") + _modeNote);
     qCDebug(UsbVideoLog) << "streaming" << _device << _format;
     emit stateChanged();
     _setState(false, tr("чекаю кадрів"));

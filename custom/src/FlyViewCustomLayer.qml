@@ -146,7 +146,7 @@ Item {
     Item {
         id:     tiltScale
         width:  170 * _root.s
-        height: 290 * _root.s
+        height: 320 * _root.s
         // default: right edge, under the Stab-K panel while that is in its place, otherwise at a fixed height
         readonly property real defX: _root.width - width
         readonly property real defY: _root.docked("stabk") ? stabKPanel.y + stabKPanel.height * stabKPanel.scale + 16 * _root.s
@@ -156,11 +156,26 @@ Item {
             y = Qt.binding(function() { return _root.placeY("tilt", tiltScale, defY) })
         }
         Component.onCompleted: place()
-        DragMove { ui: _root._ui; key: "tilt" }
-        readonly property real tilt:    _root._nav ? _root._nav.cameraTiltSet : 0
+        // While the finger is on the scale it shows the dragged angle; after that what the mount reports
+        property bool dragging: false
+        property real dragTilt: 0
+        readonly property real tilt:    dragging ? dragTilt : (_root._nav ? _root._nav.cameraTiltSet : 0)
         readonly property bool known:   !!_root._nav && _root._nav.gimbalKnown
         readonly property int  mode:    _root._nav ? _root._nav.gimbalMode : 0
         function ty(a) { return (16 + (-a) / 90 * 230) * _root.s }
+        function angleAt(py) { return Math.max(-90, Math.min(0, -((py / _root.s - 16) / 230 * 90))) }
+
+        // Drag along the scale: camera pitch to the FC (DO_MOUNT_CONTROL). The knob on the remote takes
+        // over again as soon as it is turned: the FC follows whichever acted last
+        MouseArea {
+            x: 0; y: 0; width: 160 * _root.s; height: tiltScale.ty(-90) + 16 * _root.s
+            enabled: !!_root._nav && !!_root._vehicle
+            preventStealing: true
+            onPressed: (mouse) => { tiltScale.dragTilt = tiltScale.angleAt(mouse.y); tiltScale.dragging = true; _root._nav.setCameraTilt(tiltScale.dragTilt, false) }
+            onPositionChanged: (mouse) => { if (pressed) { tiltScale.dragTilt = tiltScale.angleAt(mouse.y); _root._nav.setCameraTilt(tiltScale.dragTilt, false) } }
+            onReleased: (mouse) => { tiltScale.dragTilt = tiltScale.angleAt(mouse.y); _root._nav.setCameraTilt(tiltScale.dragTilt, true); tiltScale.dragging = false }
+            onCanceled: tiltScale.dragging = false
+        }
         Rectangle { x: 112 * _root.s; y: tiltScale.ty(0); width: 3 * _root.s; height: 230 * _root.s; color: "#ffffff" }
         Repeater {
             model: [0, -45, -90]
@@ -181,6 +196,19 @@ Item {
                 id: tiltLbl; anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 24 * _root.s; font.bold: true
                 text: (tiltScale.known ? "" : "~") + Math.round(tiltScale.tilt) + "°"
             }
+        }
+        // Grip: moves the scale (the scale itself sets the angle)
+        Rectangle {
+            x: 4 * _root.s; y: tiltScale.ty(-90) + 24 * _root.s
+            width: 44 * _root.s; height: 44 * _root.s; radius: 8 * _root.s
+            color: "#cc141619"; border.color: "#5b5f63"
+            GripDots { anchors.centerIn: parent; dot: Math.max(3, 6 * _root.s) }
+            DragMove { target: tiltScale; ui: _root._ui; key: "tilt" }
+        }
+        Text {
+            visible: !!_root._nav && _root._nav.tiltFromGcs && !tiltScale.dragging
+            x: 0; y: tiltScale.ty(tiltScale.tilt) + 22 * _root.s
+            text: qsTr("з планшета"); color: "#4cc3ff"; font.pixelSize: 13 * _root.s; font.bold: true
         }
         Rectangle {
             visible:    tiltScale.known && tiltScale.mode > 0

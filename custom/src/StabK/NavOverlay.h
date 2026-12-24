@@ -34,6 +34,10 @@ class NavOverlay : public QObject
     /// From the switch with RCn_OPTION 185 (Mount Roll/Pitch Lock): 0 unknown, 1 fixed to the frame,
     /// 2 pitch held to the horizon, 3 roll and pitch held
     Q_PROPERTY(int          gimbalMode      READ gimbalMode     NOTIFY pointsChanged)
+    /// The camera angle was last set from this app (DO_MOUNT_CONTROL); false again once the pilot turns
+    /// the knob (RCn_OPTION 213): ArduPilot then follows the knob, the last one to act wins
+    Q_PROPERTY(bool         tiltFromGcs     READ tiltFromGcs    NOTIFY pointsChanged)
+    Q_PROPERTY(double       tiltTarget      READ tiltTarget     NOTIFY pointsChanged)
     Q_PROPERTY(QString      lastMessage     READ lastMessage    NOTIFY lastMessageChanged)
     /// Flight time, s. Read here: QML must not call Vehicle.getFact() — it returns a member Fact
     /// without parent, the QML engine takes ownership and later deletes it (crash on startup).
@@ -57,6 +61,8 @@ public:
     double cameraTiltSet() const;
     bool gimbalKnown() const;
     int gimbalMode() const;
+    bool tiltFromGcs() const { return _tiltFromGcs; }
+    double tiltTarget() const { return _tiltTarget; }
     QString lastMessage() const { return _lastMessage; }
     double flightTime() const { return _flightTime; }
 
@@ -79,6 +85,10 @@ public:
     /// Sets EKF origin + home. ArduPilot accepts the origin only while it is not set yet (before flight).
     Q_INVOKABLE void setTakeoffPoint(double lat, double lon);
 
+    /// Camera pitch from the tilt scale, deg (0 level, -90 down). While dragging (final false) at most
+    /// 4 commands a second go out; the final one is repeated until the mount reports the angle.
+    Q_INVOKABLE void setCameraTilt(double deg, bool final);
+
     /// Projects a point; result: {x, y} in 0..1 of the video, inFrame, dist (m), edgeX/edgeY, arrow (deg)
     Q_INVOKABLE QVariantMap project(double lat, double lon, double altRel) const;
 
@@ -98,6 +108,9 @@ private:
     void _save();
     void _setLastMessage(const QString &text);
     void _sendHome();
+    void _sendTilt();
+    void _tiltTick();
+    int _knobChannel() const;
     static void _homeAck(void *data, int compId, const mavlink_command_ack_t &ack, VehicleTypes::MavCmdResultFailureCode_t failureCode);
 
     Vehicle *_vehicle = nullptr;
@@ -123,6 +136,14 @@ private:
     double _homeLat = 0;
     double _homeLon = 0;
     int _homeTries = 0;
+
+    bool _tiltFromGcs = false;
+    double _tiltTarget = 0;
+    bool _tiltDirty = false;
+    int _tiltRepeatsLeft = 0;
+    uint16_t _tiltKnobPwm = 0;
+    QElapsedTimer _tiltLastSend;
+    QTimer _tiltTimer;
 
     double _hfov = 117;   // DJI O3: ~117° H / ~128° D (community estimate from sensor + lens geometry)
     double _aspect = 16.0 / 9.0;

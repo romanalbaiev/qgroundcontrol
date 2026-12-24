@@ -34,6 +34,7 @@ set(STABK_QML
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/UsbVideoView.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/DragMove.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/BatteryDialog.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/GripDots.qml
 )
 qgc_set_qt_resource_alias(${STABK_QML})
 
@@ -43,6 +44,14 @@ qt_add_qml_module(StabKControlsModule
     RESOURCE_PREFIX /qml
     QML_FILES ${STABK_QML}
     NO_PLUGIN
+)
+
+# GPU picture adjustments for the USB capture video (UsbVideoView)
+find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
+qt_add_shaders(StabKControlsModule "stabk_shaders"
+    PREFIX "/StabK/shaders"
+    BASE ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/shaders
+    FILES ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/shaders/videoadjust.frag
 )
 
 set(CUSTOM_SOURCES

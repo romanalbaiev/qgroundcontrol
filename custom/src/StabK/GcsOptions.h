@@ -5,6 +5,7 @@
 #include <QtCore/QPointF>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
+#include <QtCore/QUrl>
 
 class Vehicle;
 
@@ -49,6 +50,14 @@ public:
     void setStabKCollapsed(bool v);
     void setPipWidthPct(int v);
     Q_INVOKABLE void resetLayout();
+
+    /// The whole settings file (Stab-K and QGC: packs, panels, video, links) to a file the pilot picks,
+    /// so it outlives an uninstall or moves to another tablet. Returns "" or the reason it failed.
+    Q_INVOKABLE QString exportSettings(const QUrl &url) const;
+    /// Takes every key from such a file over the current settings; the app must restart to use them.
+    Q_INVOKABLE QString importSettings(const QUrl &url);
+    Q_INVOKABLE QString backupFileName() const;
+    Q_INVOKABLE void quitApp();
 
     /// Dragged panel position as a fraction (0..1) of the free width/height; -1 = default place
     Q_INVOKABLE double posX(const QString &key) const { return _positions.value(key, QPointF(-1, -1)).x(); }

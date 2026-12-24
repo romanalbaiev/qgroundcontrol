@@ -8,7 +8,11 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
+#include <QtCore/QCoreApplication>
+#include <QtCore/QDate>
+#include <QtCore/QFile>
 #include <QtCore/QSettings>
+#include <QtCore/QTemporaryDir>
 
 #include <algorithm>
 
@@ -220,3 +224,78 @@ void GcsOptions::_tick()
         emit streamStatusChanged();
     }
 }
+
+namespace {
+
+// A content:// URL (Android's file picker) opens through QFile as its string; a file:// one by its path
+QString urlPath(const QUrl &url)
+{
+    return url.isLocalFile() ? url.toLocalFile() : url.toString();
+}
+
+constexpr const char *kBackupMarker = "StabK/backup/app";
+
+} // namespace
+
+QString GcsOptions::backupFileName() const
+{
+    return QStringLiteral("StabK-GCS-nalashtuvannia-%1.ini").arg(QDate::currentDate().toString(Qt::ISODate));
+}
+
+QString GcsOptions::exportSettings(const QUrl &url) const
+{
+    QSettings settings;
+    settings.setValue(kBackupMarker, QCoreApplication::applicationName());
+    settings.sync();
+    QFile in(settings.fileName());
+    if (!in.open(QIODevice::ReadOnly)) {
+        return tr("не читається файл налаштувань %1").arg(settings.fileName());
+    }
+    const QByteArray data = in.readAll();
+    QFile out(urlPath(url));
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        return tr("не записується %1: %2").arg(url.toDisplayString(), out.errorString());
+    }
+    if (out.write(data) != data.size()) {
+        return tr("записано не все: %1").arg(out.errorString());
+    }
+    out.close();
+    return {};
+}
+
+QString GcsOptions::importSettings(const QUrl &url)
+{
+    QFile in(urlPath(url));
+    if (!in.open(QIODevice::ReadOnly)) {
+        return tr("не відкривається %1: %2").arg(url.toDisplayString(), in.errorString());
+    }
+    const QByteArray data = in.readAll();
+    QTemporaryDir dir;
+    if (!dir.isValid()) {
+        return tr("немає тимчасової папки");
+    }
+    const QString copyPath = dir.filePath(QStringLiteral("import.ini"));
+    QFile copy(copyPath);
+    if (!copy.open(QIODevice::WriteOnly) || copy.write(data) != data.size()) {
+        return tr("не вдалося підготувати файл");
+    }
+    copy.close();
+
+    QSettings source(copyPath, QSettings::IniFormat);
+    if (source.status() != QSettings::NoError || !source.contains(kBackupMarker)) {
+        return tr("це не файл налаштувань StabK-GCS");
+    }
+    QSettings target;
+    const QStringList keys = source.allKeys();
+    for (const QString &key : keys) {
+        target.setValue(key, source.value(key));
+    }
+    target.sync();
+    return target.status() == QSettings::NoError ? QString() : tr("налаштування не записались");
+}
+
+void GcsOptions::quitApp()
+{
+    QCoreApplication::quit();
+}
+

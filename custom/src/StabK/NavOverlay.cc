@@ -11,6 +11,7 @@
 #include <QtCore/QSettings>
 
 #include <cmath>
+#include <cstdlib>
 #include <numbers>
 
 namespace {
@@ -18,6 +19,12 @@ constexpr const char *kGroup = "StabK/Overlay";
 constexpr double kDeg = std::numbers::pi / 180.0;
 constexpr qint64 kGimbalStaleMs = 5000;   // EXTRA3 at 1 Hz over ELRS
 constexpr int kAuxMountRpLock = 185;      // RCn_OPTION: Mount Roll/Pitch Lock
+constexpr int kAuxMountPitch = 213;       // RCn_OPTION: Mount1 Pitch (the camera knob)
+constexpr int kTiltSendMs = 250;          // while dragging: 4 commands a second over ELRS
+constexpr int kTiltRepeatMs = 800;
+constexpr int kTiltRepeats = 2;
+constexpr double kTiltReachedDeg = 3.0;
+constexpr int kKnobMovedUs = 12;          // SITL: the FC takes the knob back at a change of ~10 us
 constexpr int kStaleMs = 3000;
 
 // Rotation about Y (pitch), aerospace convention, applied as transpose: v' = Ry(a)^T v
@@ -64,6 +71,8 @@ NavOverlay::NavOverlay(QObject *parent)
     _timer.setInterval(100);
     (void) connect(&_timer, &QTimer::timeout, this, &NavOverlay::_recompute);
     _timer.start();
+    _tiltTimer.setSingleShot(true);
+    (void) connect(&_tiltTimer, &QTimer::timeout, this, &NavOverlay::_tiltTick);
 }
 
 void NavOverlay::_save()
@@ -99,7 +108,87 @@ void NavOverlay::setVehicle(Vehicle *vehicle)
     std::fill(std::begin(_rc), std::end(_rc), uint16_t(0));
     _originKnown = false;
     _lastPos.invalidate();
+    _tiltFromGcs = false;
+    _tiltDirty = false;
+    _tiltRepeatsLeft = 0;
+    _tiltTimer.stop();
     _recompute();
+}
+
+int NavOverlay::_knobChannel() const
+{
+    if (!_fcParams) {
+        return 0;
+    }
+    for (int ch = 1; ch <= 16; ++ch) {
+        if (_fcParams->value(QStringLiteral("RC%1_OPTION").arg(ch)) == kAuxMountPitch) {
+            return ch;
+        }
+    }
+    return 0;
+}
+
+void NavOverlay::setCameraTilt(double deg, bool final)
+{
+    if (!_vehicle) {
+        _setLastMessage(tr("Немає підключення до дрона"));
+        return;
+    }
+    _tiltTarget = qBound(-90.0, deg, 0.0);
+    _tiltDirty = true;
+    if (final) {
+        _tiltRepeatsLeft = kTiltRepeats;
+        _sendTilt();
+        _tiltTimer.start(kTiltRepeatMs);
+        return;
+    }
+    if (!_tiltLastSend.isValid() || _tiltLastSend.elapsed() >= kTiltSendMs) {
+        _sendTilt();
+    } else if (!_tiltTimer.isActive()) {
+        _tiltTimer.start(int(kTiltSendMs - _tiltLastSend.elapsed()));
+    }
+}
+
+void NavOverlay::_tiltTick()
+{
+    if (_tiltRepeatsLeft > 0) {
+        --_tiltRepeatsLeft;
+        const bool reached = gimbalKnown() && std::fabs(cameraTiltSet() - _tiltTarget) < kTiltReachedDeg;
+        if (!reached && _tiltFromGcs) {
+            _sendTilt();
+        }
+        if (_tiltRepeatsLeft > 0) {
+            _tiltTimer.start(kTiltRepeatMs);
+        }
+        return;
+    }
+    if (_tiltDirty) {
+        _sendTilt();
+    }
+}
+
+void NavOverlay::_sendTilt()
+{
+    const SharedLinkInterfacePtr link = _vehicle ? _vehicle->vehicleLinkManager()->primaryLink().lock() : nullptr;
+    if (!link) {
+        return;
+    }
+    mavlink_message_t msg{};
+    mavlink_msg_command_long_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(),
+                                       link->mavlinkChannel(), &msg,
+                                       static_cast<uint8_t>(_vehicle->id()), MAV_COMP_ID_AUTOPILOT1,
+                                       MAV_CMD_DO_MOUNT_CONTROL, 0,
+                                       static_cast<float>(_tiltTarget), 0, 0, 0, 0, 0,
+                                       MAV_MOUNT_MODE_MAVLINK_TARGETING);
+    (void) _vehicle->sendMessageOnLinkThreadSafe(link.get(), msg);
+    _tiltLastSend.restart();
+    _tiltDirty = false;
+    const int knob = _knobChannel();
+    _tiltKnobPwm = knob > 0 ? _rc[knob - 1] : 0;
+    if (!_tiltFromGcs) {
+        _tiltFromGcs = true;
+    }
+    emit pointsChanged();
 }
 
 bool NavOverlay::hasPosition() const
@@ -164,6 +253,20 @@ void NavOverlay::handleMessage(Vehicle *vehicle, const mavlink_message_t &messag
                                    rc.chan7_raw, rc.chan8_raw, rc.chan9_raw, rc.chan10_raw, rc.chan11_raw, rc.chan12_raw,
                                    rc.chan13_raw, rc.chan14_raw, rc.chan15_raw, rc.chan16_raw, rc.chan17_raw, rc.chan18_raw };
         std::copy(raw, raw + 18, _rc);
+        if (_tiltFromGcs) {
+            const int knob = _knobChannel();
+            const uint16_t now = knob > 0 ? _rc[knob - 1] : 0;
+            if (knob == 0) {
+                return; // no knob on the remote: the app keeps the angle
+            }
+            const auto valid = [](uint16_t pwm) { return pwm > 0 && pwm != UINT16_MAX; };
+            // A knob that starts sending after the command (no RC on it before) counts as turned too
+            if (valid(now) && (!valid(_tiltKnobPwm) || std::abs(int(now) - int(_tiltKnobPwm)) > kKnobMovedUs)) {
+                _tiltFromGcs = false;   // the FC follows the knob again
+                _tiltRepeatsLeft = 0;
+                emit pointsChanged();
+            }
+        }
         return;
     }
     if (message.compid != MAV_COMP_ID_AUTOPILOT1) {

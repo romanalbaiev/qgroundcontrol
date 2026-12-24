@@ -89,7 +89,7 @@ Rectangle {
         Text { x: 20; y: 16; text: qsTr("Батареї"); color: "#ffffff"; font.pixelSize: 22; font.bold: true }
         Rectangle {
             x: parent.width - 60; y: 10; width: 44; height: 44; radius: 6; color: "#24282c"
-            Text { anchors.centerIn: parent; text: "✕"; color: "#ffffff"; font.pixelSize: 22 }
+            Mark { anchors.centerIn: parent; kind: "cross"; size: 18 }
             MouseArea { anchors.fill: parent; onClicked: root.closed() }
         }
 
@@ -153,7 +153,8 @@ Rectangle {
                                 readonly property bool asking: root._deleteAsk === index
                                 width: asking ? 104 : 44; height: 44; radius: 6
                                 color: asking ? "#e5484d" : (delArea.pressed ? "#3a3f44" : "#24282c"); border.color: asking ? "#e5484d" : "#5b5f63"
-                                Text { anchors.centerIn: parent; text: parent.asking ? qsTr("Видалити?") : "✕"; color: "#ffffff"; font.pixelSize: 14 }
+                                Text { anchors.centerIn: parent; visible: parent.asking; text: qsTr("Видалити?"); color: "#ffffff"; font.pixelSize: 14 }
+                                Mark { anchors.centerIn: parent; visible: !parent.asking; kind: "cross"; size: 14 }
                                 MouseArea {
                                     id: delArea; anchors.fill: parent
                                     onClicked: {

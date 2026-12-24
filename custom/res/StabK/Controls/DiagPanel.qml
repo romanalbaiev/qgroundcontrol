@@ -64,7 +64,7 @@ Rectangle {
         Text { x: 20; y: 16; text: qsTr("Діагностика"); color: "#ffffff"; font.pixelSize: 22; font.bold: true }
         Rectangle {
             x: parent.width - 56; y: 10; width: 44; height: 44; radius: 6; color: "#24282c"
-            Text { anchors.centerIn: parent; text: "✕"; color: "#ffffff"; font.pixelSize: 22 }
+            Mark { anchors.centerIn: parent; kind: "cross"; size: 18 }
             MouseArea { anchors.fill: parent; onClicked: root.closed() }
         }
         Flickable {

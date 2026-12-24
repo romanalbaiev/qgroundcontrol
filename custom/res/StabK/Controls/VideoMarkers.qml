@@ -39,7 +39,7 @@ Item {
                 visible: !modelData.inFrame
                 anchors.centerIn: parent
                 rotation: modelData.arrow
-                text: "➤"
+                text: "▶"   // geometric shapes block: present in the Windows UI font, unlike ➤
                 color: parent.col
                 font.pixelSize: 34 * root.s
             }

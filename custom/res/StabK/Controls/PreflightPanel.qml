@@ -38,7 +38,7 @@ Rectangle {
         Text { x: 20; y: 16; text: qsTr("Передпольотна перевірка"); color: "#ffffff"; font.pixelSize: 22; font.bold: true }
         Rectangle {
             x: parent.width - 56; y: 10; width: 44; height: 44; radius: 6; color: "#24282c"
-            Text { anchors.centerIn: parent; text: "✕"; color: "#ffffff"; font.pixelSize: 22 }
+            Mark { anchors.centerIn: parent; kind: "cross"; size: 18 }
             MouseArea { anchors.fill: parent; onClicked: root.closed() }
         }
         Rectangle {
@@ -66,11 +66,17 @@ Rectangle {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 12
-                        Text {
-                            Layout.preferredWidth: 28
-                            text: modelData.state === 1 ? "✓" : (modelData.state === 0 ? "✗" : "!")
-                            color: modelData.state === 1 ? "#3fc173" : (modelData.state === 0 ? "#e5484d" : "#f4c430")
-                            font.pixelSize: 22; font.bold: true
+                        Item {
+                            Layout.preferredWidth: 28; Layout.preferredHeight: 24
+                            Mark {
+                                anchors.centerIn: parent; visible: modelData.state === 0 || modelData.state === 1; size: 18
+                                kind: modelData.state === 1 ? "check" : "cross"
+                                color: modelData.state === 1 ? "#3fc173" : "#e5484d"
+                            }
+                            Text {
+                                anchors.centerIn: parent; visible: modelData.state !== 0 && modelData.state !== 1
+                                text: "!"; color: "#f4c430"; font.pixelSize: 22; font.bold: true
+                            }
                         }
                         Text { Layout.preferredWidth: 300; text: modelData.label; color: "#e8e8e8"; font.pixelSize: 16; wrapMode: Text.WordWrap }
                         Text { Layout.fillWidth: true; text: modelData.detail; color: "#c9ced3"; font.pixelSize: 15; wrapMode: Text.WordWrap }
@@ -86,10 +92,14 @@ Rectangle {
                         radius: 6
                         color: root._ticked[index] ? "#1d3b28" : "#24282c"
                         border.color: "#5b5f63"
+                        Mark {
+                            x: 14; anchors.verticalCenter: parent.verticalCenter
+                            visible: !!root._ticked[index]; kind: "check"; size: 18; color: "#3fc173"
+                        }
                         Text {
                             x: 14; anchors.verticalCenter: parent.verticalCenter
-                            text: root._ticked[index] ? "✓" : "○"
-                            color: root._ticked[index] ? "#3fc173" : "#c9ced3"; font.pixelSize: 22; font.bold: true
+                            visible: !root._ticked[index]
+                            text: "○"; color: "#c9ced3"; font.pixelSize: 22; font.bold: true
                         }
                         Text {
                             id: manualLbl

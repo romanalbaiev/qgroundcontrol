@@ -58,10 +58,13 @@ Item {
         return m >= 1000 ? (m / 1000).toFixed(1) + " км" : Math.round(m) + " м"
     }
     function norm(a) { a = a % 360; return a < 0 ? a + 360 : a }
+    // Elements switched off in settings («Елементи екрана»)
+    function shown(key) { return !root.ui || root.ui.hiddenItems.indexOf(key) < 0 }
 
     // ---------------- top bar ----------------
     Rectangle {
         id:     topBar
+        visible: root.shown("topBar")
         width:  parent.width
         height: 60 * root.s
         color:  root.barColor
@@ -177,6 +180,7 @@ Item {
     // FR-22: battery forecast. Green = remaining, yellow mark = needed to return home, red mark = 20 %
     Rectangle {
         id:     batBar
+        visible: root.shown("batBar")
         anchors.top: topBar.bottom
         width:  parent.width
         height: 8 * root.s
@@ -200,6 +204,7 @@ Item {
     // Own size on top of the OSD scale (settings: «Розмір компаса»)
     readonly property real hs: s * (ui ? ui.headingScalePct / 100 : 1)
     Rectangle {   // backing: keeps the tape readable over bright sky
+        visible: root.shown("compass")
         anchors.horizontalCenter: tape.horizontalCenter
         y: tape.y - 6 * root.hs
         width: tape.width + 40 * root.hs
@@ -210,6 +215,7 @@ Item {
     }
     Item {
         id:                         tape
+        visible:                    root.shown("compass")
         width:                      920 * root.hs
         height:                     50 * root.hs
         clip:                       true
@@ -259,6 +265,7 @@ Item {
         }
     }
     Rectangle {
+        visible:                    root.shown("compass")
         anchors.horizontalCenter:   tape.horizontalCenter
         anchors.top:                tape.top
         anchors.topMargin:          22 * root.hs
@@ -271,7 +278,7 @@ Item {
         }
     }
     Text {                                                                                           // FR-07
-        visible:                    !isNaN(root._homeHdg)
+        visible:                    !isNaN(root._homeHdg) && root.shown("compass")
         anchors.left:               tape.left
         anchors.leftMargin:         26 * root.hs
         anchors.top:                tape.bottom
@@ -303,6 +310,7 @@ Item {
     // ---------------- bottom bar (FR-05, 06, 07, 03) ----------------
     Rectangle {
         id:             bottomBar
+        visible:        root.shown("bottomBar")
         anchors.bottom: parent.bottom
         width:          parent.width
         height:         60 * root.s

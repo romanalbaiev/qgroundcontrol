@@ -10,7 +10,7 @@ Rectangle {
     width:  168 * s
     height: 184 * s
     radius: 8 * s
-    color:  Theme.c("#660d0f11")
+    color:  Theme.motorsBacking
 
     Text {
         x: 12 * root.s; y: 12 * root.s

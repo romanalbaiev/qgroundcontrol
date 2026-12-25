@@ -42,6 +42,9 @@ GcsOptions::GcsOptions(QObject *parent)
     _panelOpacityPct = std::clamp(s.value("panelOpacityPct", 100).toInt(), 20, 100);
     _textOpacityPct = std::clamp(s.value("textOpacityPct", 100).toInt(), 30, 100);
     _compassOpacityPct = std::clamp(s.value("compassOpacityPct", 35).toInt(), 0, 100);
+    _motorsOpacityPct = std::clamp(s.value("motorsOpacityPct", 40).toInt(), 0, 100);
+    _pfdScalePct = std::clamp(s.value("pfdScalePct", 100).toInt(), 50, 250);
+    _hiddenItems = s.value("hiddenItems").toStringList();
     {
         const QString bg = s.value("themeBg", _themeBg).toString();
         const QString fg = s.value("themeFg", _themeFg).toString();
@@ -84,6 +87,9 @@ void GcsOptions::_save()
     s.setValue("panelOpacityPct", _panelOpacityPct);
     s.setValue("textOpacityPct", _textOpacityPct);
     s.setValue("compassOpacityPct", _compassOpacityPct);
+    s.setValue("motorsOpacityPct", _motorsOpacityPct);
+    s.setValue("pfdScalePct", _pfdScalePct);
+    s.setValue("hiddenItems", _hiddenItems);
     s.setValue("themeBg", _themeBg);
     s.setValue("themeFg", _themeFg);
     s.setValue("osdScalePct", _osdScalePct);
@@ -199,6 +205,37 @@ void GcsOptions::setCompassOpacityPct(int v)
         _compassOpacityPct = v;
         _save();
     }
+}
+
+void GcsOptions::setMotorsOpacityPct(int v)
+{
+    v = std::clamp(v, 0, 100);
+    if (v != _motorsOpacityPct) {
+        _motorsOpacityPct = v;
+        _save();
+    }
+}
+
+void GcsOptions::setPfdScalePct(int v)
+{
+    v = std::clamp(v, 50, 250);
+    if (v != _pfdScalePct) {
+        _pfdScalePct = v;
+        _save();
+    }
+}
+
+void GcsOptions::setShown(const QString &key, bool shown)
+{
+    if (key.isEmpty() || shown == !_hiddenItems.contains(key)) {
+        return;
+    }
+    if (shown) {
+        _hiddenItems.removeAll(key);
+    } else {
+        _hiddenItems.append(key);
+    }
+    _save();
 }
 
 void GcsOptions::setHeadingScalePct(int v)

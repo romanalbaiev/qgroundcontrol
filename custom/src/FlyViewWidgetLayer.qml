@@ -175,7 +175,7 @@ Item {
         }
         Component.onCompleted: place()
         maxHeight:              parent.height - y - parentToolInsets.bottomEdgeLeftInset - _toolsMargin - toolStripGrip.height
-        visible:                !QGroundControl.videoManager.fullScreen
+        visible:                !QGroundControl.videoManager.fullScreen && (!_root._ui || _root._ui.hiddenItems.indexOf("toolstrip") < 0)
 
         onDisplayPreFlightChecklist: {
             if (!preFlightChecklistLoader.active) {

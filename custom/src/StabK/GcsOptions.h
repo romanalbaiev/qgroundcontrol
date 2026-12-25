@@ -30,6 +30,9 @@ class GcsOptions : public QObject
     Q_PROPERTY(int    panelOpacityPct READ panelOpacityPct WRITE setPanelOpacityPct NOTIFY changed) ///< 20..100, panels and scales over the video
     Q_PROPERTY(int    textOpacityPct  READ textOpacityPct  WRITE setTextOpacityPct  NOTIFY changed) ///< 30..100, letters, scales, frames over the video
     Q_PROPERTY(int    compassOpacityPct READ compassOpacityPct WRITE setCompassOpacityPct NOTIFY changed) ///< 0..100, backing of the heading tape
+    Q_PROPERTY(int    motorsOpacityPct  READ motorsOpacityPct  WRITE setMotorsOpacityPct  NOTIFY changed) ///< 0..100, backing of the motor panel
+    Q_PROPERTY(int    pfdScalePct       READ pfdScalePct       WRITE setPfdScalePct       NOTIFY changed) ///< 50..250, attitude indicator on top of the OSD scale
+    Q_PROPERTY(QStringList hiddenItems  READ hiddenItems       NOTIFY changed) ///< flight-screen elements switched off in settings
     Q_PROPERTY(int    osdScalePct    READ osdScalePct    WRITE setOsdScalePct    NOTIFY changed) ///< 60..150
     Q_PROPERTY(int    headingScalePct READ headingScalePct WRITE setHeadingScalePct NOTIFY changed) ///< compass tape on top of the OSD scale, 50..200
     Q_PROPERTY(int    staleSec       READ staleSec       WRITE setStaleSec       NOTIFY changed) ///< telemetry age that greys the OSD
@@ -52,6 +55,10 @@ public:
     int panelOpacityPct() const { return _panelOpacityPct; }
     int textOpacityPct() const { return _textOpacityPct; }
     int compassOpacityPct() const { return _compassOpacityPct; }
+    int motorsOpacityPct() const { return _motorsOpacityPct; }
+    int pfdScalePct() const { return _pfdScalePct; }
+    QStringList hiddenItems() const { return _hiddenItems; }
+    Q_INVOKABLE void setShown(const QString &key, bool shown);
     int osdScalePct() const { return _osdScalePct; }
     int headingScalePct() const { return _headingScalePct; }
     int staleSec() const { return _staleSec; }
@@ -71,6 +78,8 @@ public:
     void setPanelOpacityPct(int v);
     void setTextOpacityPct(int v);
     void setCompassOpacityPct(int v);
+    void setMotorsOpacityPct(int v);
+    void setPfdScalePct(int v);
     void setOsdScalePct(int v);
     void setHeadingScalePct(int v);
     void setStaleSec(int v);
@@ -118,6 +127,9 @@ private:
     int _panelOpacityPct = 100;
     int _textOpacityPct = 100;
     int _compassOpacityPct = 35;
+    int _motorsOpacityPct = 40;
+    int _pfdScalePct = 100;
+    QStringList _hiddenItems;
     int _osdScalePct = 100;
     int _headingScalePct = 100;
     int _staleSec = 3;

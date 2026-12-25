@@ -206,6 +206,22 @@ Rectangle {
                     text: qsTr("Зараз: %1. Через ELRS частоти має задавати польотник (MAVn_*): станція перевантажить канал ~3,9 кбіт/с.")
                           .arg(root.ui ? root.ui.streamStatus : "—")
                 }
+                Text {
+                    Layout.fillWidth: true; Layout.topMargin: 6
+                    text: qsTr("Елементи екрана польоту"); color: Theme.d("#e8e8e8"); font.pixelSize: 15
+                }
+                Repeater {
+                    model: Theme.hideable
+                    CheckRow {
+                        label: modelData[1]
+                        checked: root.ui ? root.ui.hiddenItems.indexOf(modelData[0]) < 0 : true
+                        onToggled: (on) => root.ui.setShown(modelData[0], on)
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                    text: qsTr("Попередження посередині екрана прибрати не можна. Без панелі Stab-K налаштування відкриває кнопка «Налаштування» праворуч угорі. Перехрестя вимикається окремо нижче.")
+                }
                 ChoiceRow {
                     label: qsTr("Стиль кольорів")
                     choices: Theme.names
@@ -247,6 +263,12 @@ Rectangle {
                     onMoved: (v) => root.ui.compassOpacityPct = 100 - v
                 }
                 SliderRow {
+                    label: qsTr("Прозорість фону панелі обертів")
+                    value: root.ui ? 100 - root.ui.motorsOpacityPct : 60
+                    min: 0; max: 100; step: 5; units: "%"
+                    onMoved: (v) => root.ui.motorsOpacityPct = 100 - v
+                }
+                SliderRow {
                     label: qsTr("Прозорість літер, шкал і рамок")
                     value: root.ui ? 100 - root.ui.textOpacityPct : 0
                     min: 0; max: 70; step: 5; units: "%"
@@ -276,6 +298,7 @@ Rectangle {
                     onPicked: (i) => root.ui.reticleColor = i
                 }
                 NumRow { label: qsTr("Масштаб OSD"); value: root.ui ? root.ui.osdScalePct : 100; step: 10; min: 60; max: 150; units: "%"; onChanged: (v) => root.ui.osdScalePct = v }
+                NumRow { label: qsTr("Розмір авіагоризонту (окремо від OSD)"); value: root.ui ? root.ui.pfdScalePct : 100; step: 10; min: 50; max: 250; units: "%"; onChanged: (v) => root.ui.pfdScalePct = v }
                 NumRow { label: qsTr("Розмір компаса (окремо від OSD)"); value: root.ui ? root.ui.headingScalePct : 100; step: 10; min: 50; max: 200; units: "%"; onChanged: (v) => root.ui.headingScalePct = v }
                 NumRow { label: qsTr("Дані вважаються застарілими через"); value: root.ui ? root.ui.staleSec : 3; step: 1; min: 1; max: 10; units: qsTr("с"); onChanged: (v) => root.ui.staleSec = v }
                 Rectangle {

@@ -33,6 +33,21 @@ QtObject {
     readonly property var fgChoices:     ["#ffffff", "#86d46b", "#5dff4a", "#ffbf3a", "#6cc4ff", "#ff8cc6", "#fff176", "#ff9a4a"]
     readonly property var fgChoiceNames: ["Білий", "Зелений", "Салатовий", "Бурштиновий", "Блакитний", "Рожевий", "Жовтий", "Помаранчевий"]
 
+    // Flight-screen elements that can be switched off in the settings: [key, name]
+    readonly property var hideable: [
+        ["topBar",    "Верхня смуга (режим, зв'язок, батарея)"],
+        ["batBar",    "Смуга прогнозу батареї"],
+        ["compass",   "Компас з міткою ДІМ"],
+        ["bottomBar", "Нижня смуга (висота, швидкість, додому, час)"],
+        ["markers",   "Мітки ДІМ і точок на відео"],
+        ["stabk",     "Панель Stab-K"],
+        ["efficiency","Шкала ефективності"],
+        ["tilt",      "Шкала нахилу камери"],
+        ["motors",    "Панель обертів"],
+        ["pfd",       "Авіагоризонт"],
+        ["toolstrip", "Кнопки Takeoff / Land / Return"]
+    ]
+
     readonly property var _ui: QGroundControl.corePlugin ? QGroundControl.corePlugin.ui : null
     readonly property int index: _ui ? _ui.theme : 0
     readonly property real saturation: _ui ? _ui.themeSaturationPct / 100 : 1
@@ -41,6 +56,11 @@ QtObject {
     readonly property real textOpacity: _ui ? _ui.textOpacityPct / 100 : 1
     // Backing of the heading tape: background colour of the theme (black in «Поточний»),
     // its own opacity setting
+    readonly property color motorsBacking: {
+        const k = _ui ? _ui.motorsOpacityPct / 100 : 0.4
+        const col = Qt.color(bg ? bg : "#0d0f11")
+        return Qt.rgba(col.r, col.g, col.b, k)
+    }
     readonly property color compassBacking: {
         const k = _ui ? _ui.compassOpacityPct / 100 : 0.35
         const col = Qt.color(bg ? bg : "#000000")

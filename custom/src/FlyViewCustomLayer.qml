@@ -28,6 +28,8 @@ Item {
     property var  _power:     QGroundControl.corePlugin.power
     property var  _health:    QGroundControl.corePlugin.health
     property var  _ui:        QGroundControl.corePlugin.ui
+    // Elements switched off in settings («Елементи екрана»)
+    function shown(key) { return !_ui || _ui.hiddenItems.indexOf(key) < 0 }
     property string _demoBg:  QGroundControl.corePlugin.demoBackground
     // Video is the main view: QGC's own stream or the USB capture card (UsbVideo, Android), and the map is not full
     property var  _usbVideo:  QGroundControl.corePlugin.usbVideo
@@ -78,7 +80,7 @@ Item {
     // Route points and ДІМ projected onto the video (under the strips)
     VideoMarkers {
         anchors.fill:   parent
-        visible:        _root._videoMain
+        visible:        _root._videoMain && _root.shown("markers")
         s:              _root.s
         nav:            _root._nav
         topLimit:       180 * _root.s
@@ -105,6 +107,7 @@ Item {
 
     EfficiencyBar {
         id:     efficiencyBar
+        visible: _root.shown("efficiency")
         readonly property real defX: Math.max(20 * _root.s, (_root.parentToolInsets ? _root.parentToolInsets.leftEdgeTopInset : 0) + 10 * _root.s)
         readonly property real defY: 200 * _root.s
         function place() {
@@ -119,6 +122,7 @@ Item {
 
     StabKPanel {
         id:                 stabKPanel
+        visible:            _root.shown("stabk")
         width:              340
         scale:              _root.s * 1.2
         transformOrigin:    Item.TopLeft
@@ -141,10 +145,26 @@ Item {
         onPickDrone:        mapPick.mode = "drone"
     }
 
+    // With the Stab-K panel switched off, its settings stay reachable through this small button
+    Rectangle {
+        visible:        !_root.shown("stabk")
+        anchors.right:  parent.right
+        anchors.rightMargin: 18 * _root.s
+        y:              76 * _root.s
+        width:          setLbl.width + 28 * _root.s
+        height:         40 * _root.s
+        radius:         8 * _root.s
+        color:          setArea.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+        border.color:   Theme.c("#5b5f63")
+        Text { id: setLbl; anchors.centerIn: parent; text: qsTr("Налаштування"); color: Theme.c("#ffffff"); font.pixelSize: 16 * _root.s }
+        MouseArea { id: setArea; anchors.fill: parent; onClicked: settings.visible = true }
+    }
+
     // FR-18: O3 tilt from the FC mount (servo gimbal): the angle the pilot set, to the horizon when the
     // mount holds it (СТАБ) or to the frame (ФІКС). Without mount data: servo output or the fixed angle (~)
     Item {
         id:     tiltScale
+        visible: _root.shown("tilt")
         width:  170 * _root.s
         height: 320 * _root.s
         // default: right edge, under the Stab-K panel while that is in its place, otherwise at a fixed height
@@ -235,6 +255,7 @@ Item {
     // Motor outputs and the attitude indicator (FR-11): separate, each dragged on its own
     MotorsPanel {
         id:                     motors
+        visible:                _root.shown("motors")
         readonly property real defX: _root.width - width - 25 * _root.s
         readonly property real defY: _root.height - height - 86 * _root.s
         function place() {
@@ -249,7 +270,9 @@ Item {
 
     AttitudePfd {
         id:     pfd
-        width:  160 * _root.s
+        visible: _root.shown("pfd")
+        readonly property real k: _root._ui ? _root._ui.pfdScalePct / 100 : 1   // own size («Розмір авіагоризонту»)
+        width:  160 * _root.s * k
         height: width
         readonly property real defX: motors.defX - width - 12 * _root.s
         readonly property real defY: motors.defY + (motors.height - height) / 2
@@ -259,7 +282,7 @@ Item {
         }
         Component.onCompleted: place()
         DragMove { ui: _root._ui; key: "pfd" }
-        s:      _root.s
+        s:      _root.s * k
         roll:   _root._vehicle ? _root._vehicle.roll.rawValue : 0
         pitch:  _root._vehicle ? _root._vehicle.pitch.rawValue : 0
     }

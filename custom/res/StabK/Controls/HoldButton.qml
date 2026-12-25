@@ -8,15 +8,15 @@ Rectangle {
     property string text
     property bool   holdRequired: true
     property int    holdMs:       1000
-    property color  accent:       "#5DCAA5"
+    property color  accent:       Theme.c("#5DCAA5")
     property bool   busy:         false
 
     signal activated()
 
     implicitHeight: label.implicitHeight + 14
     radius:         4
-    color:          mouse.pressed ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
-    border.color:   Qt.rgba(1, 1, 1, 0.35)
+    color:          mouse.pressed ? Theme.c("#ffffff", 0.2) : Theme.c("#ffffff", 0.1)
+    border.color:   Theme.c("#ffffff", 0.35)
     border.width:   1
     opacity:        enabled ? 1 : 0.45
 
@@ -39,7 +39,7 @@ Rectangle {
         width:              parent.width - 8
         horizontalAlignment: Text.AlignHCenter
         wrapMode:           Text.WordWrap
-        color:              "#f2f2f2"
+        color:              Theme.c("#f2f2f2")
         font.pixelSize:     13
         text:               root.busy ? qsTr("Чекаю відповідь…") : (hint.running ? qsTr("Утримайте кнопку") : root.text)
     }

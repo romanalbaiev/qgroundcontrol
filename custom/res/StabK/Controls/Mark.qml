@@ -6,7 +6,7 @@ Item {
     property string kind: "cross"      // "cross" or "check"
     property real   size: 18
     property real   thickness: Math.max(2, size / 7)
-    property color  color: "#ffffff"
+    property color  color: Theme.d("#ffffff")
     implicitWidth: size
     implicitHeight: size
     width: size

@@ -16,7 +16,7 @@ Column {
             width:  lbl.implicitWidth + 48 * root.s
             height: lbl.implicitHeight + 20 * root.s
             radius: 8 * root.s
-            color:  critical ? "#b4232a" : "#8a6a10"
+            color:  critical ? Theme.c("#b4232a") : Theme.c("#8a6a10")
             SequentialAnimation on opacity {
                 running: critical
                 loops: Animation.Infinite
@@ -26,7 +26,7 @@ Column {
             Text {
                 id: lbl
                 anchors.centerIn: parent
-                color: "#ffffff"; font.pixelSize: 24 * root.s; font.bold: true
+                color: Theme.c("#ffffff"); font.pixelSize: 24 * root.s; font.bold: true
                 text: modelData.text
             }
         }

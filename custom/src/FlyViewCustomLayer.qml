@@ -176,24 +176,24 @@ Item {
             onReleased: (mouse) => { tiltScale.dragTilt = tiltScale.angleAt(mouse.y); _root._nav.setCameraTilt(tiltScale.dragTilt, true); tiltScale.dragging = false }
             onCanceled: tiltScale.dragging = false
         }
-        Rectangle { x: 112 * _root.s; y: tiltScale.ty(0); width: 3 * _root.s; height: 230 * _root.s; color: "#ffffff" }
+        Rectangle { x: 112 * _root.s; y: tiltScale.ty(0); width: 3 * _root.s; height: 230 * _root.s; color: Theme.c("#ffffff") }
         Repeater {
             model: [0, -45, -90]
             Text {
                 x: 130 * _root.s; y: tiltScale.ty(modelData) - height / 2
-                text: modelData + "°"; color: "#eeeeee"; font.pixelSize: 16 * _root.s
+                text: modelData + "°"; color: Theme.c("#eeeeee"); font.pixelSize: 16 * _root.s
             }
         }
         Rectangle {
             x: 104 * _root.s; y: tiltScale.ty(tiltScale.tilt) - height / 2
-            width: 20 * _root.s; height: width; radius: width / 2; color: "#4cc3ff"
+            width: 20 * _root.s; height: width; radius: width / 2; color: Theme.c("#4cc3ff")
         }
         Rectangle {
             y: tiltScale.ty(tiltScale.tilt) - height / 2
             width: tiltLbl.implicitWidth + 24 * _root.s; height: 40 * _root.s; radius: 8 * _root.s
-            color: "#e6141619"
+            color: Theme.c("#e6141619")
             Text {
-                id: tiltLbl; anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 24 * _root.s; font.bold: true
+                id: tiltLbl; anchors.centerIn: parent; color: Theme.c("#ffffff"); font.pixelSize: 24 * _root.s; font.bold: true
                 text: (tiltScale.known ? "" : "~") + Math.round(tiltScale.tilt) + "°"
             }
         }
@@ -201,31 +201,31 @@ Item {
         Rectangle {
             x: 4 * _root.s; y: tiltScale.ty(-90) + 24 * _root.s
             width: 44 * _root.s; height: 44 * _root.s; radius: 8 * _root.s
-            color: "#cc141619"; border.color: "#5b5f63"
+            color: Theme.c("#cc141619"); border.color: Theme.c("#5b5f63")
             GripDots { anchors.centerIn: parent; dot: Math.max(3, 6 * _root.s) }
             DragMove { target: tiltScale; ui: _root._ui; key: "tilt" }
         }
         Text {
             visible: !!_root._nav && _root._nav.tiltFromGcs && !tiltScale.dragging
             x: 0; y: tiltScale.ty(tiltScale.tilt) + 22 * _root.s
-            text: qsTr("з планшета"); color: "#4cc3ff"; font.pixelSize: 13 * _root.s; font.bold: true
+            text: qsTr("з планшета"); color: Theme.c("#4cc3ff"); font.pixelSize: 13 * _root.s; font.bold: true
         }
         Rectangle {
             visible:    tiltScale.known && tiltScale.mode > 0
             x:          150 * _root.s - width
             y:          tiltScale.ty(-90) + 24 * _root.s
             width:      modeCol.implicitWidth + 20 * _root.s; height: modeCol.implicitHeight + 10 * _root.s; radius: 8 * _root.s
-            color:      tiltScale.mode === 1 ? "#e6141619" : "#e60f3a55"
+            color:      tiltScale.mode === 1 ? Theme.c("#e6141619") : Theme.c("#e60f3a55")
             Column {
                 id: modeCol; anchors.centerIn: parent
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: "#ffffff"; font.pixelSize: 18 * _root.s; font.bold: true
+                    color: Theme.c("#ffffff"); font.pixelSize: 18 * _root.s; font.bold: true
                     text: tiltScale.mode === 1 ? qsTr("ФІКС") : qsTr("СТАБ")
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: "#c9ced3"; font.pixelSize: 13 * _root.s
+                    color: Theme.c("#c9ced3"); font.pixelSize: 13 * _root.s
                     text: tiltScale.mode === 1 ? qsTr("до рами") : qsTr("до горизонту")
                 }
             }
@@ -291,8 +291,8 @@ Item {
         y: 330 * _root.s
         visible: text !== ""
         width: toastLbl.implicitWidth + 40 * _root.s; height: toastLbl.implicitHeight + 20 * _root.s
-        radius: 8 * _root.s; color: "#e6191c1f"; border.color: "#5b5f63"
-        Text { id: toastLbl; anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 20 * _root.s; text: toast.text }
+        radius: 8 * _root.s; color: Theme.c("#e6191c1f"); border.color: Theme.c("#5b5f63")
+        Text { id: toastLbl; anchors.centerIn: parent; color: Theme.c("#ffffff"); font.pixelSize: 20 * _root.s; text: toast.text }
         Timer { id: toastTimer; interval: 3500; onTriggered: toast.text = "" }
         function show(t) { if (t) { text = t; toastTimer.restart() } }
     }

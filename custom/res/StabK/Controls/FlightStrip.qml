@@ -29,12 +29,12 @@ Item {
     // Telemetry older than the stale limit: values are dimmed, the warning bar says how old
     readonly property real _dataOpacity: health && health.stale ? 0.4 : 1.0
 
-    readonly property color barColor:  "#cc0d0f11"   // 20 % transparent
-    readonly property color chipColor: "#191c1f"
-    readonly property color green:     "#3fc173"
+    readonly property color barColor:  Theme.b("#cc0d0f11")   // 20 % transparent
+    readonly property color chipColor: Theme.b("#191c1f")
+    readonly property color green:     Theme.c("#3fc173")
     readonly property color yellow:    "#f4c430"
-    readonly property color red:       "#e5484d"
-    readonly property color blue:      "#6cc4ff"
+    readonly property color red:       Theme.c("#e5484d")
+    readonly property color blue:      Theme.c("#6cc4ff")
 
     readonly property var  _bat:      vehicle && vehicle.batteries.count > 0 ? vehicle.batteries.get(0) : null
     // Charge, cells and minutes come from PowerLink: ArduPilot's own percentage assumes a full pack at power-on
@@ -74,17 +74,17 @@ Item {
 
             Rectangle {                                                                                            // QGC menu: settings, vehicle setup, analyze
                 width: 44 * root.s; height: width; radius: 8 * root.s
-                color: menuArea.pressed ? "#2b3035" : root.chipColor
+                color: menuArea.pressed ? Theme.b("#2b3035") : root.chipColor
                 Column {
                     anchors.centerIn: parent; spacing: 5 * root.s
-                    Repeater { model: 3; Rectangle { width: 22 * root.s; height: 3 * root.s; radius: height / 2; color: "#f4f4f4" } }
+                    Repeater { model: 3; Rectangle { width: 22 * root.s; height: 3 * root.s; radius: height / 2; color: Theme.c("#f4f4f4") } }
                 }
                 MouseArea { id: menuArea; anchors.fill: parent; onClicked: mainWindow.showToolSelectDialog() }
             }
             OsdChip { s: root.s; text: root.vehicle ? root.vehicle.flightMode : "—"; textColor: root.blue }       // FR-12
             OsdChip { s: root.s;                                                                                   // FR-12
                 text: root.vehicle && root.vehicle.armed ? "ARM" : "DISARM"
-                dot:  root.vehicle && root.vehicle.armed ? root.green : "#8b9096"
+                dot:  root.vehicle && root.vehicle.armed ? root.green : Theme.c("#8b9096")
             }
             OsdChip { s: root.s;                                                                                   // FR-90..93
                 id:      cruiseChip
@@ -93,7 +93,7 @@ Item {
                          ? qsTr("КРУЇЗ %1° · %2 м").arg(Math.round(root.cruise.pitch) || 0).arg(Math.round(root.cruise.altitude))
                          : (root.cruise && root.cruise.state === 2 ? qsTr("КРУЇЗ · вихід") : qsTr("КРУЇЗ"))
                 dot:     root.cruise && root.cruise.state > 0 ? root.yellow : "transparent"
-                color:   cruiseArea.pressed ? "#2b3035" : root.chipColor
+                color:   cruiseArea.pressed ? Theme.b("#2b3035") : root.chipColor
                 Rectangle {
                     anchors.left: parent.left; anchors.bottom: parent.bottom
                     height: 4 * root.s; radius: 2 * root.s; color: root.yellow
@@ -180,7 +180,7 @@ Item {
         anchors.top: topBar.bottom
         width:  parent.width
         height: 8 * root.s
-        color:  "#3a3d40"
+        color:  Theme.c("#3a3d40")
         Rectangle {
             height: parent.height
             width:  isNaN(root._pct) ? 0 : parent.width * Math.max(0, Math.min(1, root._pct / 100))
@@ -205,7 +205,7 @@ Item {
         width: tape.width + 40 * root.hs
         height: 104 * root.hs
         radius: 8 * root.hs
-        color: "#59000000"
+        color: Theme.c("#59000000")
         DragMove { target: tape; ui: root.ui; key: "heading" }   // the whole backing is the handle
     }
     Item {
@@ -242,13 +242,13 @@ Item {
                 Rectangle {
                     width: 2 * root.hs
                     height: (parent.deg % 15 === 0) ? 18 * root.hs : 10 * root.hs
-                    color: "#ffffff"
+                    color: Theme.c("#ffffff")
                 }
                 Text {
                     visible: parent.deg % 15 === 0
                     y: 20 * root.hs
                     anchors.horizontalCenter: parent.left
-                    color: "#ffffff"
+                    color: Theme.c("#ffffff")
                     font.pixelSize: 19 * root.hs
                     text: {
                         var d = root.norm(parent.deg)
@@ -263,10 +263,10 @@ Item {
         anchors.top:                tape.top
         anchors.topMargin:          22 * root.hs
         width:  96 * root.hs; height: 40 * root.hs; radius: 8 * root.hs
-        color:  "#e6141619"
+        color:  Theme.c("#e6141619")
         Text {
             anchors.centerIn: parent
-            color: "#ffffff"; font.pixelSize: 27 * root.hs; font.bold: true
+            color: Theme.c("#ffffff"); font.pixelSize: 27 * root.hs; font.bold: true
             text: Math.round(root.norm(root._heading)) + "°"
         }
     }
@@ -336,7 +336,7 @@ Item {
             spacing:                10 * root.s
             Text {                                                                                   // FR-25
                 anchors.verticalCenter: parent.verticalCenter
-                color:                  "#c9ced3"
+                color:                  Theme.c("#c9ced3")
                 font.pixelSize:         16 * root.s
                 text:                   qsTr("Утримати: КРУЇЗ, позиція Stab-K · Esc — скасувати вибір")
             }

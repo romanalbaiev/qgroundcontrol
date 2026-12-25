@@ -36,7 +36,11 @@ set(STABK_QML
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/BatteryDialog.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/GripDots.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/Mark.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/Theme.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/SliderRow.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/ColorRow.qml
 )
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qgc_set_qt_resource_alias(${STABK_QML})
 
 qt_add_qml_module(StabKControlsModule

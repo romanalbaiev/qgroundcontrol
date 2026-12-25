@@ -8,7 +8,7 @@ Row {
     property string value
     property string unit
     spacing: 6 * s
-    Text { text: v.label; color: "#c9ced3"; font.pixelSize: 19 * v.s; anchors.baseline: big.baseline }
-    Text { id: big; text: v.value; color: "#ffffff"; font.pixelSize: 36 * v.s; font.bold: true }
-    Text { text: v.unit; color: "#c9ced3"; font.pixelSize: 19 * v.s; anchors.baseline: big.baseline }
+    Text { text: v.label; color: Theme.c("#c9ced3"); font.pixelSize: 19 * v.s; anchors.baseline: big.baseline }
+    Text { id: big; text: v.value; color: Theme.c("#ffffff"); font.pixelSize: 36 * v.s; font.bold: true }
+    Text { text: v.unit; color: Theme.c("#c9ced3"); font.pixelSize: 19 * v.s; anchors.baseline: big.baseline }
 }

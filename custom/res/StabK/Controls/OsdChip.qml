@@ -6,11 +6,11 @@ Rectangle {
     property real   s: 1
     property alias  text: lbl.text
     property color  dot: "transparent"
-    property color  textColor: "#f4f4f4"
+    property color  textColor: Theme.c("#f4f4f4")
     height:         44 * s
     width:          row.width + 28 * s
     radius:         8 * s
-    color:          "#191c1f"
+    color:          Theme.b("#191c1f")
     Row {
         id:                 row
         anchors.centerIn:   parent

@@ -9,7 +9,7 @@ Rectangle {
     property var book
     signal closed()
 
-    color: "#99000000"
+    color: Theme.d("#99000000")
 
     property int  _editIndex: -2        ///< -2 list, -1 new pack, >= 0 editing that pack
     property int  _deleteAsk: -1        ///< pack waiting for the second tap on «Видалити?»
@@ -59,18 +59,18 @@ Rectangle {
         signal edited(real v)
         Layout.fillWidth: true
         spacing: 10
-        Text { Layout.fillWidth: true; text: nf.label; color: "#e8e8e8"; font.pixelSize: 15; wrapMode: Text.WordWrap }
+        Text { Layout.fillWidth: true; text: nf.label; color: Theme.d("#e8e8e8"); font.pixelSize: 15; wrapMode: Text.WordWrap }
         TextField {
             Layout.preferredWidth: 130; Layout.preferredHeight: 44
             horizontalAlignment: TextInput.AlignRight
             inputMethodHints: Qt.ImhDigitsOnly
             validator: IntValidator { bottom: 0; top: nf.maxValue }
             text: Math.round(nf.value).toString()
-            color: "#ffffff"; font.pixelSize: 17; font.bold: true
-            background: Rectangle { radius: 6; color: "#1b1e21"; border.color: parent.activeFocus ? "#2563eb" : "#5b5f63" }
+            color: Theme.d("#ffffff"); font.pixelSize: 17; font.bold: true
+            background: Rectangle { radius: 6; color: Theme.d("#1b1e21"); border.color: parent.activeFocus ? Theme.d("#2563eb") : Theme.d("#5b5f63") }
             onTextEdited: if (acceptableInput) nf.edited(parseInt(text))
         }
-        Text { Layout.preferredWidth: 70; text: nf.units; color: "#b8bcc2"; font.pixelSize: 14 }
+        Text { Layout.preferredWidth: 70; text: nf.units; color: Theme.d("#b8bcc2"); font.pixelSize: 14 }
     }
 
     onVisibleChanged: { _editIndex = -2; _deleteAsk = -1 }
@@ -82,13 +82,13 @@ Rectangle {
         width:  Math.min(parent.width - 40, 640)
         height: Math.min(parent.height - 40, 760)
         radius: 10
-        color:  "#f00d0f11"
-        border.color: "#5b5f63"
+        color:  Theme.d("#f00d0f11")
+        border.color: Theme.d("#5b5f63")
         MouseArea { anchors.fill: parent }   // swallow clicks
 
-        Text { x: 20; y: 16; text: qsTr("Батареї"); color: "#ffffff"; font.pixelSize: 22; font.bold: true }
+        Text { x: 20; y: 16; text: qsTr("Батареї"); color: Theme.d("#ffffff"); font.pixelSize: 22; font.bold: true }
         Rectangle {
-            x: parent.width - 60; y: 10; width: 44; height: 44; radius: 6; color: "#24282c"
+            x: parent.width - 60; y: 10; width: 44; height: 44; radius: 6; color: Theme.d("#24282c")
             Mark { anchors.centerIn: parent; kind: "cross"; size: 18 }
             MouseArea { anchors.fill: parent; onClicked: root.closed() }
         }
@@ -105,7 +105,7 @@ Rectangle {
                 spacing: 8
 
                 Text {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
                     text: qsTr("Оберіть встановлену батарею: її хімія, банки, межі напруги й ємність задають заряд і залишок часу, а вага — масу для оцінки ефективності. На польотник нічого не записується.")
                 }
 
@@ -117,22 +117,22 @@ Rectangle {
                         Layout.preferredHeight: 64
                         radius: 8
                         readonly property bool active: root.book && root.book.activeIndex === index
-                        color: active ? "#1e3a5f" : (rowArea.pressed ? "#2b3035" : "#1b1e21")
-                        border.color: active ? "#2563eb" : "#3a3f44"
+                        color: active ? Theme.d("#1e3a5f") : (rowArea.pressed ? Theme.d("#2b3035") : Theme.d("#1b1e21"))
+                        border.color: active ? Theme.d("#2563eb") : Theme.d("#3a3f44")
 
                         MouseArea { id: rowArea; anchors.fill: parent; onClicked: { root._deleteAsk = -1; root.book.activeIndex = index } }
 
                         Rectangle {
                             x: 14; anchors.verticalCenter: parent.verticalCenter
-                            width: 22; height: 22; radius: 11; color: "transparent"; border.color: "#ffffff"; border.width: 2
-                            Rectangle { anchors.centerIn: parent; width: 12; height: 12; radius: 6; color: "#6cc4ff"; visible: parent.parent.active }
+                            width: 22; height: 22; radius: 11; color: "transparent"; border.color: Theme.d("#ffffff"); border.width: 2
+                            Rectangle { anchors.centerIn: parent; width: 12; height: 12; radius: 6; color: Theme.d("#6cc4ff"); visible: parent.parent.active }
                         }
                         Column {
                             x: 48; anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 48 - buttons.width - 16
-                            Text { width: parent.width; elide: Text.ElideRight; text: modelData.name; color: "#ffffff"; font.pixelSize: 17; font.bold: true }
+                            Text { width: parent.width; elide: Text.ElideRight; text: modelData.name; color: Theme.d("#ffffff"); font.pixelSize: 17; font.bold: true }
                             Text {
-                                width: parent.width; elide: Text.ElideRight; color: "#b8bcc2"; font.pixelSize: 13
+                                width: parent.width; elide: Text.ElideRight; color: Theme.d("#b8bcc2"); font.pixelSize: 13
                                 text: qsTr("%1 %2S · %3 мА·год · %4 · %5–%6 В · польотів: %7")
                                       .arg(modelData.chemistryName).arg(modelData.cells).arg(modelData.capacity)
                                       .arg(modelData.weight > 0 ? modelData.weight + qsTr(" г") : qsTr("вага —"))
@@ -145,15 +145,15 @@ Rectangle {
                             anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
                             spacing: 8
                             Rectangle {
-                                width: 86; height: 44; radius: 6; color: editArea.pressed ? "#3a3f44" : "#24282c"; border.color: "#5b5f63"
-                                Text { anchors.centerIn: parent; text: qsTr("Змінити"); color: "#ffffff"; font.pixelSize: 14 }
+                                width: 86; height: 44; radius: 6; color: editArea.pressed ? Theme.d("#3a3f44") : Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                                Text { anchors.centerIn: parent; text: qsTr("Змінити"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
                                 MouseArea { id: editArea; anchors.fill: parent; onClicked: root.startEdit(index) }
                             }
                             Rectangle {
                                 readonly property bool asking: root._deleteAsk === index
                                 width: asking ? 104 : 44; height: 44; radius: 6
-                                color: asking ? "#e5484d" : (delArea.pressed ? "#3a3f44" : "#24282c"); border.color: asking ? "#e5484d" : "#5b5f63"
-                                Text { anchors.centerIn: parent; visible: parent.asking; text: qsTr("Видалити?"); color: "#ffffff"; font.pixelSize: 14 }
+                                color: asking ? Theme.d("#e5484d") : (delArea.pressed ? Theme.d("#3a3f44") : Theme.d("#24282c")); border.color: asking ? Theme.d("#e5484d") : Theme.d("#5b5f63")
+                                Text { anchors.centerIn: parent; visible: parent.asking; text: qsTr("Видалити?"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
                                 Mark { anchors.centerIn: parent; visible: !parent.asking; kind: "cross"; size: 14 }
                                 MouseArea {
                                     id: delArea; anchors.fill: parent
@@ -174,25 +174,25 @@ Rectangle {
                     Layout.preferredHeight: 52
                     radius: 8
                     readonly property bool active: !root.book || root.book.activeIndex < 0
-                    color: active ? "#1e3a5f" : (noneArea.pressed ? "#2b3035" : "#1b1e21")
-                    border.color: active ? "#2563eb" : "#3a3f44"
+                    color: active ? Theme.d("#1e3a5f") : (noneArea.pressed ? Theme.d("#2b3035") : Theme.d("#1b1e21"))
+                    border.color: active ? Theme.d("#2563eb") : Theme.d("#3a3f44")
                     MouseArea { id: noneArea; anchors.fill: parent; onClicked: { root._deleteAsk = -1; root.book.activeIndex = -1 } }
                     Rectangle {
                         x: 14; anchors.verticalCenter: parent.verticalCenter
-                        width: 22; height: 22; radius: 11; color: "transparent"; border.color: "#ffffff"; border.width: 2
-                        Rectangle { anchors.centerIn: parent; width: 12; height: 12; radius: 6; color: "#6cc4ff"; visible: parent.parent.active }
+                        width: 22; height: 22; radius: 11; color: "transparent"; border.color: Theme.d("#ffffff"); border.width: 2
+                        Rectangle { anchors.centerIn: parent; width: 12; height: 12; radius: 6; color: Theme.d("#6cc4ff"); visible: parent.parent.active }
                     }
                     Text {
                         x: 48; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 60; wrapMode: Text.WordWrap
-                        text: qsTr("Не обрано — брати з польотника (BATT_CAPACITY)"); color: "#e8e8e8"; font.pixelSize: 15
+                        text: qsTr("Не обрано — брати з польотника (BATT_CAPACITY)"); color: Theme.d("#e8e8e8"); font.pixelSize: 15
                     }
                 }
 
                 Rectangle {
                     visible: root._editIndex === -2
                     Layout.fillWidth: true; Layout.preferredHeight: 48; Layout.topMargin: 6
-                    radius: 8; color: addArea.pressed ? "#1d4ed8" : "#2563eb"
-                    Text { anchors.centerIn: parent; text: qsTr("+ Додати батарею"); color: "#ffffff"; font.pixelSize: 16; font.bold: true }
+                    radius: 8; color: addArea.pressed ? Theme.d("#1d4ed8") : Theme.d("#2563eb")
+                    Text { anchors.centerIn: parent; text: qsTr("+ Додати батарею"); color: Theme.d("#ffffff"); font.pixelSize: 16; font.bold: true }
                     MouseArea { id: addArea; anchors.fill: parent; onClicked: root.startEdit(-1) }
                 }
 
@@ -200,9 +200,9 @@ Rectangle {
                 Text {
                     visible: root._editIndex > -2
                     text: root._editIndex >= 0 ? qsTr("Змінити батарею") : qsTr("Нова батарея")
-                    color: "#6cc4ff"; font.pixelSize: 18; font.bold: true; Layout.topMargin: 4
+                    color: Theme.d("#6cc4ff"); font.pixelSize: 18; font.bold: true; Layout.topMargin: 4
                 }
-                Text { visible: root._editIndex > -2; text: qsTr("Назва"); color: "#e8e8e8"; font.pixelSize: 15 }
+                Text { visible: root._editIndex > -2; text: qsTr("Назва"); color: Theme.d("#e8e8e8"); font.pixelSize: 15 }
                 TextField {
                     id: nameField
                     visible: root._editIndex > -2
@@ -210,8 +210,8 @@ Rectangle {
                     Layout.preferredHeight: 48
                     text: root._name
                     placeholderText: qsTr("напр. «Б3 Tattu 3300»")
-                    color: "#ffffff"; placeholderTextColor: "#80868b"; font.pixelSize: 17
-                    background: Rectangle { radius: 6; color: "#1b1e21"; border.color: nameField.activeFocus ? "#2563eb" : "#5b5f63" }
+                    color: Theme.d("#ffffff"); placeholderTextColor: Theme.d("#80868b"); font.pixelSize: 17
+                    background: Rectangle { radius: 6; color: Theme.d("#1b1e21"); border.color: nameField.activeFocus ? Theme.d("#2563eb") : Theme.d("#5b5f63") }
                 }
                 ChoiceRow {
                     visible: root._editIndex > -2
@@ -252,7 +252,7 @@ Rectangle {
                 }
                 Text {
                     visible: root._editIndex > -2
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#80868b"; font.pixelSize: 12
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#80868b"); font.pixelSize: 12
                     text: qsTr("Пак: %1–%2 В. Вагу дрона без батареї задайте в налаштуваннях, розділ «Ефективність польоту».")
                           .arg((root._vMin * root._cells).toFixed(1)).arg((root._vFull * root._cells).toFixed(1))
                 }
@@ -262,14 +262,14 @@ Rectangle {
                     spacing: 10
                     Rectangle {
                         Layout.fillWidth: true; Layout.preferredHeight: 48; radius: 8
-                        color: saveArea.pressed ? "#1d4ed8" : "#2563eb"
-                        Text { anchors.centerIn: parent; text: qsTr("Зберегти"); color: "#ffffff"; font.pixelSize: 16; font.bold: true }
+                        color: saveArea.pressed ? Theme.d("#1d4ed8") : Theme.d("#2563eb")
+                        Text { anchors.centerIn: parent; text: qsTr("Зберегти"); color: Theme.d("#ffffff"); font.pixelSize: 16; font.bold: true }
                         MouseArea { id: saveArea; anchors.fill: parent; onClicked: root.save() }
                     }
                     Rectangle {
                         Layout.fillWidth: true; Layout.preferredHeight: 48; radius: 8
-                        color: cancelArea.pressed ? "#3a3f44" : "#24282c"; border.color: "#5b5f63"
-                        Text { anchors.centerIn: parent; text: qsTr("Скасувати"); color: "#ffffff"; font.pixelSize: 16 }
+                        color: cancelArea.pressed ? Theme.d("#3a3f44") : Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                        Text { anchors.centerIn: parent; text: qsTr("Скасувати"); color: Theme.d("#ffffff"); font.pixelSize: 16 }
                         MouseArea { id: cancelArea; anchors.fill: parent; onClicked: root._editIndex = -2 }
                     }
                 }

@@ -10,11 +10,11 @@ Rectangle {
     width:  168 * s
     height: 184 * s
     radius: 8 * s
-    color:  "#660d0f11"
+    color:  Theme.c("#660d0f11")
 
     Text {
         x: 12 * root.s; y: 12 * root.s
-        color: "#e8eaec"; font.pixelSize: 14 * root.s; style: Text.Outline; styleColor: "#000000"
+        color: Theme.c("#e8eaec"); font.pixelSize: 14 * root.s; style: Text.Outline; styleColor: Theme.c("#000000")
         text: root.eff && root.eff.motorRpm.length > 0 ? qsTr("ОБЕРТИ · об/хв") : qsTr("ОБЕРТИ · вихід, %")
     }
     Row {
@@ -26,10 +26,10 @@ Rectangle {
             Item {
                 width: 13 * root.s; height: 140 * root.s   // 50 % narrower than board B/D
                 readonly property real pct: isNaN(modelData) ? 0 : modelData
-                readonly property color col: !root.eff ? "#8b9096"
-                                             : pct > root.eff.loadYellow ? "#e5484d"
-                                             : pct > root.eff.loadGreen ? "#f4c430" : "#3fc173"
-                Rectangle { width: parent.width; height: 100 * root.s; radius: 2 * root.s; color: "#803a3d40" }
+                readonly property color col: !root.eff ? Theme.c("#8b9096")
+                                             : pct > root.eff.loadYellow ? Theme.c("#e5484d")
+                                             : pct > root.eff.loadGreen ? "#f4c430" : Theme.c("#3fc173")
+                Rectangle { width: parent.width; height: 100 * root.s; radius: 2 * root.s; color: Theme.c("#803a3d40") }
                 Rectangle {
                     width: parent.width; radius: 2 * root.s; color: parent.col
                     height: 100 * root.s * parent.pct / 100
@@ -37,13 +37,13 @@ Rectangle {
                 }
                 Text {
                     y: 104 * root.s; anchors.horizontalCenter: parent.horizontalCenter
-                    color: "#ffffff"; font.pixelSize: 14 * root.s; style: Text.Outline; styleColor: "#000000"
+                    color: Theme.c("#ffffff"); font.pixelSize: 14 * root.s; style: Text.Outline; styleColor: Theme.c("#000000")
                     text: root.eff && root.eff.motorRpm.length > index
                           ? (root.eff.motorRpm[index] / 1000).toFixed(1) + "k" : Math.round(parent.pct) + "%"
                 }
                 Text {
                     y: 122 * root.s; anchors.horizontalCenter: parent.horizontalCenter
-                    color: "#e8eaec"; font.pixelSize: 12 * root.s; style: Text.Outline; styleColor: "#000000"; text: "M" + (index + 1)
+                    color: Theme.c("#e8eaec"); font.pixelSize: 12 * root.s; style: Text.Outline; styleColor: Theme.c("#000000"); text: "M" + (index + 1)
                 }
             }
         }
@@ -51,7 +51,7 @@ Rectangle {
     Text {
         visible: !root.eff || !root.eff.available
         x: 12 * root.s; y: 80 * root.s; width: 148 * root.s; wrapMode: Text.WordWrap
-        color: "#e8eaec"; font.pixelSize: 13 * root.s; style: Text.Outline; styleColor: "#000000"
+        color: Theme.c("#e8eaec"); font.pixelSize: 13 * root.s; style: Text.Outline; styleColor: Theme.c("#000000")
         text: qsTr("Немає даних моторів (SERVO_OUTPUT_RAW)")
     }
 }

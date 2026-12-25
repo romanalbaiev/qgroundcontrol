@@ -22,6 +22,13 @@ class GcsOptions : public QObject
     Q_PROPERTY(int    streamPolicy   READ streamPolicy   WRITE setStreamPolicy   NOTIFY changed) ///< 0 auto (not on UDP), 1 always, 2 never
     Q_PROPERTY(int    reticleMode    READ reticleMode    WRITE setReticleMode    NOTIFY changed) ///< 0 cross, 1 large cross, 2 off
     Q_PROPERTY(int    reticleColor   READ reticleColor   WRITE setReticleColor   NOTIFY changed) ///< index into StabKStyle.reticleColors
+    Q_PROPERTY(int    theme          READ theme          WRITE setTheme          NOTIFY changed) ///< colour theme, index into Theme.names
+    Q_PROPERTY(int    themeSaturationPct READ themeSaturationPct WRITE setThemeSaturationPct NOTIFY changed) ///< 0..200, theme colours only
+    Q_PROPERTY(QString themeBg       READ themeBg        WRITE setThemeBg        NOTIFY changed) ///< own theme: background "#rrggbb"
+    Q_PROPERTY(QString themeFg       READ themeFg        WRITE setThemeFg        NOTIFY changed) ///< own theme: letters "#rrggbb"
+    Q_PROPERTY(int    barOpacityPct   READ barOpacityPct   WRITE setBarOpacityPct   NOTIFY changed) ///< 20..100, top and bottom bars over the video
+    Q_PROPERTY(int    panelOpacityPct READ panelOpacityPct WRITE setPanelOpacityPct NOTIFY changed) ///< 20..100, panels and scales over the video
+    Q_PROPERTY(int    textOpacityPct  READ textOpacityPct  WRITE setTextOpacityPct  NOTIFY changed) ///< 30..100, letters, scales, frames over the video
     Q_PROPERTY(int    osdScalePct    READ osdScalePct    WRITE setOsdScalePct    NOTIFY changed) ///< 60..150
     Q_PROPERTY(int    headingScalePct READ headingScalePct WRITE setHeadingScalePct NOTIFY changed) ///< compass tape on top of the OSD scale, 50..200
     Q_PROPERTY(int    staleSec       READ staleSec       WRITE setStaleSec       NOTIFY changed) ///< telemetry age that greys the OSD
@@ -36,6 +43,13 @@ public:
     int streamPolicy() const { return _streamPolicy; }
     int reticleMode() const { return _reticleMode; }
     int reticleColor() const { return _reticleColor; }
+    int theme() const { return _theme; }
+    int themeSaturationPct() const { return _themeSaturationPct; }
+    QString themeBg() const { return _themeBg; }
+    QString themeFg() const { return _themeFg; }
+    int barOpacityPct() const { return _barOpacityPct; }
+    int panelOpacityPct() const { return _panelOpacityPct; }
+    int textOpacityPct() const { return _textOpacityPct; }
     int osdScalePct() const { return _osdScalePct; }
     int headingScalePct() const { return _headingScalePct; }
     int staleSec() const { return _staleSec; }
@@ -47,6 +61,13 @@ public:
     void setStreamPolicy(int v);
     void setReticleMode(int v);
     void setReticleColor(int v);
+    void setTheme(int v);
+    void setThemeSaturationPct(int v);
+    void setThemeBg(const QString &v);
+    void setThemeFg(const QString &v);
+    void setBarOpacityPct(int v);
+    void setPanelOpacityPct(int v);
+    void setTextOpacityPct(int v);
     void setOsdScalePct(int v);
     void setHeadingScalePct(int v);
     void setStaleSec(int v);
@@ -86,6 +107,13 @@ private:
     int _streamPolicy = 0;
     int _reticleMode = 0;
     int _reticleColor = 0;
+    int _theme = 0;
+    int _themeSaturationPct = 100;
+    QString _themeBg = QStringLiteral("#3a3d3a");
+    QString _themeFg = QStringLiteral("#86d46b");
+    int _barOpacityPct = 100;
+    int _panelOpacityPct = 100;
+    int _textOpacityPct = 100;
     int _osdScalePct = 100;
     int _headingScalePct = 100;
     int _staleSec = 3;

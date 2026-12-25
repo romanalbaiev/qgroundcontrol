@@ -13,7 +13,7 @@ Rectangle {
     property var ui
     signal closed()
 
-    color: "#99000000"
+    color: Theme.d("#99000000")
 
     function num(v, d, unit) { return (v === undefined || isNaN(v)) ? "—" : v.toFixed(d) + (unit ? " " + unit : "") }
 
@@ -58,13 +58,13 @@ Rectangle {
         width: Math.min(parent.width - 40, 620)
         height: Math.min(parent.height - 40, 800)
         radius: 10
-        color: "#16191c"
-        border.color: "#3a3f44"
+        color: Theme.d("#16191c")
+        border.color: Theme.d("#3a3f44")
         MouseArea { anchors.fill: parent }
 
-        Text { x: 20; y: 16; text: qsTr("Діагностика"); color: "#ffffff"; font.pixelSize: 22; font.bold: true }
+        Text { x: 20; y: 16; text: qsTr("Діагностика"); color: Theme.d("#ffffff"); font.pixelSize: 22; font.bold: true }
         Rectangle {
-            x: parent.width - 56; y: 10; width: 44; height: 44; radius: 6; color: "#24282c"
+            x: parent.width - 56; y: 10; width: 44; height: 44; radius: 6; color: Theme.d("#24282c")
             Mark { anchors.centerIn: parent; kind: "cross"; size: 18 }
             MouseArea { anchors.fill: parent; onClicked: root.closed() }
         }
@@ -84,13 +84,13 @@ Rectangle {
                         Text {
                             Layout.fillWidth: true
                             text: modelData.section ? modelData.section : modelData.label
-                            color: modelData.section ? "#6cc4ff" : "#c9ced3"
+                            color: modelData.section ? Theme.d("#6cc4ff") : Theme.d("#c9ced3")
                             font.pixelSize: modelData.section ? 18 : 16; font.bold: !!modelData.section
                         }
                         Text {
                             visible: !modelData.section
                             text: modelData.value !== undefined ? modelData.value : ""
-                            color: "#ffffff"; font.pixelSize: 17; font.bold: true
+                            color: Theme.d("#ffffff"); font.pixelSize: 17; font.bold: true
                         }
                     }
                 }

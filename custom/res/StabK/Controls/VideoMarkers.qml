@@ -46,7 +46,7 @@ Item {
             Rectangle {
                 x: 22 * root.s; y: -14 * root.s
                 width: lbl.implicitWidth + 12 * root.s; height: lbl.implicitHeight + 4 * root.s
-                radius: 4 * root.s; color: "#cc0d0f11"
+                radius: 4 * root.s; color: Theme.c("#cc0d0f11")
                 Text {
                     id: lbl; anchors.centerIn: parent
                     color: parent.parent.col; font.pixelSize: 17 * root.s; font.bold: true

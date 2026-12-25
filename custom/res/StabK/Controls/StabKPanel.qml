@@ -28,14 +28,14 @@ Rectangle {
 
     implicitHeight: col.implicitHeight + 16
     radius:         8
-    color:          Qt.rgba(0.04, 0.05, 0.055, 0.82)
+    color:          Theme.c("#0a0d0e", 0.82)
 
     // Drag on the free area (labels, background) to move the panel; buttons keep their clicks
     property alias dragArea: drag
     DragMove { id: drag }
 
-    component Lbl: Text { color: "#b8bcc2"; font.pixelSize: 12 }
-    component Val: Text { color: "#f2f2f2"; font.pixelSize: 13 }
+    component Lbl: Text { color: Theme.c("#b8bcc2"); font.pixelSize: 12 }
+    component Val: Text { color: Theme.c("#f2f2f2"); font.pixelSize: 13 }
 
     ColumnLayout {
         id:                 col
@@ -47,23 +47,23 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            Text { text: "Stab-K"; color: "#f2f2f2"; font.pixelSize: 14; font.bold: true }
+            Text { text: "Stab-K"; color: Theme.c("#f2f2f2"); font.pixelSize: 14; font.bold: true }
             Item { Layout.fillWidth: true }
             Rectangle {     // collapse / expand
                 implicitWidth: 26; implicitHeight: 20; radius: 4
-                color: foldArea.pressed ? "#3a3f44" : "#24282c"
-                Text { anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 12; text: root.collapsed ? "▼" : "▲" }
+                color: foldArea.pressed ? Theme.c("#3a3f44") : Theme.c("#24282c")
+                Text { anchors.centerIn: parent; color: Theme.c("#ffffff"); font.pixelSize: 12; text: root.collapsed ? "▼" : "▲" }
                 MouseArea { id: foldArea; anchors.fill: parent; anchors.margins: -6; onClicked: root.toggleCollapsed() }
             }
             Rectangle {
                 radius:         4
-                color:          root.stabK ? Style.stateColor(root.stabK.state, root.stabK.sendingPosition) : "#5E5E5E"
+                color:          root.stabK ? Theme.c(Style.stateColor(root.stabK.state, root.stabK.sendingPosition)) : Theme.c("#5E5E5E")
                 implicitWidth:  stateLabel.implicitWidth + 12
                 implicitHeight: stateLabel.implicitHeight + 4
                 Text {
                     id:                 stateLabel
                     anchors.centerIn:   parent
-                    color:              "#ffffff"
+                    color:              Theme.c("#ffffff")
                     font.pixelSize:     12
                     font.bold:          true
                     text:               root.stabK ? root.stabK.stateText : ""
@@ -76,20 +76,20 @@ Rectangle {
             Layout.fillWidth:   true
             height:             6
             radius:             3
-            color:              Qt.rgba(1, 1, 1, 0.15)
+            color:              Theme.c("#ffffff", 0.15)
             visible:            root._link
             Rectangle {
                 width:  parent.width * (root.stabK ? root.stabK.quality / 100 : 0)
                 height: parent.height
                 radius: 3
-                color:  root.stabK ? Style.qualityColor(root.stabK.quality, root._qmin) : "transparent"
+                color:  root.stabK ? Theme.c(Style.qualityColor(root.stabK.quality, root._qmin)) : "transparent"
             }
             Rectangle { // threshold mark SK_QMIN
                 x:      parent.width * root._qmin
                 width:  2
                 height: parent.height + 4
                 y:      -2
-                color:  "#ffffff"
+                color:  Theme.c("#ffffff")
             }
         }
 
@@ -105,7 +105,7 @@ Rectangle {
             Lbl { text: qsTr("Позиція в EKF") }
             Val {
                 text:  root.stabK && root.stabK.sendingPosition ? qsTr("передається") : qsTr("не передається")
-                color: root.stabK && root.stabK.sendingPosition ? "#5DCAA5" : "#f2f2f2"
+                color: root.stabK && root.stabK.sendingPosition ? Theme.c("#5DCAA5") : Theme.c("#f2f2f2")
             }
             Lbl { text: qsTr("Похибка") }
             Val { text: root.stabK && !isNaN(root.stabK.hAcc) ? "±" + root.stabK.hAcc.toFixed(1) + " м" : "—" }
@@ -114,17 +114,17 @@ Rectangle {
             Lbl { text: qsTr("Pi") }
             Val {
                 text:  root.stabK ? root.stabK.cpuTemp + " °C" : ""
-                color: root.stabK && root.stabK.cpuTemp >= 75 ? "#EF9F27" : "#f2f2f2"
+                color: root.stabK && root.stabK.cpuTemp >= 75 ? Theme.c("#EF9F27") : Theme.c("#f2f2f2")
             }
             Lbl { text: qsTr("Точка відліку"); visible: root.stabK && !root.stabK.originSet }
-            Val { text: qsTr("не задана"); color: "#EF9F27"; visible: root.stabK && !root.stabK.originSet }
+            Val { text: qsTr("не задана"); color: Theme.c("#EF9F27"); visible: root.stabK && !root.stabK.originSet }
         }
 
         Text {
             Layout.fillWidth:   true
             visible:            !root._link && !root.collapsed
             wrapMode:           Text.WordWrap
-            color:              "#b8bcc2"
+            color:              Theme.c("#b8bcc2")
             font.pixelSize:     12
             text:               root.vehicleConnected
                                 ? qsTr("Pi не відповідає. Перевірте живлення Pi, UART до польотника і SERIAL-порт.")
@@ -135,7 +135,7 @@ Rectangle {
             Layout.fillWidth:   true
             visible:            root._link && !root.collapsed
             busy:               root.stabK && root.stabK.commandPending
-            accent:             root.stabK && root.stabK.positionEnabled ? "#E24B4A" : "#5DCAA5"
+            accent:             root.stabK && root.stabK.positionEnabled ? Theme.c("#E24B4A") : Theme.c("#5DCAA5")
             text:               root.stabK && root.stabK.positionEnabled
                                 ? qsTr("Вимкнути позицію (утримати)")
                                 : qsTr("Увімкнути позицію (утримати)")
@@ -175,7 +175,7 @@ Rectangle {
             Layout.fillWidth:   true
             visible:            root.stabK && root.stabK.gpsReported && !root.collapsed
             enabled:            root.stabK && root.stabK.gpsState === 1 && root.stabK.gpsOkSeconds >= 30
-            accent:             "#f4c430"
+            accent:             Theme.c("#f4c430")
             text:               root.stabK && root.stabK.gpsState === 1
                                 ? qsTr("GPS → «Дрон тут» (узгоджено %1 с)").arg(root.stabK.gpsOkSeconds)
                                 : qsTr("GPS → «Дрон тут» недоступно")
@@ -194,7 +194,7 @@ Rectangle {
             Layout.fillWidth:   true
             visible:            root.stabK && root.stabK.lastMessage !== "" && !root.collapsed
             wrapMode:           Text.WordWrap
-            color:              "#b8bcc2"
+            color:              Theme.c("#b8bcc2")
             font.pixelSize:     11
             text:               root.stabK ? root.stabK.lastMessage : ""
         }

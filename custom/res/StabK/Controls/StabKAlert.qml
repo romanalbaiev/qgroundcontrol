@@ -26,7 +26,7 @@ Rectangle {
     width:   lbl.implicitWidth + 48 * s
     height:  lbl.implicitHeight + 24 * s
     radius:  8 * s
-    color:   _critical ? "#b4232a" : "#8a6a10"
+    color:   _critical ? Theme.c("#b4232a") : Theme.c("#8a6a10")
 
     SequentialAnimation on opacity {
         running: root.visible && root._critical
@@ -37,7 +37,7 @@ Rectangle {
     Text {
         id: lbl
         anchors.centerIn: parent
-        color: "#ffffff"; font.pixelSize: 24 * root.s; font.bold: true
+        color: Theme.c("#ffffff"); font.pixelSize: 24 * root.s; font.bold: true
         text: root._text
     }
 }

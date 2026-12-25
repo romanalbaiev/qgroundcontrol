@@ -25,7 +25,7 @@ Item {
     Rectangle {
         x: root.mapRect.x; y: root.mapRect.y
         width: root.mapRect.width; height: root.mapRect.height
-        color: "transparent"; border.color: "#f4c430"; border.width: 4 * root.s
+        color: "transparent"; border.color: Theme.c("#f4c430"); border.width: 4 * root.s
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.CrossCursor
@@ -42,10 +42,10 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 200 * root.s
         width: hint.implicitWidth + 40 * root.s; height: hint.implicitHeight + 24 * root.s
-        radius: 8 * root.s; color: "#e6191c1f"; border.color: "#f4c430"; border.width: 2 * root.s
+        radius: 8 * root.s; color: Theme.c("#e6191c1f"); border.color: Theme.c("#f4c430"); border.width: 2 * root.s
         Text {
             id: hint; anchors.centerIn: parent
-            color: "#ffffff"; font.pixelSize: 22 * root.s; font.bold: true
+            color: Theme.c("#ffffff"); font.pixelSize: 22 * root.s; font.bold: true
             text: root.mode === "takeoff" ? qsTr("Торкніться мапи: точка зльоту · Esc — скасувати")
                                           : qsTr("Торкніться мапи там, де зараз дрон · Esc — скасувати")
         }

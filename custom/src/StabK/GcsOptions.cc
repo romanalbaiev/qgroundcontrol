@@ -1,5 +1,7 @@
 #include "GcsOptions.h"
 
+#include <QtGui/QColor>
+
 #include "APMMavlinkStreamRateSettings.h"
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
@@ -19,6 +21,7 @@
 namespace {
 constexpr const char *kGroup = "StabK/Ui";
 constexpr int kReticleColorCount = 6;   // StabKStyle.reticleColors
+constexpr int kThemeCount = 6;          // Theme.names (last: own colours)
 constexpr int kStreamRepeatMs = 10000;   // same period QGC uses for its own re-request
 // FlyView PiP: which item is full is kept by QGC under this key; video is the main view until the pilot swaps
 constexpr const char *kQmlGlobalGroup = "QGCQml";
@@ -33,6 +36,17 @@ GcsOptions::GcsOptions(QObject *parent)
     _streamPolicy = std::clamp(s.value("streamPolicy", 0).toInt(), 0, 2);
     _reticleMode = std::clamp(s.value("reticleMode", 0).toInt(), 0, 2);
     _reticleColor = std::clamp(s.value("reticleColor", 0).toInt(), 0, kReticleColorCount - 1);
+    _theme = std::clamp(s.value("theme", 0).toInt(), 0, kThemeCount - 1);
+    _themeSaturationPct = std::clamp(s.value("themeSaturationPct", 100).toInt(), 0, 200);
+    _barOpacityPct = std::clamp(s.value("barOpacityPct", 100).toInt(), 20, 100);
+    _panelOpacityPct = std::clamp(s.value("panelOpacityPct", 100).toInt(), 20, 100);
+    _textOpacityPct = std::clamp(s.value("textOpacityPct", 100).toInt(), 30, 100);
+    {
+        const QString bg = s.value("themeBg", _themeBg).toString();
+        const QString fg = s.value("themeFg", _themeFg).toString();
+        if (QColor::isValidColorName(bg)) { _themeBg = bg; }
+        if (QColor::isValidColorName(fg)) { _themeFg = fg; }
+    }
     _osdScalePct = std::clamp(s.value("osdScalePct", 100).toInt(), 60, 150);
     _headingScalePct = std::clamp(s.value("headingScalePct", 100).toInt(), 50, 200);
     _staleSec = std::clamp(s.value("staleSec", 3).toInt(), 1, 10);
@@ -63,6 +77,13 @@ void GcsOptions::_save()
     s.setValue("streamPolicy", _streamPolicy);
     s.setValue("reticleMode", _reticleMode);
     s.setValue("reticleColor", _reticleColor);
+    s.setValue("theme", _theme);
+    s.setValue("themeSaturationPct", _themeSaturationPct);
+    s.setValue("barOpacityPct", _barOpacityPct);
+    s.setValue("panelOpacityPct", _panelOpacityPct);
+    s.setValue("textOpacityPct", _textOpacityPct);
+    s.setValue("themeBg", _themeBg);
+    s.setValue("themeFg", _themeFg);
     s.setValue("osdScalePct", _osdScalePct);
     s.setValue("headingScalePct", _headingScalePct);
     s.setValue("staleSec", _staleSec);
@@ -104,6 +125,67 @@ void GcsOptions::setReticleColor(int v)
     v = std::clamp(v, 0, kReticleColorCount - 1);
     if (v != _reticleColor) {
         _reticleColor = v;
+        _save();
+    }
+}
+
+void GcsOptions::setTheme(int v)
+{
+    v = std::clamp(v, 0, kThemeCount - 1);
+    if (v != _theme) {
+        _theme = v;
+        _save();
+    }
+}
+
+void GcsOptions::setThemeSaturationPct(int v)
+{
+    v = std::clamp(v, 0, 200);
+    if (v != _themeSaturationPct) {
+        _themeSaturationPct = v;
+        _save();
+    }
+}
+
+void GcsOptions::setThemeBg(const QString &v)
+{
+    if (QColor::isValidColorName(v) && v != _themeBg) {
+        _themeBg = v;
+        _save();
+    }
+}
+
+void GcsOptions::setThemeFg(const QString &v)
+{
+    if (QColor::isValidColorName(v) && v != _themeFg) {
+        _themeFg = v;
+        _save();
+    }
+}
+
+void GcsOptions::setBarOpacityPct(int v)
+{
+    v = std::clamp(v, 20, 100);
+    if (v != _barOpacityPct) {
+        _barOpacityPct = v;
+        _save();
+    }
+}
+
+void GcsOptions::setPanelOpacityPct(int v)
+{
+    v = std::clamp(v, 20, 100);
+    if (v != _panelOpacityPct) {
+        _panelOpacityPct = v;
+        _save();
+    }
+}
+
+void GcsOptions::setTextOpacityPct(int v)
+{
+    v = std::clamp(v, 30, 100);
+    if (v != _textOpacityPct) {
+        _textOpacityPct = v;
         _save();
     }
 }

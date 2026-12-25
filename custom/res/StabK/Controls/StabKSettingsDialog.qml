@@ -20,7 +20,7 @@ Rectangle {
     signal closed()
     signal openBatteries()
 
-    color: "#99000000"
+    color: Theme.d("#99000000")
 
     property string _backupMessage: ""
     property bool   _backupOk: false
@@ -82,7 +82,19 @@ Rectangle {
                ? fcLoader.item.controller.getParameterFact(-1, name, false) : null
     }
 
-    component Section: Text { color: "#6cc4ff"; font.pixelSize: 18; font.bold: true; Layout.topMargin: 12 }
+    // Own colours: starting from the current preset keeps its other colour
+    function _ownColour(bgColour, fgColour) {
+        if (!root.ui) { return }
+        if (root.ui.theme !== Theme.ownIndex && Theme.bg) {
+            root.ui.themeBg = Theme.bg
+            root.ui.themeFg = Theme.fg
+        }
+        if (bgColour) { root.ui.themeBg = bgColour }
+        if (fgColour) { root.ui.themeFg = fgColour }
+        root.ui.theme = Theme.ownIndex
+    }
+
+    component Section: Text { color: Theme.d("#6cc4ff"); font.pixelSize: 18; font.bold: true; Layout.topMargin: 12 }
 
     MouseArea { anchors.fill: parent; onClicked: root.closed() }
 
@@ -91,13 +103,13 @@ Rectangle {
         width:  Math.min(parent.width - 40, 760)
         height: parent.height - 60
         radius: 10
-        color:  "#f00d0f11"
-        border.color: "#5b5f63"
+        color:  Theme.d("#f00d0f11")
+        border.color: Theme.d("#5b5f63")
         MouseArea { anchors.fill: parent }   // swallow clicks
 
-        Text { x: 20; y: 16; text: qsTr("Налаштування"); color: "#ffffff"; font.pixelSize: 22; font.bold: true }
+        Text { x: 20; y: 16; text: qsTr("Налаштування"); color: Theme.d("#ffffff"); font.pixelSize: 22; font.bold: true }
         Rectangle {
-            x: parent.width - 60; y: 10; width: 44; height: 44; radius: 6; color: "#24282c"
+            x: parent.width - 60; y: 10; width: 44; height: 44; radius: 6; color: Theme.d("#24282c")
             Mark { anchors.centerIn: parent; kind: "cross"; size: 18 }
             MouseArea { anchors.fill: parent; onClicked: root.closed() }
         }
@@ -116,7 +128,7 @@ Rectangle {
                 Section { text: qsTr("Stab-K (параметри на Pi)") }
                 Text {
                     visible: !root.stabK || !root.stabK.settingsLoaded
-                    color: "#c9ced3"; font.pixelSize: 14
+                    color: Theme.d("#c9ced3"); font.pixelSize: 14
                     text: root.stabK && root.stabK.connected ? qsTr("Завантаження…") : qsTr("Немає зв'язку зі Stab-K")
                 }
                 Repeater {
@@ -129,17 +141,17 @@ Rectangle {
                     }
                 }
                 Rectangle {
-                    Layout.preferredWidth: 220; Layout.preferredHeight: 36; radius: 6; color: "#24282c"; border.color: "#5b5f63"
+                    Layout.preferredWidth: 220; Layout.preferredHeight: 36; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
                     visible: root.stabK && root.stabK.connected
-                    Text { anchors.centerIn: parent; text: qsTr("Перечитати з Pi"); color: "#ffffff"; font.pixelSize: 14 }
+                    Text { anchors.centerIn: parent; text: qsTr("Перечитати з Pi"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
                     MouseArea { anchors.fill: parent; onClicked: root.stabK.requestSettings() }
                 }
 
                 Section { text: qsTr("Батареї") }
                 Rectangle {
-                    Layout.preferredWidth: 300; Layout.preferredHeight: 40; radius: 6; color: "#24282c"; border.color: "#5b5f63"
+                    Layout.preferredWidth: 300; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
                     Text {
-                        anchors.centerIn: parent; color: "#ffffff"; font.pixelSize: 14
+                        anchors.centerIn: parent; color: Theme.d("#ffffff"); font.pixelSize: 14
                         text: QGroundControl.corePlugin.batteries && QGroundControl.corePlugin.batteries.activeName
                               ? qsTr("Батареї · встановлено: %1").arg(QGroundControl.corePlugin.batteries.activeName)
                               : qsTr("Батареї · не обрано")
@@ -149,7 +161,7 @@ Rectangle {
 
                 Section { text: qsTr("Резервна копія налаштувань") }
                 Text {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
                     text: qsTr("Усі налаштування застосунку — батареї, панелі, відео, з'єднання, QGC — в один файл. Збережіть його перед видаленням застосунку і завантажте після встановлення; так само переносяться на інший планшет чи ноутбук.")
                 }
                 RowLayout {
@@ -157,8 +169,8 @@ Rectangle {
                     Repeater {
                         model: [qsTr("Зберегти у файл"), qsTr("Завантажити з файлу")]
                         Rectangle {
-                            Layout.preferredWidth: 200; Layout.preferredHeight: 40; radius: 6; color: "#24282c"; border.color: "#5b5f63"
-                            Text { anchors.centerIn: parent; text: modelData; color: "#ffffff"; font.pixelSize: 14 }
+                            Layout.preferredWidth: 200; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                            Text { anchors.centerIn: parent; text: modelData; color: Theme.d("#ffffff"); font.pixelSize: 14 }
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: {
@@ -178,7 +190,7 @@ Rectangle {
                 Text {
                     visible: root._backupMessage !== ""
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 14; font.bold: true
-                    color: root._backupOk ? "#7ee081" : "#ff6b6b"
+                    color: root._backupOk ? Theme.d("#7ee081") : Theme.d("#ff6b6b")
                     text: root._backupMessage
                 }
 
@@ -190,9 +202,59 @@ Rectangle {
                     onPicked: (i) => root.ui.streamPolicy = i
                 }
                 Text {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
                     text: qsTr("Зараз: %1. Через ELRS частоти має задавати польотник (MAVn_*): станція перевантажить канал ~3,9 кбіт/с.")
                           .arg(root.ui ? root.ui.streamStatus : "—")
+                }
+                ChoiceRow {
+                    label: qsTr("Стиль кольорів")
+                    choices: Theme.names
+                    swatches: Theme.swatches
+                    columns: 3
+                    current: root.ui ? root.ui.theme : 0
+                    onPicked: (i) => root.ui.theme = i
+                }
+                ColorRow {
+                    label: qsTr("Колір фону панелей і смуг")
+                    colors: Theme.bgChoices
+                    names: Theme.bgChoiceNames
+                    current: Theme.bg
+                    onPicked: (c) => root._ownColour(c, "")
+                }
+                ColorRow {
+                    label: qsTr("Колір літер, шкал і рамок")
+                    colors: Theme.fgChoices
+                    names: Theme.fgChoiceNames
+                    current: Theme.fg
+                    onPicked: (c) => root._ownColour("", c)
+                }
+                SliderRow {
+                    label: qsTr("Прозорість фону смуг (верхньої й нижньої)")
+                    value: root.ui ? 100 - root.ui.barOpacityPct : 0
+                    min: 0; max: 80; step: 5; units: "%"
+                    onMoved: (v) => root.ui.barOpacityPct = 100 - v
+                }
+                SliderRow {
+                    label: qsTr("Прозорість фону панелей і шкал")
+                    value: root.ui ? 100 - root.ui.panelOpacityPct : 0
+                    min: 0; max: 80; step: 5; units: "%"
+                    onMoved: (v) => root.ui.panelOpacityPct = 100 - v
+                }
+                SliderRow {
+                    label: qsTr("Прозорість літер, шкал і рамок")
+                    value: root.ui ? 100 - root.ui.textOpacityPct : 0
+                    min: 0; max: 70; step: 5; units: "%"
+                    onMoved: (v) => root.ui.textOpacityPct = 100 - v
+                }
+                SliderRow {
+                    label: qsTr("Насиченість кольорів стилю")
+                    value: root.ui ? root.ui.themeSaturationPct : 100
+                    min: 0; max: 200; step: 5; units: "%"
+                    onMoved: (v) => root.ui.themeSaturationPct = v
+                }
+                Text {
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                    text: qsTr("Вибір кольору фону чи літер вмикає стиль «Власний». Кольори індикації й попереджень (зелений, жовтий, червоний) не змінюються. Прозорість діє лише на екрані польоту, вікна налаштувань лишаються непрозорими.")
                 }
                 ChoiceRow {
                     label: qsTr("Перехрестя (FR-26)")
@@ -211,8 +273,8 @@ Rectangle {
                 NumRow { label: qsTr("Розмір компаса (окремо від OSD)"); value: root.ui ? root.ui.headingScalePct : 100; step: 10; min: 50; max: 200; units: "%"; onChanged: (v) => root.ui.headingScalePct = v }
                 NumRow { label: qsTr("Дані вважаються застарілими через"); value: root.ui ? root.ui.staleSec : 3; step: 1; min: 1; max: 10; units: qsTr("с"); onChanged: (v) => root.ui.staleSec = v }
                 Rectangle {
-                    Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: "#24282c"; border.color: "#5b5f63"
-                    Text { anchors.centerIn: parent; text: qsTr("Повернути панелі на місця"); color: "#ffffff"; font.pixelSize: 14 }
+                    Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                    Text { anchors.centerIn: parent; text: qsTr("Повернути панелі на місця"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
                     MouseArea { anchors.fill: parent; onClicked: root.ui.resetLayout() }
                 }
 
@@ -228,7 +290,7 @@ Rectangle {
                 }
                 Text {
                     visible: !!root.usbVideo && root.usbVideo.supported
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
                     text: !root.usbVideo ? "" : qsTr("Стан: %1%2%3. У Video Source застосунку лишайте «Video Stream Disabled».")
                           .arg(root.usbVideo.status)
                           .arg(root.usbVideo.device ? " · " + root.usbVideo.device : "")
@@ -238,7 +300,7 @@ Rectangle {
                     visible: !!root.usbVideo && root.usbVideo.supported
                     Layout.fillWidth: true
                     spacing: 10
-                    Text { text: qsTr("Режим карти"); color: "#e8e8e8"; font.pixelSize: 15 }
+                    Text { text: qsTr("Режим карти"); color: Theme.d("#e8e8e8"); font.pixelSize: 15 }
                     QGCComboBox {
                         Layout.fillWidth: true
                         model: root.usbVideo ? root.usbVideo.modes : []
@@ -248,7 +310,7 @@ Rectangle {
                 }
                 Text {
                     visible: !!root.usbVideo && root.usbVideo.supported
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
                     text: qsTr("Список — те, що віддає сама карта (з'являється, коли вона підключена). «Автоматично» бере найбільший розмір із плавною частотою (від 25 к/с) — 1080p, якщо карта його дає; без стиснення (YUYV) має перевагу над MJPEG. Чіткішим за вихід окулярів відео не стане.")
                 }
                 ChoiceRow {
@@ -265,8 +327,8 @@ Rectangle {
                 NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Різкість"); value: root.usbVideo ? root.usbVideo.sharpness : 0; step: 10; min: 0; max: 200; units: "%"; onChanged: (v) => root.usbVideo.sharpness = v }
                 Rectangle {
                     visible: !!root.usbVideo && root.usbVideo.supported
-                    Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: "#24282c"; border.color: "#5b5f63"
-                    Text { anchors.centerIn: parent; text: qsTr("Скинути обробку відео"); color: "#ffffff"; font.pixelSize: 14 }
+                    Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                    Text { anchors.centerIn: parent; text: qsTr("Скинути обробку відео"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
                     MouseArea { anchors.fill: parent; onClicked: root.usbVideo.resetProcessing() }
                 }
 
@@ -281,7 +343,7 @@ Rectangle {
                 Section { text: qsTr("Ефективність польоту (FR-22.1)") }
                 NumRow { label: qsTr("Маса дрона без батареї"); value: root.eff.massG; step: 10; min: 0; max: 20000; units: qsTr("г"); onChanged: (v) => root.eff.massG = v }
                 Text {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#c9ced3"; font.pixelSize: 13
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
                     text: root.eff.totalMassG > 0
                           ? qsTr("Злітна маса з батареєю «%1»: %2 г").arg(QGroundControl.corePlugin.batteries.activeName).arg(Math.round(root.eff.totalMassG))
                           : qsTr("Злітна маса невідома: задайте масу дрона й оберіть батарею з вагою (меню «Батареї»)")
@@ -291,12 +353,12 @@ Rectangle {
                 NumRow { label: qsTr("Межа жовтої зони навантаження"); value: root.eff.loadYellow; step: 5; min: 15; max: 100; units: "%"; onChanged: (v) => root.eff.loadYellow = v }
                 NumRow { label: qsTr("Ефективність: зелена від"); value: root.eff.effGreen; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effGreen = v }
                 NumRow { label: qsTr("Ефективність: жовта від"); value: root.eff.effYellow; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effYellow = v }
-                Text { color: "#e8e8e8"; font.pixelSize: 15; text: qsTr("Паспорт пари мотор+пропелер, на один мотор: тяга_г:г/Вт; …") }
+                Text { color: Theme.d("#e8e8e8"); font.pixelSize: 15; text: qsTr("Паспорт пари мотор+пропелер, на один мотор: тяга_г:г/Вт; …") }
                 Rectangle {
-                    Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 6; color: "#24282c"; border.color: "#5b5f63"
+                    Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
                     TextInput {
                         anchors.fill: parent; anchors.margins: 8
-                        color: "#ffffff"; font.pixelSize: 15; clip: true
+                        color: Theme.d("#ffffff"); font.pixelSize: 15; clip: true
                         text: root.eff.passport
                         onEditingFinished: root.eff.passport = text
                     }
@@ -305,7 +367,7 @@ Rectangle {
                 Section { text: qsTr("Круїз-контроль (скрипт cruise.lua на польотнику)") }
                 Text {
                     visible: !root.fcFact("CRZ_EXIT")
-                    color: "#c9ced3"; font.pixelSize: 14; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                    color: Theme.d("#c9ced3"); font.pixelSize: 14; wrapMode: Text.WordWrap; Layout.fillWidth: true
                     text: qsTr("Параметрів CRZ_* немає: скрипт не встановлено або SCR_ENABLE=0")
                 }
                 Repeater {

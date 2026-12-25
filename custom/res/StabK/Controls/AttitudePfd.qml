@@ -10,9 +10,9 @@ Item {
 
     readonly property real r:       width / 2
     readonly property real pxPerDeg: width / 84          // ±20° sits well inside the circle
-    readonly property color skyColor:    "#994a8bd0"
-    readonly property color groundColor: "#997a5a37"
-    readonly property color lineColor:   "#ffffff"
+    readonly property color skyColor:    Theme.c("#994a8bd0")
+    readonly property color groundColor: Theme.c("#997a5a37")
+    readonly property color lineColor:   Theme.c("#ffffff")
 
     // ---- horizon: one canvas clipped to the circle, repainted when roll or pitch change ----
     Canvas {
@@ -30,7 +30,7 @@ Item {
             var cy = root.pitch * k
             ctx.fillStyle = root.skyColor;    ctx.fillRect(-2 * w, -2 * h + cy, 4 * w, 2 * h)
             ctx.fillStyle = root.groundColor; ctx.fillRect(-2 * w, cy, 4 * w, 2 * h)
-            ctx.fillStyle = "#ffffff";        ctx.fillRect(-2 * w, cy - 1 * s, 4 * w, 2 * s)
+            ctx.fillStyle = Theme.c("#ffffff");        ctx.fillRect(-2 * w, cy - 1 * s, 4 * w, 2 * s)
             ctx.font = "bold " + Math.round(10 * s) + "px sans-serif"
             ctx.textBaseline = "middle"
             var marks = [-20, -10, 10, 20]
@@ -40,7 +40,7 @@ Item {
                 ctx.globalAlpha = 0.85
                 ctx.fillRect(-half, yy - 1 * s, half * 2, 2 * s)
                 ctx.globalAlpha = 1.0
-                ctx.lineWidth = 3 * s; ctx.strokeStyle = "#000000"
+                ctx.lineWidth = 3 * s; ctx.strokeStyle = Theme.c("#000000")
                 ctx.strokeText(Math.abs(marks[i]), half + 4 * s, yy)
                 ctx.fillText(Math.abs(marks[i]), half + 4 * s, yy)
             }
@@ -50,6 +50,7 @@ Item {
             target: root
             function onRollChanged()  { horizon.requestPaint() }
             function onPitchChanged() { horizon.requestPaint() }
+            function onSkyColorChanged() { horizon.requestPaint() }
         }
         onWidthChanged: requestPaint()
     }
@@ -88,12 +89,12 @@ Item {
     Rectangle { x: root.r - 3 * root.s; y: root.r - 3 * root.s; width: 6 * root.s; height: 6 * root.s; radius: 3 * root.s; color: "#f4c430" }
 
     // ---- ring and numbers ----
-    Rectangle { anchors.fill: parent; radius: width / 2; color: "transparent"; border.color: "#cc0d0f11"; border.width: 3 * root.s }
+    Rectangle { anchors.fill: parent; radius: width / 2; color: "transparent"; border.color: Theme.c("#cc0d0f11"); border.width: 3 * root.s }
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.height - 25 * root.s
         text: qsTr("К %1° · Т %2°").arg(Math.round(root.roll)).arg((root.pitch >= 0 ? "+" : "") + Math.round(root.pitch))
-        color: "#ffffff"; font.pixelSize: 11 * root.s; font.bold: true
-        style: Text.Outline; styleColor: "#000000"
+        color: Theme.c("#ffffff"); font.pixelSize: 11 * root.s; font.bold: true
+        style: Text.Outline; styleColor: Theme.c("#000000")
     }
 }

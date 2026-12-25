@@ -354,6 +354,18 @@ Item {
                 unit:  (isNaN(root._homeDist) ? "" : (root._homeDist >= 1000 ? qsTr("км") : qsTr("м")))
                        + (root.stabK && !isNaN(root.stabK.hAcc) ? " ±" + root.stabK.hAcc.toFixed(1) + qsTr(" м") : "")
             }
+            OsdValue { s: root.s;                                       // battery current and used capacity
+                readonly property real amps: root.power ? root.power.current : NaN
+                visible: root.shown("current")
+                opacity: root.dim("sys")
+                label: qsTr("СТРУМ"); value: isNaN(amps) ? "—" : amps.toFixed(1); unit: qsTr("А")
+            }
+            OsdValue { s: root.s;
+                readonly property real used: root.power ? root.power.consumedMah : NaN
+                visible: root.shown("current")
+                opacity: root.dim("sys")
+                label: qsTr("СПОЖИТО"); value: isNaN(used) ? "—" : Math.round(used); unit: qsTr("мА·год")
+            }
             OsdValue { s: root.s; label: qsTr("ЧАС"); value: Qt.formatTime(clock.now, "hh:mm"); unit: "" }
         }
         Row {

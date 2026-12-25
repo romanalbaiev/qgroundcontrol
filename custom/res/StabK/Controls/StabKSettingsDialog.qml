@@ -241,6 +241,12 @@ Rectangle {
                     onMoved: (v) => root.ui.panelOpacityPct = 100 - v
                 }
                 SliderRow {
+                    label: qsTr("Прозорість фону компаса")
+                    value: root.ui ? 100 - root.ui.compassOpacityPct : 65
+                    min: 0; max: 100; step: 5; units: "%"
+                    onMoved: (v) => root.ui.compassOpacityPct = 100 - v
+                }
+                SliderRow {
                     label: qsTr("Прозорість літер, шкал і рамок")
                     value: root.ui ? 100 - root.ui.textOpacityPct : 0
                     min: 0; max: 70; step: 5; units: "%"

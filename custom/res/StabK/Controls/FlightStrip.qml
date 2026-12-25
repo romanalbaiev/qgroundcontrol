@@ -205,7 +205,7 @@ Item {
         width: tape.width + 40 * root.hs
         height: 104 * root.hs
         radius: 8 * root.hs
-        color: Theme.c("#59000000")
+        color: Theme.compassBacking
         DragMove { target: tape; ui: root.ui; key: "heading" }   // the whole backing is the handle
     }
     Item {

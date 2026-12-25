@@ -39,6 +39,13 @@ QtObject {
     readonly property real barOpacity: _ui ? _ui.barOpacityPct / 100 : 1
     readonly property real panelOpacity: _ui ? _ui.panelOpacityPct / 100 : 1
     readonly property real textOpacity: _ui ? _ui.textOpacityPct / 100 : 1
+    // Backing of the heading tape: background colour of the theme (black in «Поточний»),
+    // its own opacity setting
+    readonly property color compassBacking: {
+        const k = _ui ? _ui.compassOpacityPct / 100 : 0.35
+        const col = Qt.color(bg ? bg : "#000000")
+        return Qt.rgba(col.r, col.g, col.b, k)
+    }
     readonly property string bg: index === ownIndex ? (_ui ? _ui.themeBg : "#3a3d3a") : (presets[index] ? presets[index][0] : "")
     readonly property string fg: index === ownIndex ? (_ui ? _ui.themeFg : "#86d46b") : (presets[index] ? presets[index][1] : "")
 

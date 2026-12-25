@@ -41,6 +41,7 @@ GcsOptions::GcsOptions(QObject *parent)
     _barOpacityPct = std::clamp(s.value("barOpacityPct", 100).toInt(), 20, 100);
     _panelOpacityPct = std::clamp(s.value("panelOpacityPct", 100).toInt(), 20, 100);
     _textOpacityPct = std::clamp(s.value("textOpacityPct", 100).toInt(), 30, 100);
+    _compassOpacityPct = std::clamp(s.value("compassOpacityPct", 35).toInt(), 0, 100);
     {
         const QString bg = s.value("themeBg", _themeBg).toString();
         const QString fg = s.value("themeFg", _themeFg).toString();
@@ -82,6 +83,7 @@ void GcsOptions::_save()
     s.setValue("barOpacityPct", _barOpacityPct);
     s.setValue("panelOpacityPct", _panelOpacityPct);
     s.setValue("textOpacityPct", _textOpacityPct);
+    s.setValue("compassOpacityPct", _compassOpacityPct);
     s.setValue("themeBg", _themeBg);
     s.setValue("themeFg", _themeFg);
     s.setValue("osdScalePct", _osdScalePct);
@@ -186,6 +188,15 @@ void GcsOptions::setTextOpacityPct(int v)
     v = std::clamp(v, 30, 100);
     if (v != _textOpacityPct) {
         _textOpacityPct = v;
+        _save();
+    }
+}
+
+void GcsOptions::setCompassOpacityPct(int v)
+{
+    v = std::clamp(v, 0, 100);
+    if (v != _compassOpacityPct) {
+        _compassOpacityPct = v;
         _save();
     }
 }

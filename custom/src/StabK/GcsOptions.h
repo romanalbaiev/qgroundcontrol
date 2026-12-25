@@ -29,6 +29,7 @@ class GcsOptions : public QObject
     Q_PROPERTY(int    barOpacityPct   READ barOpacityPct   WRITE setBarOpacityPct   NOTIFY changed) ///< 20..100, top and bottom bars over the video
     Q_PROPERTY(int    panelOpacityPct READ panelOpacityPct WRITE setPanelOpacityPct NOTIFY changed) ///< 20..100, panels and scales over the video
     Q_PROPERTY(int    textOpacityPct  READ textOpacityPct  WRITE setTextOpacityPct  NOTIFY changed) ///< 30..100, letters, scales, frames over the video
+    Q_PROPERTY(int    compassOpacityPct READ compassOpacityPct WRITE setCompassOpacityPct NOTIFY changed) ///< 0..100, backing of the heading tape
     Q_PROPERTY(int    osdScalePct    READ osdScalePct    WRITE setOsdScalePct    NOTIFY changed) ///< 60..150
     Q_PROPERTY(int    headingScalePct READ headingScalePct WRITE setHeadingScalePct NOTIFY changed) ///< compass tape on top of the OSD scale, 50..200
     Q_PROPERTY(int    staleSec       READ staleSec       WRITE setStaleSec       NOTIFY changed) ///< telemetry age that greys the OSD
@@ -50,6 +51,7 @@ public:
     int barOpacityPct() const { return _barOpacityPct; }
     int panelOpacityPct() const { return _panelOpacityPct; }
     int textOpacityPct() const { return _textOpacityPct; }
+    int compassOpacityPct() const { return _compassOpacityPct; }
     int osdScalePct() const { return _osdScalePct; }
     int headingScalePct() const { return _headingScalePct; }
     int staleSec() const { return _staleSec; }
@@ -68,6 +70,7 @@ public:
     void setBarOpacityPct(int v);
     void setPanelOpacityPct(int v);
     void setTextOpacityPct(int v);
+    void setCompassOpacityPct(int v);
     void setOsdScalePct(int v);
     void setHeadingScalePct(int v);
     void setStaleSec(int v);
@@ -114,6 +117,7 @@ private:
     int _barOpacityPct = 100;
     int _panelOpacityPct = 100;
     int _textOpacityPct = 100;
+    int _compassOpacityPct = 35;
     int _osdScalePct = 100;
     int _headingScalePct = 100;
     int _staleSec = 3;

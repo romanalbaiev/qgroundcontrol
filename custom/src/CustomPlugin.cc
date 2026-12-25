@@ -120,6 +120,7 @@ void CustomPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaD
 bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message)
 {
     Q_UNUSED(link);
+    _ui->noteMessage(vehicle, message);
     _fcParams->handleMessage(vehicle, message);
     _efficiency->handleMessage(vehicle, message);
     _cruise->handleMessage(vehicle, message);

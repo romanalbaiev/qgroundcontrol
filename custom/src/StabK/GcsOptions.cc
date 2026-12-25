@@ -5,6 +5,11 @@
 #include "APMMavlinkStreamRateSettings.h"
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
+#ifndef QGC_NO_SERIAL_LINK
+#include "SerialLink.h"
+#endif
+#include "QmlObjectListModel.h"
+#include "LinkManager.h"
 #include "MavlinkSettings.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
@@ -317,13 +322,69 @@ bool GcsOptions::isRadioLink(Vehicle *vehicle) const
     if (!vehicle) {
         return false;
     }
+    if (_streamPolicy != 0) {
+        return _streamPolicy == 2;
+    }
     const SharedLinkInterfacePtr link = vehicle->vehicleLinkManager()->primaryLink().lock();
-    const bool udp = link && link->linkConfiguration() && link->linkConfiguration()->type() == LinkConfiguration::TypeUdp;
-    return (_streamPolicy == 2) || (_streamPolicy == 0 && udp);
+    const LinkConfiguration *cfg = link ? link->linkConfiguration().get() : nullptr;
+    if (!cfg) {
+        return false;
+    }
+    if (cfg->type() == LinkConfiguration::TypeUdp) {
+        return true;                                // WiFi backpack
+    }
+#ifndef QGC_NO_SERIAL_LINK
+    if (cfg->type() == LinkConfiguration::TypeSerial) {
+        // ELRS also comes on a COM port (radio's USB, 460800). A direct USB cable to the FC is wide.
+        if (const auto *serial = qobject_cast<const SerialConfiguration *>(cfg); serial && serial->baud() >= 400000) {
+            return true;
+        }
+        return _radioSeen.isValid() && _radioSeen.elapsed() < 30000;
+    }
+#endif
+    return false;
+}
+
+void GcsOptions::noteMessage(Vehicle *vehicle, const mavlink_message_t &message)
+{
+    if (vehicle == _vehicle && (message.msgid == MAVLINK_MSG_ID_RADIO_STATUS || message.compid == MAV_COMP_ID_TELEMETRY_RADIO)) {
+        _radioSeen.start();
+    }
+}
+
+// ELRS on a COM port: with RTS/CTS flow control the radio module lost control of the drone (Roman,
+// 25.12 21:05); Flow Control off + Force DTR Low works. Serial links at radio speed get that once.
+void GcsOptions::_fixSerialConfigs()
+{
+#ifndef QGC_NO_SERIAL_LINK
+    auto *list = LinkManager::instance()->property("linkConfigurations").value<QmlObjectListModel *>();
+    if (!list) {
+        return;
+    }
+    bool changedAny = false;
+    for (int i = 0; i < list->count(); i++) {
+        auto *serial = qobject_cast<SerialConfiguration *>(list->get(i));
+        if (!serial || serial->isAutoConnect() || serial->baud() < 400000) {
+            continue;
+        }
+        if (serial->flowControl() != QSerialPort::NoFlowControl || !serial->dtrForceLow()) {
+            serial->setFlowControl(QSerialPort::NoFlowControl);
+            serial->setdtrForceLow(true);
+            changedAny = true;
+            _serialNote = tr("%1: вимкнено Flow Control, увімкнено Force DTR Low — перепідключіть").arg(serial->name());
+        }
+    }
+    if (changedAny) {
+        LinkManager::instance()->saveLinkConfigurationList();
+        emit changed();
+    }
+#endif
 }
 
 void GcsOptions::_tick()
 {
+    _fixSerialConfigs();
+
     // QGC's own request stays off: it would run on every link and repeat every 10 s
     if (SettingsManager *sm = SettingsManager::instance()) {
         if (MavlinkSettings *ms = sm->mavlinkSettings()) {
@@ -360,6 +421,9 @@ void GcsOptions::_tick()
         }
     }
 
+    if (!_serialNote.isEmpty()) {
+        status += QStringLiteral(" · ") + _serialNote;
+    }
     if (status != _streamStatus) {
         _streamStatus = status;
         emit streamStatusChanged();

@@ -28,6 +28,8 @@ Item {
 
     // Telemetry older than the stale limit: values are dimmed, the warning bar says how old
     readonly property real _dataOpacity: health && health.stale ? 0.4 : 1.0
+    // One reading overdue (its own message, ~3 periods): only that value is dimmed
+    function dim(item) { return health && health.staleItems.indexOf(item) >= 0 ? 0.4 : 1.0 }
 
     readonly property color barColor:  Theme.b("#cc0d0f11")   // 20 % transparent
     readonly property color chipColor: Theme.b("#191c1f")
@@ -84,7 +86,10 @@ Item {
                 }
                 MouseArea { id: menuArea; anchors.fill: parent; onClicked: mainWindow.showToolSelectDialog() }
             }
-            OsdChip { s: root.s; text: root.vehicle ? root.vehicle.flightMode : "—"; textColor: root.blue }       // FR-12
+            OsdChip { s: root.s; textColor: root.blue                                                              // FR-12
+                // Loiter only comes from stabk_relay.lua holding a sliding PosHold: name it so
+                text: !root.vehicle ? "—" : (root.vehicle.flightMode === "Loiter" ? qsTr("PosHold (Loiter)") : root.vehicle.flightMode)
+            }
             OsdChip { s: root.s;                                                                                   // FR-12
                 text: root.vehicle && root.vehicle.armed ? "ARM" : "DISARM"
                 dot:  root.vehicle && root.vehicle.armed ? root.green : Theme.c("#8b9096")
@@ -97,6 +102,8 @@ Item {
                          : (root.cruise && root.cruise.state === 2 ? qsTr("КРУЇЗ · вихід") : qsTr("КРУЇЗ"))
                 dot:     root.cruise && root.cruise.state > 0 ? root.yellow : "transparent"
                 color:   cruiseArea.pressed ? Theme.b("#2b3035") : root.chipColor
+                // not armed / wrong mode: dimmed; a press says why instead of sending
+                opacity: root.cruise && root.cruise.state === 0 && !root.cruise.canEngage ? 0.45 : 1
                 Rectangle {
                     anchors.left: parent.left; anchors.bottom: parent.bottom
                     height: 4 * root.s; radius: 2 * root.s; color: root.yellow
@@ -110,9 +117,17 @@ Item {
                 MouseArea {
                     id: cruiseArea
                     anchors.fill: parent
-                    onPressed: { if (root.cruise.state === 0) cruiseAnim.restart() }
+                    // A press that starts while cruising stops it; the press that engages must not
+                    // stop it on release (CRZ_ST 1 can arrive before the finger lifts)
+                    property bool activeAtPress: false
+                    onPressed: {
+                        activeAtPress = root.cruise.state !== 0
+                        if (activeAtPress) return
+                        if (root.cruise.canEngage) cruiseAnim.restart()
+                        else root.cruiseEngage()
+                    }
                     onReleased: {
-                        if (root.cruise.state > 0) root.cruiseDisengage()
+                        if (activeAtPress) root.cruiseDisengage()
                         cruiseAnim.stop(); cruiseHold.progress = 0
                     }
                 }
@@ -126,6 +141,7 @@ Item {
             opacity:                    root._dataOpacity
 
             OsdChip { s: root.s;                                                                                   // FR-04
+                opacity: root.dim("rc")
                 property int rssi: root.power ? root.power.rssiPct : -1
                 text: rssi >= 0 && rssi <= 100 ? qsTr("ELRS · %1%").arg(rssi) : qsTr("ELRS · —")
                 dot:  rssi > 60 && rssi <= 100 ? root.green : (rssi > 30 && rssi <= 100 ? root.yellow : root.red)
@@ -165,6 +181,7 @@ Item {
                 dot:  root.vehicle && root.vehicle.armed ? root.red : "transparent"
             }
             OsdChip { s: root.s;                                                                                   // FR-01, FR-01.1
+                opacity: root.dim("sys")
                 // tap: choose the installed pack
                 MouseArea { anchors.fill: parent; onClicked: root.openBatteries() }
                 text: (root._book && root._book.activeName ? root._book.activeName + " · " : "")
@@ -216,6 +233,7 @@ Item {
     Item {
         id:                         tape
         visible:                    root.shown("compass")
+        opacity:                    root.dim("attitude")
         width:                      920 * root.hs
         height:                     50 * root.hs
         clip:                       true
@@ -324,11 +342,12 @@ Item {
             opacity:                root._dataOpacity
 
             OsdValue { s: root.s;
+                opacity: root.dim("position")
                 readonly property real vs: root.vehicle ? root.vehicle.climbRate.rawValue : 0
                 label: qsTr("ВИС"); value: root.vehicle ? root.vehicle.altitudeRelative.rawValue.toFixed(1) : "—"
                 unit:  qsTr("м ") + (vs >= 0 ? "▲" : "▼") + Math.abs(vs).toFixed(1)
             }
-            OsdValue { s: root.s; label: qsTr("ШВ"); value: root.vehicle ? root.vehicle.groundSpeed.rawValue.toFixed(1) : "—"; unit: qsTr("м/с") }
+            OsdValue { s: root.s; opacity: root.dim("hud"); label: qsTr("ШВ"); value: root.vehicle ? root.vehicle.groundSpeed.rawValue.toFixed(1) : "—"; unit: qsTr("м/с") }
             OsdValue { s: root.s;
                 label: qsTr("ДОДОМУ")
                 value: isNaN(root._homeDist) ? "—" : (root._homeDist >= 1000 ? "~" + (root._homeDist / 1000).toFixed(1) : "~" + Math.round(root._homeDist))

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <QtCore/QHash>
+#include <QtCore/QStringList>
+
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
@@ -23,6 +26,9 @@ class FlightHealth : public QObject
 
     Q_PROPERTY(double  dataAge      READ dataAge      NOTIFY changed)   ///< s since the last autopilot message, NaN = never
     Q_PROPERTY(bool    stale        READ stale        NOTIFY changed)
+    /// Readings whose own message is overdue (about 3 of its periods, at least the stale limit):
+    /// attitude, position, hud, sys, rc, servo, ekf, gimbal, battery
+    Q_PROPERTY(QStringList staleItems READ staleItems NOTIFY changed)
     Q_PROPERTY(double  msgRate      READ msgRate      NOTIFY changed)   ///< autopilot messages per second
     Q_PROPERTY(bool    magPresent   READ magPresent   NOTIFY changed)
     Q_PROPERTY(bool    magHealthy   READ magHealthy   NOTIFY changed)
@@ -39,6 +45,7 @@ public:
 
     double dataAge() const { return _dataAge; }
     bool stale() const { return _stale; }
+    QStringList staleItems() const { return _staleItems; }
     double msgRate() const { return _msgRate; }
     bool magPresent() const { return _magPresent; }
     bool magHealthy() const { return _magHealthy; }
@@ -72,6 +79,9 @@ private:
     QTimer _timer;
 
     QElapsedTimer _lastMsg;
+    struct MsgClock { QElapsedTimer last; double periodMs = 0; };
+    QHash<uint32_t, MsgClock> _clocks;      // per message id, period learnt from the arrivals
+    QStringList _staleItems;
     int _msgCount = 0;
     QElapsedTimer _rateWindow;
 

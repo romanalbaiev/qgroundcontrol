@@ -405,7 +405,7 @@ Rectangle {
                         { n: "CRZ_STK_DZ",  l: qsTr("Поріг руху стіка для виходу"),      st: 1,   d: 0, u: "%",     sw: false },
                         { n: "CRZ_BRK_ANG", l: qsTr("Кут гальмування"),                  st: 1,   d: 0, u: "°",     sw: false },
                         { n: "CRZ_BRK_T",   l: qsTr("Тривалість гальмування"),           st: 0.1, d: 1, u: qsTr("с"), sw: false },
-                        { n: "CRZ_PIT_MAX", l: qsTr("Максимальний кут тангажу круїзу"),  st: 1,   d: 0, u: "°",     sw: false }
+                        { n: "CRZ_ANG_MAX", l: qsTr("Межа нахилу в круїзі (тангаж і крен разом)"), st: 1, d: 0, u: "°", sw: false }
                     ]
                     NumRow {
                         readonly property var fact: root.fcFact(modelData.n)

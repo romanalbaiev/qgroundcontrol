@@ -8,6 +8,13 @@ Item {
     property real roll: 0      ///< degrees, right wing down positive
     property real pitch: 0     ///< degrees, nose up positive
 
+    // Over ELRS attitude comes only ~2 times a second: the picture glides between packets
+    // (numbers below stay the raw values)
+    property real smoothRoll: roll
+    property real smoothPitch: pitch
+    Behavior on smoothRoll  { NumberAnimation { duration: 450; easing.type: Easing.OutQuad } }
+    Behavior on smoothPitch { NumberAnimation { duration: 450; easing.type: Easing.OutQuad } }
+
     readonly property real r:       width / 2
     readonly property real pxPerDeg: width / 84          // ±20° sits well inside the circle
     readonly property color skyColor:    Theme.c("#994a8bd0")
@@ -26,8 +33,8 @@ Item {
             ctx.save()
             ctx.beginPath(); ctx.arc(r, r, r - 1, 0, 2 * Math.PI); ctx.closePath(); ctx.clip()
             ctx.translate(r, r)
-            ctx.rotate(-root.roll * Math.PI / 180)
-            var cy = root.pitch * k
+            ctx.rotate(-root.smoothRoll * Math.PI / 180)
+            var cy = root.smoothPitch * k
             ctx.fillStyle = root.skyColor;    ctx.fillRect(-2 * w, -2 * h + cy, 4 * w, 2 * h)
             ctx.fillStyle = root.groundColor; ctx.fillRect(-2 * w, cy, 4 * w, 2 * h)
             ctx.fillStyle = Theme.c("#ffffff");        ctx.fillRect(-2 * w, cy - 1 * s, 4 * w, 2 * s)
@@ -48,8 +55,8 @@ Item {
         }
         Connections {
             target: root
-            function onRollChanged()  { horizon.requestPaint() }
-            function onPitchChanged() { horizon.requestPaint() }
+            function onSmoothRollChanged()  { horizon.requestPaint() }
+            function onSmoothPitchChanged() { horizon.requestPaint() }
             function onSkyColorChanged() { horizon.requestPaint() }
         }
         onWidthChanged: requestPaint()
@@ -71,7 +78,7 @@ Item {
     }
     Item {   // pointer: triangle at the top of the rotating sky
         anchors.fill: parent
-        rotation: -root.roll
+        rotation: -root.smoothRoll
         Canvas {
             x: root.r - 7 * root.s; y: 14 * root.s
             width: 14 * root.s; height: 10 * root.s

@@ -8,6 +8,7 @@
 #include "StabKController.h"
 #include "Vehicle.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -49,6 +50,7 @@ void FlightHealth::setVehicle(Vehicle *vehicle)
 {
     _vehicle = vehicle;
     _lastMsg.invalidate();
+    _clocks.clear();
     _msgCount = 0;
     _sysStatusSeen = _magPresent = _magHealthy = false;
     _ekfFlags = -1;
@@ -63,6 +65,14 @@ void FlightHealth::handleMessage(Vehicle *vehicle, const mavlink_message_t &mess
     }
     _lastMsg.start();
     ++_msgCount;
+    {
+        MsgClock &c = _clocks[message.msgid];
+        if (c.last.isValid()) {
+            const double dt = c.last.elapsed();
+            c.periodMs = c.periodMs <= 0 ? dt : 0.8 * c.periodMs + 0.2 * dt;   // follows a new stream rate in a few packets
+        }
+        c.last.start();
+    }
 
     switch (message.msgid) {
     case MAVLINK_MSG_ID_HEARTBEAT:
@@ -96,6 +106,34 @@ void FlightHealth::_recompute()
     // freshness and message rate
     _dataAge = _lastMsg.isValid() ? _lastMsg.elapsed() / 1000.0 : qQNaN();
     _stale = !_vehicle || std::isnan(_dataAge) || _dataAge > _options->staleSec();
+    {
+        // Each reading by its own message: at the slow ELRS rates (attitude 2 Hz ... battery 0.1 Hz)
+        // one limit for everything would either grey the battery all the time or hide a frozen horizon
+        static const QList<QPair<QString, uint32_t>> items = {
+            { QStringLiteral("attitude"), MAVLINK_MSG_ID_ATTITUDE },
+            { QStringLiteral("position"), MAVLINK_MSG_ID_GLOBAL_POSITION_INT },
+            { QStringLiteral("hud"),      MAVLINK_MSG_ID_VFR_HUD },
+            { QStringLiteral("sys"),      MAVLINK_MSG_ID_SYS_STATUS },
+            { QStringLiteral("rc"),       MAVLINK_MSG_ID_RC_CHANNELS },
+            { QStringLiteral("servo"),    MAVLINK_MSG_ID_SERVO_OUTPUT_RAW },
+            { QStringLiteral("ekf"),      MAVLINK_MSG_ID_EKF_STATUS_REPORT },
+            { QStringLiteral("gimbal"),   MAVLINK_MSG_ID_GIMBAL_DEVICE_ATTITUDE_STATUS },
+            { QStringLiteral("battery"),  MAVLINK_MSG_ID_BATTERY_STATUS },
+        };
+        QStringList stale;
+        const double minMs = _options->staleSec() * 1000.0;
+        for (const auto &it : items) {
+            const auto c = _clocks.constFind(it.second);
+            if (c == _clocks.constEnd() || !c->last.isValid()) {
+                continue;                           // never received: the reading shows "—" anyway
+            }
+            const double limit = std::max(minMs, 3.0 * c->periodMs);
+            if (c->last.elapsed() > limit) {
+                stale.append(it.first);
+            }
+        }
+        _staleItems = stale;
+    }
     const qint64 windowMs = _rateWindow.elapsed();
     if (windowMs >= 2000) {
         _msgRate = _msgCount * 1000.0 / windowMs;

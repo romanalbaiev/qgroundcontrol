@@ -1,5 +1,8 @@
 #pragma once
 
+#include <QtCore/QElapsedTimer>
+#include "MAVLinkLib.h"
+
 #include <QtCore/QHash>
 #include <QtCore/QObject>
 #include <QtCore/QPointF>
@@ -104,6 +107,8 @@ public:
     /// Slow radio link (ELRS): the FC sets the stream rates and the full parameter download is skipped.
     /// Auto: every UDP link (Wi-Fi to the ELRS Backpack); USB/serial is a fast link.
     bool isRadioLink(Vehicle *vehicle) const;
+    /// Every FC message, to notice the ELRS module (RADIO_STATUS / component 68) on a serial link
+    void noteMessage(Vehicle *vehicle, const mavlink_message_t &message);
 
 signals:
     void changed();
@@ -113,8 +118,10 @@ signals:
 private:
     void _save();
     void _tick();
+    void _fixSerialConfigs();
 
     QPointer<Vehicle> _vehicle;
+    QElapsedTimer _radioSeen;       // last RADIO_STATUS / component 68 on the vehicle's link
     QTimer _timer;
     int _streamPolicy = 0;
     int _reticleMode = 0;
@@ -138,4 +145,5 @@ private:
     int _layoutRevision = 0;
     int _pipWidthPct = 25;
     QString _streamStatus;
+    QString _serialNote;            // shown with streamStatus after a serial link config was corrected
 };

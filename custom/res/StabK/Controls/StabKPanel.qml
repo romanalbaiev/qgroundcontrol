@@ -162,8 +162,9 @@ Rectangle {
                 text:               qsTr("Точка зльоту")
                 onActivated:        root.pickTakeoff()
             }
-            HoldButton {
+            HoldButton {    // not implemented on the Pi (Roman 24.12: «поки ні»), hidden
                 Layout.fillWidth:   true
+                visible:            false
                 holdRequired:       false
                 enabled:            root._link
                 text:               qsTr("Дрон тут")

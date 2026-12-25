@@ -30,6 +30,8 @@ Item {
     property var  _ui:        QGroundControl.corePlugin.ui
     // Elements switched off in settings («Елементи екрана»)
     function shown(key) { return !_ui || _ui.hiddenItems.indexOf(key) < 0 }
+    // A reading whose own message is overdue is dimmed (FlightHealth.staleItems)
+    function dimFor(item) { return _health && _health.staleItems.indexOf(item) >= 0 ? 0.4 : 1.0 }
     property string _demoBg:  QGroundControl.corePlugin.demoBackground
     // Video is the main view: QGC's own stream or the USB capture card (UsbVideo, Android), and the map is not full
     property var  _usbVideo:  QGroundControl.corePlugin.usbVideo
@@ -165,6 +167,7 @@ Item {
     Item {
         id:     tiltScale
         visible: _root.shown("tilt")
+        opacity: _root.dimFor("gimbal")
         width:  170 * _root.s
         height: 320 * _root.s
         // default: right edge, under the Stab-K panel while that is in its place, otherwise at a fixed height
@@ -256,6 +259,7 @@ Item {
     MotorsPanel {
         id:                     motors
         visible:                _root.shown("motors")
+        opacity:                _root.dimFor("servo")
         readonly property real defX: _root.width - width - 25 * _root.s
         readonly property real defY: _root.height - height - 86 * _root.s
         function place() {
@@ -271,6 +275,7 @@ Item {
     AttitudePfd {
         id:     pfd
         visible: _root.shown("pfd")
+        opacity: _root.dimFor("attitude")
         readonly property real k: _root._ui ? _root._ui.pfdScalePct / 100 : 1   // own size («Розмір авіагоризонту»)
         width:  160 * _root.s * k
         height: width
@@ -321,7 +326,7 @@ Item {
     }
     Connections { target: _root._stabK;  function onLastMessageChanged() { toast.show(_root._stabK.lastMessage) } }
     Connections { target: _root._nav;    function onLastMessageChanged() { toast.show(_root._nav.lastMessage) } }
-    Connections { target: _root._cruise; function onChanged() { if (_root._cruise.lastMessage !== toast.text && _root._cruise.lastMessage !== "") toast.show(_root._cruise.lastMessage) } }
+    Connections { target: _root._cruise; function onMessage(text) { toast.show(text) } }
 
     MapPickOverlay {
         id:             mapPick

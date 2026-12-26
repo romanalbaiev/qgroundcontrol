@@ -377,11 +377,22 @@ Rectangle {
                           ? qsTr("Злітна маса з батареєю «%1»: %2 г").arg(QGroundControl.corePlugin.batteries.activeName).arg(Math.round(root.eff.totalMassG))
                           : qsTr("Злітна маса невідома: задайте масу дрона й оберіть батарею з вагою (меню «Батареї»)")
                 }
-                NumRow { label: qsTr("Максимальні оберти мотора (0 — за виходом)"); value: root.eff.maxRpm; step: 500; min: 0; max: 60000; onChanged: (v) => root.eff.maxRpm = v }
-                NumRow { label: qsTr("Межа зеленої зони навантаження"); value: root.eff.loadGreen; step: 5; min: 10; max: 95; units: "%"; onChanged: (v) => root.eff.loadGreen = v }
-                NumRow { label: qsTr("Межа жовтої зони навантаження"); value: root.eff.loadYellow; step: 5; min: 15; max: 100; units: "%"; onChanged: (v) => root.eff.loadYellow = v }
-                NumRow { label: qsTr("Ефективність: зелена від"); value: root.eff.effGreen; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effGreen = v }
-                NumRow { label: qsTr("Ефективність: жовта від"); value: root.eff.effYellow; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effYellow = v }
+                ChoiceRow {
+                    label: qsTr("Пропелер (паспорт і оберти беруться з обраного)")
+                    choices: root.eff.propNames
+                    current: root.eff.propIndex
+                    onPicked: (i) => root.eff.propIndex = i
+                }
+                Text { color: Theme.d("#e8e8e8"); font.pixelSize: 15; text: qsTr("Назва пропелера") }
+                Rectangle {
+                    Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                    TextInput {
+                        anchors.fill: parent; anchors.margins: 8
+                        color: Theme.d("#ffffff"); font.pixelSize: 15; clip: true
+                        text: root.eff.propName
+                        onEditingFinished: root.eff.propName = text
+                    }
+                }
                 Text { color: Theme.d("#e8e8e8"); font.pixelSize: 15; text: qsTr("Паспорт пари мотор+пропелер, на один мотор: тяга_г:г/Вт; …") }
                 Rectangle {
                     Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
@@ -392,6 +403,16 @@ Rectangle {
                         onEditingFinished: root.eff.passport = text
                     }
                 }
+                Text {
+                    visible: root.eff.passport === ""
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                    text: qsTr("Паспорта немає: ефективність не показується, лише навантаження")
+                }
+                NumRow { label: qsTr("Максимальні оберти мотора (0 — за виходом)"); value: root.eff.maxRpm; step: 500; min: 0; max: 60000; onChanged: (v) => root.eff.maxRpm = v }
+                NumRow { label: qsTr("Межа зеленої зони навантаження"); value: root.eff.loadGreen; step: 5; min: 10; max: 95; units: "%"; onChanged: (v) => root.eff.loadGreen = v }
+                NumRow { label: qsTr("Межа жовтої зони навантаження"); value: root.eff.loadYellow; step: 5; min: 15; max: 100; units: "%"; onChanged: (v) => root.eff.loadYellow = v }
+                NumRow { label: qsTr("Ефективність: зелена від"); value: root.eff.effGreen; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effGreen = v }
+                NumRow { label: qsTr("Ефективність: жовта від"); value: root.eff.effYellow; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effYellow = v }
 
                 Section { text: qsTr("Круїз-контроль (скрипт cruise.lua на польотнику)") }
                 Text {

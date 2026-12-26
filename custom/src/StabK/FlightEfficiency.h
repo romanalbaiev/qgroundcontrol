@@ -41,7 +41,10 @@ class FlightEfficiency : public QObject
     Q_PROPERTY(double  loadYellow   READ loadYellow   WRITE setLoadYellow   NOTIFY settingsChanged)
     Q_PROPERTY(double  effGreen     READ effGreen     WRITE setEffGreen     NOTIFY settingsChanged)
     Q_PROPERTY(double  effYellow    READ effYellow    WRITE setEffYellow    NOTIFY settingsChanged)
-    Q_PROPERTY(QString passport     READ passport     WRITE setPassport     NOTIFY settingsChanged) ///< "thrust_g:g_per_W; ..." per motor
+    Q_PROPERTY(QString passport     READ passport     WRITE setPassport     NOTIFY settingsChanged) ///< active prop: "thrust_g:g_per_W; ..." per motor
+    Q_PROPERTY(int         propIndex READ propIndex  WRITE setPropIndex   NOTIFY settingsChanged) ///< active prop entry, 0..kPropCount-1
+    Q_PROPERTY(QStringList propNames READ propNames  NOTIFY settingsChanged)  ///< display names of the entries ("Пропелер N" when empty)
+    Q_PROPERTY(QString     propName  READ propName   WRITE setPropName    NOTIFY settingsChanged) ///< name of the active entry
 
 public:
     explicit FlightEfficiency(QObject *parent = nullptr);
@@ -59,12 +62,15 @@ public:
     double totalMassG() const;
     void setBatteryBook(BatteryBook *book);
     int motorCount() const { return _motorCount; }
-    double maxRpm() const { return _maxRpm; }
+    double maxRpm() const { return _props[_propIndex].maxRpm; }
     double loadGreen() const { return _loadGreen; }
     double loadYellow() const { return _loadYellow; }
     double effGreen() const { return _effGreen; }
     double effYellow() const { return _effYellow; }
-    QString passport() const { return _passport; }
+    QString passport() const { return _props[_propIndex].passport; }
+    int propIndex() const { return _propIndex; }
+    QStringList propNames() const;
+    QString propName() const { return _props[_propIndex].name; }
 
     void setMassG(double v);
     void setMotorCount(int v);
@@ -74,6 +80,10 @@ public:
     void setEffGreen(double v);
     void setEffYellow(double v);
     void setPassport(const QString &v);
+    void setPropIndex(int v);
+    void setPropName(const QString &v);
+
+    static constexpr int kPropCount = 3;
 
     /// Passport g/W at a per-motor thrust (linear interpolation, clamped). NaN if no passport.
     double passportGpw(double thrustPerMotorG) const;
@@ -113,11 +123,16 @@ private:
     double _massG = 0;
     BatteryBook *_book = nullptr;
     int _motorCount = 4;
-    double _maxRpm = 0;
     double _loadGreen = 60;
     double _loadYellow = 80;
     double _effGreen = 90;
     double _effYellow = 75;
-    QString _passport;
-    QList<QPair<double, double>> _passportPts;
+    struct Prop {
+        QString name;
+        QString passport;   ///< "thrust_g:g_per_W; ..." per motor, empty = no passport (efficiency not shown)
+        double  maxRpm = 0;
+    };
+    Prop _props[kPropCount];
+    int _propIndex = 0;
+    QList<QPair<double, double>> _passportPts;   ///< parsed passport of the active entry
 };

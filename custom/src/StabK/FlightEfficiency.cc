@@ -18,12 +18,29 @@ FlightEfficiency::FlightEfficiency(QObject *parent)
     s.beginGroup(QLatin1String(kGroup));
     _massG      = s.value(QStringLiteral("dryMassG"), 0.0).toDouble();   // the old "massG" included a pack
     _motorCount = s.value(QStringLiteral("motorCount"), 4).toInt();
-    _maxRpm     = s.value(QStringLiteral("maxRpm"), 0.0).toDouble();
     _loadGreen  = s.value(QStringLiteral("loadGreen"), 60.0).toDouble();
     _loadYellow = s.value(QStringLiteral("loadYellow"), 80.0).toDouble();
     _effGreen   = s.value(QStringLiteral("effGreen"), 90.0).toDouble();
     _effYellow  = s.value(QStringLiteral("effYellow"), 75.0).toDouble();
-    _passport   = s.value(QStringLiteral("passport")).toString();
+    if (s.contains(QStringLiteral("props/size"))) {
+        const int n = qMin(s.beginReadArray(QStringLiteral("props")), kPropCount);
+        for (int i = 0; i < n; i++) {
+            s.setArrayIndex(i);
+            _props[i].name     = s.value(QStringLiteral("name")).toString();
+            _props[i].passport = s.value(QStringLiteral("passport")).toString();
+            _props[i].maxRpm   = s.value(QStringLiteral("maxRpm"), 0.0).toDouble();
+        }
+        s.endArray();
+        _propIndex = qBound(0, s.value(QStringLiteral("propActive"), 0).toInt(), kPropCount - 1);
+    } else {
+        // before the prop list: one passport, measured for GF1050-3R, which is not among the props Roman
+        // flies (26.12: 9x5x3, 10x4.5x3, HQProp MQ10x5x3). Their passports are not known yet: the entries
+        // start empty and the efficiency is not shown, rather than judged against a foreign prop.
+        _props[0] = { QStringLiteral("9x5x3"), QString(), 0.0 };
+        _props[1] = { QStringLiteral("10x4.5x3"), QString(), 0.0 };
+        _props[2] = { QStringLiteral("HQProp MQ10x5x3"), QString(), 0.0 };
+        _propIndex = 0;
+    }
     s.endGroup();
     _parsePassport();
 
@@ -38,12 +55,21 @@ void FlightEfficiency::_save()
     s.beginGroup(QLatin1String(kGroup));
     s.setValue(QStringLiteral("dryMassG"), _massG);
     s.setValue(QStringLiteral("motorCount"), _motorCount);
-    s.setValue(QStringLiteral("maxRpm"), _maxRpm);
     s.setValue(QStringLiteral("loadGreen"), _loadGreen);
     s.setValue(QStringLiteral("loadYellow"), _loadYellow);
     s.setValue(QStringLiteral("effGreen"), _effGreen);
     s.setValue(QStringLiteral("effYellow"), _effYellow);
-    s.setValue(QStringLiteral("passport"), _passport);
+    s.remove(QStringLiteral("passport"));   // moved into props/1
+    s.remove(QStringLiteral("maxRpm"));
+    s.beginWriteArray(QStringLiteral("props"), kPropCount);
+    for (int i = 0; i < kPropCount; i++) {
+        s.setArrayIndex(i);
+        s.setValue(QStringLiteral("name"), _props[i].name);
+        s.setValue(QStringLiteral("passport"), _props[i].passport);
+        s.setValue(QStringLiteral("maxRpm"), _props[i].maxRpm);
+    }
+    s.endArray();
+    s.setValue(QStringLiteral("propActive"), _propIndex);
     s.endGroup();
     emit settingsChanged();
 }
@@ -53,7 +79,7 @@ void FlightEfficiency::_save()
 
 EFF_SETTER(setMassG, _massG, double)
 EFF_SETTER(setMotorCount, _motorCount, int)
-EFF_SETTER(setMaxRpm, _maxRpm, double)
+EFF_SETTER(setMaxRpm, _props[_propIndex].maxRpm, double)
 EFF_SETTER(setLoadGreen, _loadGreen, double)
 EFF_SETTER(setLoadYellow, _loadYellow, double)
 EFF_SETTER(setEffGreen, _effGreen, double)
@@ -61,17 +87,46 @@ EFF_SETTER(setEffYellow, _effYellow, double)
 
 void FlightEfficiency::setPassport(const QString &v)
 {
-    if (_passport != v) {
-        _passport = v;
+    const QString trimmed = v.trimmed();
+    if (_props[_propIndex].passport != trimmed) {
+        _props[_propIndex].passport = trimmed;
         _parsePassport();
         _save();
     }
 }
 
+void FlightEfficiency::setPropIndex(int v)
+{
+    if (v < 0 || v >= kPropCount || v == _propIndex) {
+        return;
+    }
+    _propIndex = v;
+    _parsePassport();
+    _save();
+}
+
+void FlightEfficiency::setPropName(const QString &v)
+{
+    const QString trimmed = v.trimmed();
+    if (_props[_propIndex].name != trimmed) {
+        _props[_propIndex].name = trimmed;
+        _save();
+    }
+}
+
+QStringList FlightEfficiency::propNames() const
+{
+    QStringList names;
+    for (int i = 0; i < kPropCount; i++) {
+        names << (_props[i].name.isEmpty() ? tr("Пропелер %1").arg(i + 1) : _props[i].name);
+    }
+    return names;
+}
+
 void FlightEfficiency::_parsePassport()
 {
     _passportPts.clear();
-    const QStringList pairs = _passport.split(QLatin1Char(';'), Qt::SkipEmptyParts);
+    const QStringList pairs = _props[_propIndex].passport.split(QLatin1Char(';'), Qt::SkipEmptyParts);
     for (const QString &p : pairs) {
         const QStringList kv = p.split(QLatin1Char(':'));
         if (kv.size() != 2) {
@@ -193,9 +248,10 @@ void FlightEfficiency::_recompute()
 
     // Load: RPM against max RPM when both known, otherwise the motor output
     double load = 0;
-    if (!_rpm.isEmpty() && _maxRpm > 0) {
+    const double maxRpm = _props[_propIndex].maxRpm;
+    if (!_rpm.isEmpty() && maxRpm > 0) {
         for (const QVariant &r : std::as_const(_rpm)) {
-            load = qMax(load, r.toDouble() / _maxRpm * 100.0);
+            load = qMax(load, r.toDouble() / maxRpm * 100.0);
         }
     } else {
         for (double v : std::as_const(_outPct)) {

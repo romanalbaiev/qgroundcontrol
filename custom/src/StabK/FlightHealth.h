@@ -67,6 +67,8 @@ signals:
     void changed();
 
 private:
+    enum Heading { HeadingUnknown, HeadingCompass, HeadingCompassBad, HeadingCamera, HeadingGyro };
+    Heading _heading() const;
     void _recompute();
     double _param(const char *name) const;
     FcParams *_fcParams = nullptr;

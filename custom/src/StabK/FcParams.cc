@@ -21,7 +21,7 @@ const QStringList &FcParams::names()
         QStringList l = { QStringLiteral("MOT_BAT_VOLT_MAX"), QStringLiteral("BATT_CAPACITY"),
                           QStringLiteral("BATT_LOW_VOLT"), QStringLiteral("BATT_CRT_VOLT"),
                           QStringLiteral("FS_THR_ENABLE"), QStringLiteral("FS_EKF_ACTION"),
-                          QStringLiteral("FLTMODE_CH") };
+                          QStringLiteral("FLTMODE_CH"), QStringLiteral("EK3_SRC1_YAW") };
         for (int ch = 1; ch <= 16; ++ch) {
             l.append(QStringLiteral("RC%1_OPTION").arg(ch));
         }

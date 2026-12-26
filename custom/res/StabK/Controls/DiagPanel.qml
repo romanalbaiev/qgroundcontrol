@@ -44,6 +44,8 @@ Rectangle {
         { label: qsTr("Якість · кадри/с"),   value: stabK && stabK.connected ? stabK.quality + "% · " + stabK.fps : "—" },
         { label: qsTr("Температура Pi"),     value: stabK && stabK.connected ? stabK.cpuTemp + " °C" : "—" },
         { label: qsTr("Похибка позиції"),    value: stabK ? num(stabK.hAcc, 1, qsTr("м")) : "—" },
+        { label: qsTr("Місце для запису"),   value: !stabK || isNaN(stabK.diskMinutes) ? qsTr("невідомо")
+                                                    : Math.round(stabK.diskMinutes) + qsTr(" хв") + (stabK.diskMinutes < 30 ? qsTr(" — МАЛО") : (stabK.diskMinutes < 60 ? qsTr(" — закінчується") : "")) },
         { section: qsTr("Відео") },
         { label: qsTr("Потік"),              value: QGroundControl.videoManager.hasVideo ? qsTr("є") : qsTr("немає") },
         { label: qsTr("USB-карта"),          value: !_usb || !_usb.supported ? qsTr("лише на Android")

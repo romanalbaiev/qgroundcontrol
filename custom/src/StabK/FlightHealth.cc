@@ -38,12 +38,36 @@ FlightHealth::FlightHealth(PowerLink *power, StabKController *stabK, GcsOptions 
     _rateWindow.start();
 }
 
+FlightHealth::Heading FlightHealth::_heading() const
+{
+    // EK3_SRC1_YAW decides where the EKF takes its heading from; a healthy compass alone does not
+    // (26.12: compass wired and calibrated, yaw still from the camera, SRC1_YAW=6)
+    const double yaw = _param("EK3_SRC1_YAW");
+    if (std::isnan(yaw)) {
+        return HeadingUnknown;
+    }
+    switch (static_cast<int>(yaw)) {
+    case 1:    // compass
+    case 2:    // GPS with compass fallback
+    case 3:    // GPS with compass fallback
+        return (_magPresent && _magHealthy) ? HeadingCompass : HeadingCompassBad;
+    case 6:    // external navigation: the Stab-K camera
+        return HeadingCamera;
+    default:
+        return HeadingGyro;
+    }
+}
+
 QString FlightHealth::headingSource() const
 {
-    if (!_sysStatusSeen) {
-        return QStringLiteral("—");
+    switch (_heading()) {
+    case HeadingCompass:    return tr("КОМПАС");
+    case HeadingCompassBad: return tr("КОМПАС НЕСПРАВНИЙ");
+    case HeadingCamera:     return tr("КАМЕРА");
+    case HeadingGyro:       return tr("ГІРО");
+    case HeadingUnknown:    break;
     }
-    return (_magPresent && _magHealthy) ? tr("КОМПАС") : tr("ГІРО");
+    return _sysStatusSeen ? QStringLiteral("?") : QStringLiteral("—");
 }
 
 void FlightHealth::setVehicle(Vehicle *vehicle)
@@ -172,7 +196,10 @@ void FlightHealth::_recompute()
         if (armed && ekfKnown() && !ekfAttitude()) {
             _warnings.append(warning(tr("EKF: НЕМАЄ ОРІЄНТАЦІЇ"), 2));
         }
-        if (armed && _sysStatusSeen && !_magHealthy) {
+        const Heading hdg = _heading();
+        if (armed && hdg == HeadingCompassBad) {
+            _warnings.append(warning(tr("КУРС ВІД НЕСПРАВНОГО КОМПАСА"), 2));
+        } else if (armed && (hdg == HeadingCamera || hdg == HeadingGyro)) {
             _warnings.append(warning(tr("КУРС БЕЗ КОМПАСА — «ДІМ» ПЛИВЕ"), 1));
         }
     }
@@ -230,8 +257,29 @@ void FlightHealth::_recompute()
                              std::isnan(modeCh) ? tr("ще не отримано")
                                                 : (modeCh > 0 ? QStringLiteral("CH%1").arg(modeCh) : tr("не задано"))));
 
-        _checks.append(check(tr("Курс"), !_sysStatusSeen ? 2 : (_magHealthy ? 1 : 2),
-                             !_sysStatusSeen ? tr("немає даних") : (_magHealthy ? tr("компас") : tr("лише гіро: азимут «ДІМ» пливе"))));
+        switch (_heading()) {
+        case HeadingCompass:
+            _checks.append(check(tr("Курс"), 1, tr("компас")));
+            break;
+        case HeadingCompassBad:
+            _checks.append(check(tr("Курс"), 0, tr("від компаса, але компас несправний")));
+            break;
+        case HeadingCamera:
+            _checks.append(check(tr("Курс"), 2, tr("від камери: азимут «ДІМ» відносний, не від півночі")));
+            break;
+        case HeadingGyro:
+            _checks.append(check(tr("Курс"), 2, tr("лише гіро: азимут «ДІМ» пливе")));
+            break;
+        case HeadingUnknown:
+            _checks.append(check(tr("Курс"), 2, tr("? — EK3_SRC1_YAW ще не отримано")));
+            break;
+        }
+
+        // free card space on the Pi for flight recordings (SK_DISK, minutes; Pi from the version after 0.11)
+        const double diskMin = _stabK ? _stabK->diskMinutes() : qQNaN();
+        _checks.append(check(tr("Місце для запису на Pi"),
+                             std::isnan(diskMin) ? 2 : (diskMin < 30 ? 0 : (diskMin < 60 ? 2 : 1)),
+                             std::isnan(diskMin) ? tr("невідомо") : tr("%1 хв").arg(qRound(diskMin))));
 
         const bool skLink = _stabK && _stabK->connected();
         const int sk = skLink ? _stabK->state() : StabKController::StateNoLink;

@@ -142,6 +142,8 @@ void StabKController::_resetStatus()
     _sending = _enabled = _highAlt = _ffc = _origin = _viaRelay = false;
     _quality = _fps = _temp = 0;
     _hAcc = qQNaN();
+    _diskMin = qQNaN();
+    _diskHeard.invalidate();
     _lastHeard.invalidate();
     emit statusChanged();
 }
@@ -236,6 +238,10 @@ bool StabKController::handleMessage(Vehicle *vehicle, const mavlink_message_t &m
             _gpsState = nv.value & 0x3;
             _gpsOkSec = (nv.value >> 8) & 0xFFFF;
             emit statusChanged();
+        } else if (std::strcmp(name, "SK_DISK") == 0) {
+            _diskMin = nv.value >= 0 ? nv.value : qQNaN();
+            _diskHeard.start();
+            emit statusChanged();
         }
         return true;
     }
@@ -246,6 +252,10 @@ bool StabKController::handleMessage(Vehicle *vehicle, const mavlink_message_t &m
         std::memcpy(name, nv.name, MAVLINK_MSG_NAMED_VALUE_FLOAT_FIELD_NAME_LEN);
         if (std::strcmp(name, "SK_HACC") == 0) {
             _hAcc = (nv.value >= 0) ? nv.value : qQNaN();
+            emit statusChanged();
+        } else if (std::strcmp(name, "SK_DISK") == 0) {
+            _diskMin = nv.value >= 0 ? nv.value : qQNaN();
+            _diskHeard.start();
             emit statusChanged();
         }
         return true;

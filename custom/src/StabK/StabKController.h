@@ -37,6 +37,7 @@ class StabKController : public QObject
     Q_PROPERTY(int          fps             READ fps                NOTIFY statusChanged)
     Q_PROPERTY(int          cpuTemp         READ cpuTemp            NOTIFY statusChanged)
     Q_PROPERTY(double       hAcc            READ hAcc               NOTIFY statusChanged)
+    Q_PROPERTY(double       diskMinutes     READ diskMinutes        NOTIFY statusChanged)   ///< recording time left on the Pi's card (SK_DISK), NaN unknown
     Q_PROPERTY(double       statusAge       READ statusAge          NOTIFY statusChanged)
     Q_PROPERTY(QString      lastMessage     READ lastMessage        NOTIFY lastMessageChanged)
     Q_PROPERTY(bool         commandPending  READ commandPending     NOTIFY commandPendingChanged)
@@ -87,6 +88,7 @@ public:
     int fps() const { return _fps; }
     int cpuTemp() const { return _temp; }
     double hAcc() const { return _hAcc; }
+    double diskMinutes() const { return (_diskHeard.isValid() && _diskHeard.elapsed() < kDiskStaleMs) ? _diskMin : qQNaN(); }
     double statusAge() const;
     QString lastMessage() const { return _lastMessage; }
     bool commandPending() const { return _commandPending; }
@@ -159,6 +161,9 @@ private:
     int _fps = 0;
     int _temp = 0;
     double _hAcc = qQNaN();
+    double _diskMin = qQNaN();
+    QElapsedTimer _diskHeard;
+    static constexpr qint64 kDiskStaleMs = 95000;   ///< SK_DISK comes every 30 s: three missed in a row = unknown
     QElapsedTimer _lastHeard;
     QElapsedTimer _gpsHeard;
     QElapsedTimer _lastParamRequest;

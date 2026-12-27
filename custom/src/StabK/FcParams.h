@@ -2,6 +2,7 @@
 
 #include <QtCore/QHash>
 #include <QtCore/QObject>
+#include <QtCore/QSet>
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
 
@@ -41,5 +42,6 @@ private:
     Vehicle *_vehicle = nullptr;
     QHash<QString, double> _values;
     QStringList _pending;
+    QSet<QString> _fresh;           ///< names with a PARAM_VALUE received on this connection
     QTimer _timer;
 };

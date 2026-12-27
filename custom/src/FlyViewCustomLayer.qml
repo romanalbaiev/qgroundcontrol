@@ -364,6 +364,7 @@ Item {
         anchors.fill:   parent
         visible:        false
         book:           QGroundControl.corePlugin.batteries
+        sync:           QGroundControl.corePlugin.batterySync
         onClosed:       visible = false
     }
 

@@ -83,6 +83,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/BatteryBook.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FcParams.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FcParams.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FcBatterySync.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FcBatterySync.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.h
     CACHE INTERNAL "" FORCE

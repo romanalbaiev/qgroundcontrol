@@ -3,6 +3,7 @@
 #include "FlightEfficiency.h"
 #include "CruiseControl.h"
 #include "StabLandControl.h"
+#include "FcBatterySync.h"
 #include "NavOverlay.h"
 #include "PowerLink.h"
 #include "GcsOptions.h"
@@ -61,6 +62,10 @@ CustomPlugin::CustomPlugin(QObject *parent)
     _nav->setFcParams(_fcParams);
     _power->setFcParams(_fcParams);
     _health->setFcParams(_fcParams);
+    _batterySync = new FcBatterySync(_batteries, _fcParams, this);
+    _health->setBatterySync(_batterySync);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
+                   _batterySync, &FcBatterySync::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _fcParams, &FcParams::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,

@@ -1,5 +1,6 @@
 #include "FlightHealth.h"
 #include "FcParams.h"
+#include "FcBatterySync.h"
 #include "BatteryBook.h"
 
 #include "GcsOptions.h"
@@ -167,8 +168,10 @@ void FlightHealth::_recompute()
 
     const bool armed = _vehicle && _vehicle->armed();
     const double volts = _power->voltage();
-    const double low = _param("BATT_LOW_VOLT");
-    const double crit = _param("BATT_CRT_VOLT");
+    // the installed pack's warning / critical voltages (Roman 27.12), else the FC's own
+    const bool pack = _book && _book->activeIndex() >= 0;
+    const double low = pack ? _book->activeVWarn() * _book->activeCells() : _param("BATT_LOW_VOLT");
+    const double crit = pack ? _book->activeVCrit() * _book->activeCells() : _param("BATT_CRT_VOLT");
     const int rssi = _power->rssiPct();
 
     // warnings: limits from the FC parameters, no user thresholds
@@ -189,6 +192,11 @@ void FlightHealth::_recompute()
             _warnings.append(warning(tr("АКБ КРИТИЧНО: %1 В").arg(volts, 0, 'f', 1), 2));
         } else if (low > 0 && !std::isnan(volts) && volts < low) {
             _warnings.append(warning(tr("АКБ НИЗЬКА: %1 В").arg(volts, 0, 'f', 1), 1));
+        }
+        if (_batterySync && _batterySync->state() == FcBatterySync::StateFailed) {
+            _warnings.append(warning(tr("ПАРАМЕТРИ БАТАРЕЇ ЗАПИСАНО НЕ ВСІ"), 2));
+        } else if (_batterySync && _batterySync->state() == FcBatterySync::StateMismatch && !armed) {
+            _warnings.append(warning(tr("ПАРАМЕТРИ БАТАРЕЇ В ПОЛІТНИКУ НЕ ЯК У ПАКУ"), 1));
         }
         if (rssi >= 0 && rssi < kRssiLowPct) {
             _warnings.append(warning(tr("СЛАБКИЙ СИГНАЛ ELRS: %1%").arg(rssi), rssi < 10 ? 2 : 1));
@@ -228,11 +236,13 @@ void FlightHealth::_recompute()
                                  plausible ? tr("%1 · %2S · %3 мА·год").arg(_book->activeName()).arg(_book->activeCells())
                                                  .arg(std::lround(_book->activeCapacity()))
                                            : tr("%1: %2S не збігається з напругою").arg(_book->activeName()).arg(_book->activeCells())));
-            // the FC lands on BATT_CRT_VOLT: below the pack's own minimum it would over-discharge it
-            const double packMin = vMin * _book->activeCells();
-            if (crit > 0 && crit < packMin - 0.05) {
-                _checks.append(check(tr("Критична напруга польотника (BATT_CRT_VOLT)"), 2,
-                                     tr("%1 В нижче мінімуму пака %2 В").arg(crit, 0, 'f', 1).arg(packMin, 0, 'f', 1)));
+            // the pack's cells and voltages in the FC (OSD_CELL_COUNT, BATT_LOW/CRT_VOLT, OSD_W_*, MOT_BAT_VOLT_*)
+            if (_batterySync) {
+                const int st = _batterySync->state();
+                _checks.append(check(tr("Параметри батареї в політнику"),
+                                     st == FcBatterySync::StateInSync ? 1
+                                         : (st == FcBatterySync::StateFailed || st == FcBatterySync::StateMismatch) ? 0 : 2,
+                                     _batterySync->statusText()));
             }
         } else {
             const double cap = _param("BATT_CAPACITY");

@@ -21,7 +21,10 @@ const QStringList &FcParams::names()
         QStringList l = { QStringLiteral("MOT_BAT_VOLT_MAX"), QStringLiteral("BATT_CAPACITY"),
                           QStringLiteral("BATT_LOW_VOLT"), QStringLiteral("BATT_CRT_VOLT"),
                           QStringLiteral("FS_THR_ENABLE"), QStringLiteral("FS_EKF_ACTION"),
-                          QStringLiteral("FLTMODE_CH"), QStringLiteral("EK3_SRC1_YAW") };
+                          QStringLiteral("FLTMODE_CH"), QStringLiteral("EK3_SRC1_YAW"),
+                          // the pack's values, compared and written by FcBatterySync
+                          QStringLiteral("MOT_BAT_VOLT_MIN"), QStringLiteral("OSD_CELL_COUNT"),
+                          QStringLiteral("OSD_W_AVGCELLV"), QStringLiteral("OSD_W_BATVOLT") };
         for (int ch = 1; ch <= 16; ++ch) {
             l.append(QStringLiteral("RC%1_OPTION").arg(ch));
         }
@@ -48,6 +51,11 @@ FcParams::FcParams(QObject *parent)
 
 double FcParams::value(const QString &name) const
 {
+    // a PARAM_VALUE seen on this connection is the FC's latest word (QGC's parameter list may
+    // update after the plugin hook has run)
+    if (_fresh.contains(name)) {
+        return _values.value(name, qQNaN());
+    }
     if (_vehicle) {
         ParameterManager *pm = _vehicle->parameterManager();
         if (pm && pm->parametersReady() && pm->parameterExists(ParameterManager::defaultComponentId, name)) {
@@ -63,6 +71,7 @@ void FcParams::setVehicle(Vehicle *vehicle)
         (void) disconnect(_vehicle->parameterManager(), nullptr, this, nullptr);
     }
     _vehicle = vehicle;
+    _fresh.clear();
     _pending.clear();
     _timer.stop();
     if (_vehicle) {
@@ -107,6 +116,7 @@ void FcParams::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
     default: return;
     }
     _pending.removeAll(name);
+    _fresh.insert(name);
     _store(name, value);
     emit changed();
 }

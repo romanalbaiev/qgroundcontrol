@@ -11,13 +11,14 @@ class Vehicle;
 /// A pack: name, chemistry, cells, full and minimum voltage per cell, real (measured) capacity, weight.
 /// The installed pack replaces BATT_CAPACITY and the cell count derived from MOT_BAT_VOLT_MAX in the
 /// charge and flight-time estimates, its chemistry and limits shape the voltage-to-charge curve, and
-/// its weight is added to the drone's dry mass for the efficiency estimate. Nothing is written to
-/// the FC. Each arming adds a flight to the installed pack. QSettings group "StabK/Batteries".
+/// its weight is added to the drone's dry mass for the efficiency estimate. Its cells and warning /
+/// critical voltages are written to the FC by FcBatterySync when the pack is chosen (Roman 27.12).
+/// Each arming adds a flight to the installed pack. QSettings group "StabK/Batteries".
 class BatteryBook : public QObject
 {
     Q_OBJECT
 
-    /// [{name, chemistry, chemistryName, cells, vFull, vMin, capacity, weight, flights, lastUsed}]
+    /// [{name, chemistry, chemistryName, cells, vFull, vMin, vWarn, vCrit, capacity, weight, flights, lastUsed}]
     Q_PROPERTY(QVariantList batteries   READ batteries   NOTIFY changed)
     Q_PROPERTY(int          activeIndex READ activeIndex WRITE setActiveIndex NOTIFY changed)   ///< -1: FC parameters
     Q_PROPERTY(QString      activeName  READ activeName  NOTIFY changed)
@@ -46,9 +47,11 @@ public:
     int activeChemistry() const;
     double activeVFull() const;
     double activeVMin() const;
+    double activeVWarn() const;    ///< V per cell, NaN when no pack
+    double activeVCrit() const;
     double activeWeight() const;   ///< g, 0 = unknown
 
-    /// pack: {name, chemistry, cells, vFull, vMin, capacity, weight}
+    /// pack: {name, chemistry, cells, vFull, vMin, vWarn, vCrit, capacity, weight}
     Q_INVOKABLE void add(const QVariantMap &pack);
     Q_INVOKABLE void update(int index, const QVariantMap &pack);
     Q_INVOKABLE void remove(int index);
@@ -57,6 +60,7 @@ public:
 
 signals:
     void changed();
+    void activePackChanged();   ///< the pilot chose, edited or removed the installed pack
 
 private:
     struct Pack {
@@ -65,6 +69,8 @@ private:
         int cells = 4;
         double vFull = 4.20;
         double vMin = 3.30;
+        double vWarn = 3.60;
+        double vCrit = 3.50;
         int capacity = 3300;
         int weight = 0;
         int flights = 0;

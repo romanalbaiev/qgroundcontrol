@@ -18,6 +18,8 @@ struct ChemistryInfo {
     const char *name;
     double vFull;
     double vMin;
+    double vWarn;   ///< default warning voltage per cell (written to the FC as BATT_LOW_VOLT)
+    double vCrit;   ///< default critical voltage per cell (BATT_CRT_VOLT)
     const CurvePoint *curve;
     int points;
 };
@@ -46,10 +48,11 @@ constexpr CurvePoint kLifepo4[] = {
 };
 
 constexpr ChemistryInfo kChemistry[] = {
-    { "LiPo",    4.20, 3.30, kLipo,    int(std::size(kLipo)) },
-    { "LiHV",    4.35, 3.30, kLihv,    int(std::size(kLihv)) },
-    { "Li-ion",  4.20, 2.80, kLiion,   int(std::size(kLiion)) },
-    { "LiFePO4", 3.60, 2.50, kLifepo4, int(std::size(kLifepo4)) },
+    // warning / critical: LiPo and LiHV 3.6 / 3.5 (Roman 27.12); Li-ion and LiFePO4 sag lower under load
+    { "LiPo",    4.20, 3.30, 3.60, 3.50, kLipo,    int(std::size(kLipo)) },
+    { "LiHV",    4.35, 3.30, 3.60, 3.50, kLihv,    int(std::size(kLihv)) },
+    { "Li-ion",  4.20, 2.80, 3.30, 3.10, kLiion,   int(std::size(kLiion)) },
+    { "LiFePO4", 3.60, 2.50, 3.00, 2.80, kLifepo4, int(std::size(kLifepo4)) },
 };
 
 const ChemistryInfo &chem(int c)
@@ -94,6 +97,9 @@ void BatteryBook::_fromMap(Pack &p, const QVariantMap &m)
     const ChemistryInfo &c = chem(p.chemistry);
     p.vFull = std::clamp(m.value("vFull", c.vFull).toDouble(), 2.5, 4.5);
     p.vMin = std::clamp(m.value("vMin", c.vMin).toDouble(), 2.0, p.vFull - 0.1);
+    // the critical voltage is always below the warning one
+    p.vWarn = std::clamp(m.value("vWarn", c.vWarn).toDouble(), 2.2, p.vFull - 0.1);
+    p.vCrit = std::clamp(m.value("vCrit", c.vCrit).toDouble(), 2.1, p.vWarn - 0.05);
     p.capacity = std::clamp(m.value("capacity", p.capacity).toInt(), 100, 100000);
     p.weight = std::clamp(m.value("weight", p.weight).toInt(), 0, 20000);
 }
@@ -110,7 +116,8 @@ QStringList BatteryBook::chemistries() const
 QVariantMap BatteryBook::defaultLimits(int chemistry) const
 {
     const ChemistryInfo &c = chem(chemistry);
-    return { { QStringLiteral("vFull"), c.vFull }, { QStringLiteral("vMin"), c.vMin } };
+    return { { QStringLiteral("vFull"), c.vFull }, { QStringLiteral("vMin"), c.vMin },
+             { QStringLiteral("vWarn"), c.vWarn }, { QStringLiteral("vCrit"), c.vCrit } };
 }
 
 double BatteryBook::percentFromCell(int chemistry, double vMin, double vFull, double cellVolts)
@@ -145,6 +152,8 @@ QVariantList BatteryBook::batteries() const
         m[QStringLiteral("cells")] = p.cells;
         m[QStringLiteral("vFull")] = p.vFull;
         m[QStringLiteral("vMin")] = p.vMin;
+        m[QStringLiteral("vWarn")] = p.vWarn;
+        m[QStringLiteral("vCrit")] = p.vCrit;
         m[QStringLiteral("capacity")] = p.capacity;
         m[QStringLiteral("weight")] = p.weight;
         m[QStringLiteral("flights")] = p.flights;
@@ -163,6 +172,7 @@ void BatteryBook::setActiveIndex(int index)
     }
     _active = index;
     _save();
+    emit activePackChanged();
 }
 
 QString BatteryBook::activeName() const
@@ -195,6 +205,16 @@ double BatteryBook::activeVMin() const
     return (_active >= 0) ? _packs.at(_active).vMin : qQNaN();
 }
 
+double BatteryBook::activeVWarn() const
+{
+    return (_active >= 0) ? _packs.at(_active).vWarn : qQNaN();
+}
+
+double BatteryBook::activeVCrit() const
+{
+    return (_active >= 0) ? _packs.at(_active).vCrit : qQNaN();
+}
+
 double BatteryBook::activeWeight() const
 {
     return (_active >= 0) ? _packs.at(_active).weight : 0.0;
@@ -208,6 +228,7 @@ void BatteryBook::add(const QVariantMap &pack)
     _packs.append(p);
     _active = static_cast<int>(_packs.size()) - 1;   // a new pack is usually the one just installed
     _save();
+    emit activePackChanged();
 }
 
 void BatteryBook::update(int index, const QVariantMap &pack)
@@ -217,6 +238,9 @@ void BatteryBook::update(int index, const QVariantMap &pack)
     }
     _fromMap(_packs[index], pack);
     _save();
+    if (index == _active) {
+        emit activePackChanged();
+    }
 }
 
 void BatteryBook::remove(int index)
@@ -227,6 +251,9 @@ void BatteryBook::remove(int index)
     _packs.removeAt(index);
     if (_active == index) {
         _active = -1;
+        _save();
+        emit activePackChanged();
+        return;
     } else if (_active > index) {
         --_active;
     }
@@ -269,6 +296,8 @@ void BatteryBook::_save()
         s.setValue("cells", p.cells);
         s.setValue("vFull", p.vFull);
         s.setValue("vMin", p.vMin);
+        s.setValue("vWarn", p.vWarn);
+        s.setValue("vCrit", p.vCrit);
         s.setValue("capacity", p.capacity);
         s.setValue("weight", p.weight);
         s.setValue("flights", p.flights);

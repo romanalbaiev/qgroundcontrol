@@ -14,6 +14,7 @@
 class Vehicle;
 class FcParams;
 class BatteryBook;
+class FcBatterySync;
 class PowerLink;
 class StabKController;
 class GcsOptions;
@@ -61,6 +62,7 @@ public:
 
     void setFcParams(FcParams *params) { _fcParams = params; }
     void setBatteryBook(BatteryBook *book) { _book = book; }
+    void setBatterySync(FcBatterySync *sync) { _batterySync = sync; }
     void handleMessage(Vehicle *vehicle, const mavlink_message_t &message);
 
 signals:
@@ -73,6 +75,7 @@ private:
     double _param(const char *name) const;
     FcParams *_fcParams = nullptr;
     BatteryBook *_book = nullptr;
+    FcBatterySync *_batterySync = nullptr;
 
     PowerLink *_power;
     StabKController *_stabK;

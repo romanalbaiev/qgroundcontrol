@@ -179,6 +179,10 @@ void FcBatterySync::_compare()
         return;
     }
     _mismatched.clear();
+    if (!_vehicle) {
+        _setState(StateUnknown);        // cached values say nothing about a drone that is not connected
+        return;
+    }
     bool unknown = false;
     for (const Item &item : targets) {
         const double v = _params->value(item.name);

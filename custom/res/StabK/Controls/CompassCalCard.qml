@@ -191,7 +191,8 @@ Rectangle {
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
                         color: modelData.done ? (modelData.ok ? Theme.d("#5DCAA5") : Theme.d("#E24B4A")) : Theme.d("#c9ced3")
-                        text: qsTr("Компас %1: %2").arg(modelData.id + 1).arg(modelData.text ? modelData.text : modelData.percent + " %")
+                        text: (root.cal.compasses.length > 1 ? qsTr("Компас %1: ").arg(modelData.id + 1) : qsTr("Компас: "))
+                              + (modelData.text ? modelData.text : modelData.percent + " %")
                     }
                 }
 

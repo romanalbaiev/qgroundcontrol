@@ -1,5 +1,6 @@
 #include "GcsOptions.h"
 
+#include <QtCore/QSysInfo>
 #include <QtGui/QColor>
 
 #include "APMMavlinkStreamRateSettings.h"
@@ -441,6 +442,27 @@ QString urlPath(const QUrl &url)
 }
 
 constexpr const char *kBackupMarker = "StabK/backup/app";
+constexpr const char *kBackupPlatform = "StabK/backup/platform";
+
+// Keys that belong to one device: taken over only from a file of the same kind of device
+// (tablet → tablet). From a tablet to the laptop the laptop keeps its COM port link, folders and
+// window; packs, propellers, colours, panels and the rest still come over.
+bool deviceSpecific(const QString &key)
+{
+    static const QStringList prefixes = {
+        QStringLiteral("LinkConfigurations/"), QStringLiteral("LinkManager/"), QStringLiteral("MainWindowState/"),
+        QStringLiteral("StabK/UsbVideo/"), QStringLiteral("StabK/FcParams/"),
+    };
+    if (key == QLatin1String("savePath") || key.endsWith(QLatin1String("/savePath"))) {
+        return true;
+    }
+    for (const QString &p : prefixes) {
+        if (key.startsWith(p)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 } // namespace
 
@@ -453,6 +475,7 @@ QString GcsOptions::exportSettings(const QUrl &url) const
 {
     QSettings settings;
     settings.setValue(kBackupMarker, QCoreApplication::applicationName());
+    settings.setValue(kBackupPlatform, QSysInfo::productType());
     settings.sync();
     QFile in(settings.fileName());
     if (!in.open(QIODevice::ReadOnly)) {
@@ -504,11 +527,25 @@ QString GcsOptions::importSettings(const QUrl &url)
     if (source.status() != QSettings::NoError || !source.contains(kBackupMarker)) {
         return tr("це не файл налаштувань StabK-GCS");
     }
+    // a file from another kind of device (Android ↔ Windows) leaves this device's own keys alone;
+    // files from before the platform mark are treated the same way
+    const bool samePlatform = source.value(kBackupPlatform).toString() == QSysInfo::productType();
     QSettings target;
     const QStringList keys = source.allKeys();
+    int skipped = 0;
     for (const QString &key : keys) {
+        if (key == QLatin1String(kBackupPlatform)) {
+            continue;
+        }
+        if (!samePlatform && deviceSpecific(key)) {
+            ++skipped;
+            continue;
+        }
         target.setValue(key, source.value(key));
     }
+    _importNote = skipped > 0
+        ? tr("Файл з іншого пристрою: з'єднання, папки, вікно й USB-відео лишились цього пристрою.")
+        : QString();
     target.sync();
     return target.status() == QSettings::NoError ? QString() : tr("налаштування не записались");
 }

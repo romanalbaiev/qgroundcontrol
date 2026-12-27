@@ -59,6 +59,7 @@ Rectangle {
                 root._backupOk = err === ""
                 if (err === "") {
                     root._backupMessage = qsTr("Завантажено. Застосунок закриється за 3 с — відкрийте його знову.")
+                                          + (root.ui.importNote() !== "" ? " " + root.ui.importNote() : "")
                     quitTimer.start()
                 } else {
                     root._backupMessage = qsTr("Не завантажено: %1").arg(err)

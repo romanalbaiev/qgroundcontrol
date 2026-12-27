@@ -35,6 +35,7 @@ Rectangle {
         { label: qsTr("З'єднання"),          value: vehicle ? vehicle.vehicleLinkManager.primaryLinkName : "—" },
         { section: qsTr("Навігація") },
         { label: qsTr("Курс"),               value: health ? health.headingSource : "—" },
+        { label: qsTr("Компас: стан"),       value: health ? health.compassText : "—" },
         { label: qsTr("EKF: орієнтація"),    value: !health || !health.ekfKnown ? "—" : (health.ekfAttitude ? qsTr("так") : qsTr("НІ")) },
         { label: qsTr("EKF: позиція"),       value: !health || !health.ekfKnown ? "—" : (health.ekfHorizPos ? qsTr("так") : qsTr("немає")) },
         { label: qsTr("Failsafe"),           value: health ? (health.failsafe ? qsTr("АКТИВНИЙ") : qsTr("ні")) : "—" },

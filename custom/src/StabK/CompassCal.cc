@@ -4,6 +4,9 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
+#include <QtCore/QDateTime>
+#include <QtCore/QSettings>
+
 #include <algorithm>
 #include <cmath>
 
@@ -340,7 +343,15 @@ void CompassCal::_onReport(const mavlink_mag_cal_report_t &r)
         _sendCommand(kCmdAccept);               // autosave was asked for; accept in case it did not happen
     }
     if (ok) {
+        float worst = 0;
+        for (const Mag &x : _mags) {
+            worst = std::max(worst, x.fitness);
+        }
+        QSettings s;
+        s.setValue(QStringLiteral("StabK/CompassCal/fitness"), worst);
+        s.setValue(QStringLiteral("StabK/CompassCal/date"), QDateTime::currentDateTime().toString(QStringLiteral("dd.MM.yyyy HH:mm")));
         _setState(StateSuccess);
+        emit offsetsChanged();
     } else {
         _reason = failText(std::find_if(_mags.cbegin(), _mags.cend(), [](const Mag &x) { return x.status != MAG_CAL_SUCCESS; })->status);
         _setState(StateFailed);
@@ -359,8 +370,23 @@ void CompassCal::_tick()
 
 void CompassCal::_setState(int state)
 {
+    const bool backAfterReboot = state == StateRebooted && _state != StateRebooted;
     _state = state;
     emit changed();
+    if (backAfterReboot) {
+        emit offsetsChanged();
+    }
+}
+
+double CompassCal::lastFitness() const
+{
+    const QVariant v = QSettings().value(QStringLiteral("StabK/CompassCal/fitness"));
+    return v.isValid() ? v.toDouble() : qQNaN();
+}
+
+QString CompassCal::lastDate() const
+{
+    return QSettings().value(QStringLiteral("StabK/CompassCal/date")).toString();
 }
 
 void CompassCal::_sendCommand(uint16_t command, float p1, float p2, float p3, float p4, float p5)

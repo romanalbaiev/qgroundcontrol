@@ -68,6 +68,10 @@ CustomPlugin::CustomPlugin(QObject *parent)
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _batterySync, &FcBatterySync::setVehicle);
     _compassCal = new CompassCal(this);
+    _health->setCompassCal(_compassCal);
+    (void) connect(_compassCal, &CompassCal::offsetsChanged, this, [this]() {
+        _fcParams->refresh({ QStringLiteral("COMPASS_OFS_X"), QStringLiteral("COMPASS_OFS_Y"), QStringLiteral("COMPASS_OFS_Z") });
+    });
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _compassCal, &CompassCal::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,

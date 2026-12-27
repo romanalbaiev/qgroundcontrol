@@ -30,6 +30,8 @@ class CompassCal : public QObject
     Q_PROPERTY(bool         canReboot  READ canReboot  NOTIFY changed)
     Q_PROPERTY(bool         armed      READ armed      NOTIFY changed)
     Q_PROPERTY(bool         connected  READ connected  NOTIFY changed)
+    Q_PROPERTY(double       lastFitness READ lastFitness NOTIFY changed)   ///< worst compass of the last successful run here, NaN none
+    Q_PROPERTY(QString      lastDate   READ lastDate   NOTIFY changed)
 
 public:
     enum State { StateIdle = 0, StateStarting, StateRunning, StateSuccess, StateFailed, StateCancelled,
@@ -50,6 +52,8 @@ public:
     bool canReboot() const;
     bool armed() const { return _armed; }
     bool connected() const { return _vehicle != nullptr; }
+    double lastFitness() const;
+    QString lastDate() const;
 
     Q_INVOKABLE void start();
     Q_INVOKABLE void cancel();
@@ -61,6 +65,7 @@ public:
 
 signals:
     void changed();
+    void offsetsChanged();          ///< saved after a success / back after the reboot: read COMPASS_OFS_* again
 
 private:
     struct Mag {

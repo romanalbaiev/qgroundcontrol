@@ -25,7 +25,10 @@ const QStringList &FcParams::names()
                           // the pack's values, compared and written by FcBatterySync
                           QStringLiteral("MOT_BAT_VOLT_MIN"), QStringLiteral("OSD_CELL_COUNT"),
                           QStringLiteral("OSD_W_AVGCELLV"), QStringLiteral("OSD_W_BATVOLT"),
-                          QStringLiteral("BATT_ARM_VOLT") };
+                          QStringLiteral("BATT_ARM_VOLT"),
+                          // compass calibration state (offsets, the FC's own limit)
+                          QStringLiteral("COMPASS_OFS_X"), QStringLiteral("COMPASS_OFS_Y"),
+                          QStringLiteral("COMPASS_OFS_Z"), QStringLiteral("COMPASS_OFFS_MAX") };
         for (int ch = 1; ch <= 16; ++ch) {
             l.append(QStringLiteral("RC%1_OPTION").arg(ch));
         }
@@ -120,6 +123,39 @@ void FcParams::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
     _fresh.insert(name);
     _store(name, value);
     emit changed();
+}
+
+void FcParams::refresh(const QStringList &names)
+{
+    // ask now and once more a little later (a lost reply over ELRS), even when QGC's list is loaded:
+    // values the FC changed on its own (a compass calibration) are not in that list
+    for (const QString &name : names) {
+        _sendRead(name);
+    }
+    QTimer::singleShot(3000, this, [this, names]() {
+        for (const QString &name : names) {
+            _sendRead(name);
+        }
+    });
+}
+
+void FcParams::_sendRead(const QString &name)
+{
+    if (!_vehicle) {
+        return;
+    }
+    const SharedLinkInterfacePtr link = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    if (!link) {
+        return;
+    }
+    char id[MAVLINK_MSG_PARAM_REQUEST_READ_FIELD_PARAM_ID_LEN] = {};
+    const QByteArray latin = name.toLatin1();
+    std::memcpy(id, latin.constData(), qMin<qsizetype>(latin.size(), sizeof(id)));
+    mavlink_message_t msg;
+    mavlink_msg_param_request_read_pack_chan(MAVLinkProtocol::instance()->getSystemId(),
+                                             MAVLinkProtocol::getComponentId(), link->mavlinkChannel(), &msg,
+                                             static_cast<uint8_t>(_vehicle->id()), MAV_COMP_ID_AUTOPILOT1, id, -1);
+    (void) _vehicle->sendMessageOnLinkThreadSafe(link.get(), msg);
 }
 
 void FcParams::_requestNext()

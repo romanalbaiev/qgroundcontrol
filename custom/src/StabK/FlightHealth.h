@@ -15,6 +15,7 @@ class Vehicle;
 class FcParams;
 class BatteryBook;
 class FcBatterySync;
+class CompassCal;
 class PowerLink;
 class StabKController;
 class GcsOptions;
@@ -37,6 +38,8 @@ class FlightHealth : public QObject
     Q_PROPERTY(bool    ekfKnown     READ ekfKnown     NOTIFY changed)
     Q_PROPERTY(bool    ekfAttitude  READ ekfAttitude  NOTIFY changed)
     Q_PROPERTY(bool    ekfHorizPos  READ ekfHorizPos  NOTIFY changed)
+    Q_PROPERTY(int     compassState READ compassState NOTIFY changed)   ///< 0 bad, 1 ok, 2 attention, -1 unknown
+    Q_PROPERTY(QString compassText  READ compassText  NOTIFY changed)
     Q_PROPERTY(bool    failsafe     READ failsafe     NOTIFY changed)
     Q_PROPERTY(QVariantList warnings READ warnings    NOTIFY changed)   ///< [{text, level}] level 1 = caution, 2 = critical
     Q_PROPERTY(QVariantList checks   READ checks      NOTIFY changed)   ///< [{label, state, detail}] state 0 bad, 1 ok, 2 attention
@@ -52,6 +55,8 @@ public:
     bool magHealthy() const { return _magHealthy; }
     QString headingSource() const;
     bool ekfKnown() const { return _ekfFlags >= 0; }
+    int compassState() const;
+    QString compassText() const;
     bool ekfAttitude() const { return _ekfFlags >= 0 && (_ekfFlags & EKF_ATTITUDE); }
     bool ekfHorizPos() const { return _ekfFlags >= 0 && (_ekfFlags & (EKF_POS_HORIZ_REL | EKF_POS_HORIZ_ABS)); }
     bool failsafe() const { return _systemStatus >= MAV_STATE_CRITICAL; }
@@ -63,6 +68,7 @@ public:
     void setFcParams(FcParams *params) { _fcParams = params; }
     void setBatteryBook(BatteryBook *book) { _book = book; }
     void setBatterySync(FcBatterySync *sync) { _batterySync = sync; }
+    void setCompassCal(CompassCal *cal) { _compassCal = cal; }
     void handleMessage(Vehicle *vehicle, const mavlink_message_t &message);
 
 signals:
@@ -76,6 +82,7 @@ private:
     FcParams *_fcParams = nullptr;
     BatteryBook *_book = nullptr;
     FcBatterySync *_batterySync = nullptr;
+    CompassCal *_compassCal = nullptr;
 
     PowerLink *_power;
     StabKController *_stabK;
@@ -97,6 +104,7 @@ private:
     bool _magPresent = false;
     bool _magHealthy = false;
     int _ekfFlags = -1;
+    double _compassVar = qQNaN();   ///< EKF_STATUS_REPORT.compass_variance: < 0.5 good, >= 0.8 the EKF rejects the compass
     int _systemStatus = MAV_STATE_UNINIT;
 
     QVariantList _warnings;

@@ -27,6 +27,8 @@ public:
     double value(const QString &name) const;
 
     void setVehicle(Vehicle *vehicle);
+    /// Read these again from the FC now (after it changed them itself)
+    void refresh(const QStringList &names);
     void handleMessage(Vehicle *vehicle, const mavlink_message_t &message);
 
     static const QStringList &names();
@@ -36,6 +38,7 @@ signals:
 
 private:
     void _requestNext();
+    void _sendRead(const QString &name);
     void _storeFromParameterManager();
     void _store(const QString &name, double value);
 

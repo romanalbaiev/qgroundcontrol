@@ -1,6 +1,7 @@
 #include "FlightHealth.h"
 #include "FcParams.h"
 #include "FcBatterySync.h"
+#include "CompassCal.h"
 #include "BatteryBook.h"
 
 #include "GcsOptions.h"
@@ -114,10 +115,88 @@ void FlightHealth::handleMessage(Vehicle *vehicle, const mavlink_message_t &mess
     }
     case MAVLINK_MSG_ID_EKF_STATUS_REPORT:
         _ekfFlags = mavlink_msg_ekf_status_report_get_flags(&message);
+        _compassVar = mavlink_msg_ekf_status_report_get_compass_variance(&message);
         break;
     default:
         break;
     }
+}
+
+// How far the compass can be trusted before take-off: the calibration offsets the FC holds
+// (zero = never calibrated; above COMPASS_OFFS_MAX it refuses to arm; above 600 usually metal or a
+// magnet nearby), the EKF's live compass variance (MP's colours: < 0.5, 0.5-0.8, >= 0.8 = rejected)
+// and the fit of the last calibration made in this app. The worst of them sets the state.
+int FlightHealth::compassState() const
+{
+    if (!_magPresent && _sysStatusSeen) {
+        return 0;
+    }
+    int state = 1;
+    bool known = false;
+    const double x = _param("COMPASS_OFS_X"), y = _param("COMPASS_OFS_Y"), z = _param("COMPASS_OFS_Z");
+    if (!std::isnan(x) && !std::isnan(y) && !std::isnan(z)) {
+        known = true;
+        const double len = std::sqrt(x * x + y * y + z * z);
+        const double maxOfs = _param("COMPASS_OFFS_MAX");
+        if (x == 0 && y == 0 && z == 0) {
+            state = 0;
+        } else if (!std::isnan(maxOfs) && maxOfs > 0 && len > maxOfs) {
+            state = 0;
+        } else if (len > 600) {
+            state = 2;
+        }
+    }
+    if (!std::isnan(_compassVar) && _heading() == HeadingCompass) {
+        known = true;
+        if (_compassVar >= 0.8) {
+            state = 0;
+        } else if (_compassVar >= 0.5 && state == 1) {
+            state = 2;
+        }
+    }
+    if (_magPresent && !_magHealthy) {
+        state = 0;
+    }
+    return known ? state : -1;
+}
+
+QString FlightHealth::compassText() const
+{
+    if (!_magPresent && _sysStatusSeen) {
+        return tr("компаса немає або вимкнено");
+    }
+    QStringList parts;
+    if (_magPresent && !_magHealthy) {
+        parts << tr("несправний");
+    }
+    const double x = _param("COMPASS_OFS_X"), y = _param("COMPASS_OFS_Y"), z = _param("COMPASS_OFS_Z");
+    if (std::isnan(x) || std::isnan(y) || std::isnan(z)) {
+        parts << tr("зміщення ще не отримано");
+    } else if (x == 0 && y == 0 && z == 0) {
+        parts << tr("НЕ КАЛІБРОВАНО (зміщення 0)");
+    } else {
+        const double len = std::sqrt(x * x + y * y + z * z);
+        const double maxOfs = _param("COMPASS_OFFS_MAX");
+        QString t = tr("зміщення %1").arg(std::lround(len));
+        if (!std::isnan(maxOfs) && maxOfs > 0 && len > maxOfs) {
+            t += tr(" — більше за COMPASS_OFFS_MAX %1, арм не пройде").arg(std::lround(maxOfs));
+        } else if (len > 600) {
+            t += tr(" — велике (норма до 600): метал, магніт чи дроти поруч");
+        }
+        parts << t;
+    }
+    if (std::isnan(_compassVar)) {
+        parts << tr("EKF ще не прислав");
+    } else if (_heading() == HeadingCompass) {
+        parts << tr("EKF %1%2").arg(_compassVar, 0, 'f', 2)
+                     .arg(_compassVar >= 0.8 ? tr(" — не довіряє компасу") : (_compassVar >= 0.5 ? tr(" — завади") : QString()));
+    } else {
+        parts << tr("EKF курс не від компаса");
+    }
+    if (_compassCal && !std::isnan(_compassCal->lastFitness())) {
+        parts << tr("калібр. %1, якість %2").arg(_compassCal->lastDate()).arg(_compassCal->lastFitness(), 0, 'f', 1);
+    }
+    return parts.join(QStringLiteral(" · "));
 }
 
 double FlightHealth::_param(const char *name) const
@@ -284,6 +363,8 @@ void FlightHealth::_recompute()
             _checks.append(check(tr("Курс"), 2, tr("? — EK3_SRC1_YAW ще не отримано")));
             break;
         }
+
+        _checks.append(check(tr("Компас: калібрування"), compassState() < 0 ? 2 : compassState(), compassText()));
 
         // free card space on the Pi for flight recordings (SK_DISK, minutes; Pi from the version after 0.11)
         const double diskMin = _stabK ? _stabK->diskMinutes() : qQNaN();

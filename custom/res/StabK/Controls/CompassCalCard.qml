@@ -9,6 +9,7 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     property var cal            // CompassCal
+    property var health         // FlightHealth: the quality scale
     property var vehicle
     signal closed()
 
@@ -131,6 +132,11 @@ Rectangle {
                 width: parent.width
                 spacing: 8
 
+                CompassQuality {
+                    visible: !root._busy
+                    Layout.fillWidth: true; Layout.bottomMargin: 6
+                    health: root.health; cal: root.cal
+                }
                 Text {
                     visible: root._state === 0 || root._state === 5
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 14

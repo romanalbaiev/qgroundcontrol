@@ -365,6 +365,7 @@ Item {
         anchors.fill:   parent
         visible:        false
         cal:            QGroundControl.corePlugin.compassCal
+        health:         _root._health
         vehicle:        _root._vehicle
         onClosed:       visible = false
     }
@@ -383,6 +384,7 @@ Item {
         anchors.fill:   parent
         visible:        false
         health:         _root._health
+        compassCal:     QGroundControl.corePlugin.compassCal
         onClosed:       visible = false
     }
 

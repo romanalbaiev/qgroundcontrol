@@ -6,6 +6,7 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     property var health
+    property var compassCal
     signal closed()
 
     color: Theme.d("#99000000")
@@ -82,6 +83,9 @@ Rectangle {
                         Text { Layout.fillWidth: true; text: modelData.detail; color: Theme.d("#c9ced3"); font.pixelSize: 15; wrapMode: Text.WordWrap }
                     }
                 }
+
+                Text { text: qsTr("Компас"); color: Theme.d("#6cc4ff"); font.pixelSize: 18; font.bold: true; Layout.topMargin: 10 }
+                CompassQuality { Layout.fillWidth: true; health: root.health; cal: root.compassCal }
 
                 Text { text: qsTr("Вручну"); color: Theme.d("#6cc4ff"); font.pixelSize: 18; font.bold: true; Layout.topMargin: 10 }
                 Repeater {

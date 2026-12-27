@@ -40,6 +40,9 @@ class FlightHealth : public QObject
     Q_PROPERTY(bool    ekfHorizPos  READ ekfHorizPos  NOTIFY changed)
     Q_PROPERTY(int     compassState READ compassState NOTIFY changed)   ///< 0 bad, 1 ok, 2 attention, -1 unknown
     Q_PROPERTY(QString compassText  READ compassText  NOTIFY changed)
+    Q_PROPERTY(double  compassOffsets READ compassOffsets NOTIFY changed)   ///< |COMPASS_OFS|, NaN unknown
+    Q_PROPERTY(double  compassOffsMax READ compassOffsMax NOTIFY changed)   ///< COMPASS_OFFS_MAX, NaN unknown
+    Q_PROPERTY(double  compassVariance READ compassVariance NOTIFY changed) ///< EKF, NaN unknown or heading not from the compass
     Q_PROPERTY(bool    failsafe     READ failsafe     NOTIFY changed)
     Q_PROPERTY(QVariantList warnings READ warnings    NOTIFY changed)   ///< [{text, level}] level 1 = caution, 2 = critical
     Q_PROPERTY(QVariantList checks   READ checks      NOTIFY changed)   ///< [{label, state, detail}] state 0 bad, 1 ok, 2 attention
@@ -56,6 +59,9 @@ public:
     QString headingSource() const;
     bool ekfKnown() const { return _ekfFlags >= 0; }
     int compassState() const;
+    double compassOffsets() const;
+    double compassOffsMax() const { return _param("COMPASS_OFFS_MAX"); }
+    double compassVariance() const { return _heading() == HeadingCompass ? _compassVar : qQNaN(); }
     QString compassText() const;
     bool ekfAttitude() const { return _ekfFlags >= 0 && (_ekfFlags & EKF_ATTITUDE); }
     bool ekfHorizPos() const { return _ekfFlags >= 0 && (_ekfFlags & (EKF_POS_HORIZ_REL | EKF_POS_HORIZ_ABS)); }

@@ -126,6 +126,12 @@ void FlightHealth::handleMessage(Vehicle *vehicle, const mavlink_message_t &mess
 // (zero = never calibrated; above COMPASS_OFFS_MAX it refuses to arm; above 600 usually metal or a
 // magnet nearby), the EKF's live compass variance (MP's colours: < 0.5, 0.5-0.8, >= 0.8 = rejected)
 // and the fit of the last calibration made in this app. The worst of them sets the state.
+double FlightHealth::compassOffsets() const
+{
+    const double x = _param("COMPASS_OFS_X"), y = _param("COMPASS_OFS_Y"), z = _param("COMPASS_OFS_Z");
+    return (std::isnan(x) || std::isnan(y) || std::isnan(z)) ? qQNaN() : std::sqrt(x * x + y * y + z * z);
+}
+
 int FlightHealth::compassState() const
 {
     if (!_magPresent && _sysStatusSeen) {
@@ -153,6 +159,10 @@ int FlightHealth::compassState() const
         } else if (_compassVar >= 0.5 && state == 1) {
             state = 2;
         }
+    }
+    // the fit of the last calibration made here: up to 8 good, up to 16 (COMPASS_CAL_FIT) accepted but weak
+    if (_compassCal && !std::isnan(_compassCal->lastFitness()) && _compassCal->lastFitness() > 8 && state == 1) {
+        state = 2;
     }
     if (_magPresent && !_magHealthy) {
         state = 0;
@@ -196,7 +206,9 @@ QString FlightHealth::compassText() const
     if (_compassCal && !std::isnan(_compassCal->lastFitness())) {
         parts << tr("калібр. %1, якість %2").arg(_compassCal->lastDate()).arg(_compassCal->lastFitness(), 0, 'f', 1);
     }
-    return parts.join(QStringLiteral(" · "));
+    const int st = compassState();
+    const QString verdict = st == 1 ? tr("ДОБРЕ") : st == 2 ? tr("ПРИЙНЯТНО") : st == 0 ? tr("ПОГАНО") : tr("НЕВІДОМО");
+    return verdict + QStringLiteral(" · ") + parts.join(QStringLiteral(" · "));
 }
 
 double FlightHealth::_param(const char *name) const

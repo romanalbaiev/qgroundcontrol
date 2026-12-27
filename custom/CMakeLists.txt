@@ -35,6 +35,7 @@ set(STABK_QML
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/DragMove.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/BatteryDialog.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/CompassCalCard.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/CompassQuality.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/GripDots.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/Mark.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/Theme.qml

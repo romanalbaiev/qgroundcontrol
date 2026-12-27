@@ -107,6 +107,8 @@ void StabLandControl::_onText(const QString &text)
         if (_cmd == 2) {
             _finish(QString());
         }
+    } else if (body.startsWith(QStringLiteral("без камери"))) {
+        // 1.1: camera lost low down, the script keeps landing blind: still landing, still cancellable
     } else {
         // refusal ("спершу PosHold", "зависоко", "немає позиції", "не в повітрі"), stop, or landed
         _landing = false;

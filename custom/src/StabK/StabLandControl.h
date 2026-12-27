@@ -10,7 +10,7 @@
 
 class Vehicle;
 
-/// StabLand: soft landing that keeps the Stab-K position (stabland.lua 1.0 on the FC, Pi 0.13).
+/// StabLand: soft landing that keeps the Stab-K position (stabland.lua 1.1 on the FC, Pi 0.13).
 /// The GCS sends MAV_CMD_DO_AUX_FUNCTION 301 with 2 = start, 1 = cancel, then 0 = "button released".
 /// The script answers with the mode (LAND while landing) and STATUSTEXT "StabLand: ...".
 ///

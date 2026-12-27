@@ -70,6 +70,19 @@ Rectangle {
         }
     }
     Timer { id: quitTimer; interval: 3000; onTriggered: root.ui.quitApp() }
+    Connections {
+        target: root.ui
+        function onImportFinished(error) {
+            root._backupOk = error === ""
+            if (error === "") {
+                root._backupMessage = qsTr("Завантажено. Застосунок закриється за 3 с — відкрийте його знову.")
+                                      + (root.ui.importNote() !== "" ? " " + root.ui.importNote() : "")
+                quitTimer.start()
+            } else {
+                root._backupMessage = qsTr("Не завантажено: %1").arg(error)
+            }
+        }
+    }
 
     // FactPanelController takes the active vehicle when it is created, so create it only once a vehicle exists
     Loader {
@@ -200,6 +213,10 @@ Rectangle {
                                         const d = saveDialogComponent.createObject(root)
                                         d.selectedFile = d.currentFolder + "/" + root.ui.backupFileName()
                                         d.open()
+                                    } else if (Qt.platform.os === "android") {
+                                        root._backupOk = true
+                                        root._backupMessage = qsTr("Відкриваю вибір файлу…")
+                                        root.ui.pickImportFile()
                                     } else {
                                         openDialogComponent.createObject(root).open()
                                     }

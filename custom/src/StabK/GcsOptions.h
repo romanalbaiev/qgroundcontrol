@@ -95,6 +95,8 @@ public:
     Q_INVOKABLE QString exportSettings(const QUrl &url) const;
     /// Takes every key from such a file over the current settings; the app must restart to use them.
     Q_INVOKABLE QString importSettings(const QUrl &url);
+    /// Android: the system document picker, read through the ContentResolver; ends in importFinished
+    Q_INVOKABLE void pickImportFile();
     Q_INVOKABLE QString backupFileName() const;
     Q_INVOKABLE QString importNote() const { return _importNote; }
     /// Set once a settings file was taken over: the stores (packs, propellers) keep their old copy in
@@ -116,11 +118,13 @@ public:
 
 signals:
     void changed();
+    void importFinished(const QString &error);     ///< "" = loaded
     void streamStatusChanged();
     void layoutChanged();
 
 private:
     void _save();
+    QString _importData(const QByteArray &data);
     void _tick();
     void _fixSerialConfigs();
 

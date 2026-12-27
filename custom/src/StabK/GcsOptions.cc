@@ -22,6 +22,12 @@
 #include <QtCore/QFile>
 #include <QtCore/QSettings>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QPointer>
+#ifdef Q_OS_ANDROID
+#include <QtCore/QJniEnvironment>
+#include <QtCore/QJniObject>
+#include <QtCore/private/qandroidextras_p.h>
+#endif
 
 #include <algorithm>
 
@@ -509,7 +515,91 @@ QString GcsOptions::importSettings(const QUrl &url)
     if (!in.open(QIODevice::ReadOnly)) {
         return tr("не відкривається %1: %2").arg(url.toDisplayString(), in.errorString());
     }
-    const QByteArray data = in.readAll();
+    return _importData(in.readAll());
+}
+
+#ifdef Q_OS_ANDROID
+namespace {
+// The picked document read through the ContentResolver, not QFile: works for every provider
+QByteArray readContentUri(const QString &uri, QString *error)
+{
+    QJniEnvironment env;
+    const QJniObject context = QNativeInterface::QAndroidApplication::context();
+    const QJniObject resolver = context.callObjectMethod("getContentResolver", "()Landroid/content/ContentResolver;");
+    const QJniObject jUri = QJniObject::callStaticObjectMethod("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;",
+                                                               QJniObject::fromString(uri).object<jstring>());
+    const QJniObject stream = resolver.isValid() && jUri.isValid()
+        ? resolver.callObjectMethod("openInputStream", "(Landroid/net/Uri;)Ljava/io/InputStream;", jUri.object())
+        : QJniObject();
+    if (env.checkAndClearExceptions() || !stream.isValid()) {
+        *error = QObject::tr("Android не дав прочитати файл");
+        return {};
+    }
+    QByteArray out;
+    jbyteArray buffer = env->NewByteArray(16384);
+    while (out.size() < 4 * 1024 * 1024) {
+        const jint n = stream.callMethod<jint>("read", "([B)I", buffer);
+        if (env.checkAndClearExceptions()) {
+            *error = QObject::tr("помилка читання файлу");
+            break;
+        }
+        if (n < 0) {
+            break;
+        }
+        const qsizetype at = out.size();
+        out.resize(at + n);
+        env->GetByteArrayRegion(buffer, 0, n, reinterpret_cast<jbyte *>(out.data() + at));
+    }
+    env->DeleteLocalRef(buffer);
+    stream.callMethod<void>("close");
+    env.checkAndClearExceptions();
+    return out;
+}
+}
+#endif
+
+void GcsOptions::pickImportFile()
+{
+#ifdef Q_OS_ANDROID
+    // The system document picker started by the app itself: the QML FileDialog on the tablet showed the
+    // file but never reported it back (Roman 27.12: "файл взагалі не підхоплюється", no message at all)
+    QJniObject intent("android/content/Intent", "(Ljava/lang/String;)V",
+                      QJniObject::fromString(QStringLiteral("android.intent.action.OPEN_DOCUMENT")).object<jstring>());
+    (void) intent.callObjectMethod("addCategory", "(Ljava/lang/String;)Landroid/content/Intent;",
+                                   QJniObject::fromString(QStringLiteral("android.intent.category.OPENABLE")).object<jstring>());
+    (void) intent.callObjectMethod("setType", "(Ljava/lang/String;)Landroid/content/Intent;",
+                                   QJniObject::fromString(QStringLiteral("*/*")).object<jstring>());
+    QPointer<GcsOptions> self(this);
+    QtAndroidPrivate::startActivity(intent, 0x5741, [self](int, int resultCode, const QJniObject &data) {
+        QString uri;
+        if (resultCode == -1 /* RESULT_OK */ && data.isValid()) {
+            const QJniObject u = data.callObjectMethod("getData", "()Landroid/net/Uri;");
+            if (u.isValid()) {
+                uri = u.toString();
+            }
+        }
+        QString error;
+        const QByteArray bytes = uri.isEmpty() ? QByteArray() : readContentUri(uri, &error);
+        QMetaObject::invokeMethod(qApp, [self, uri, bytes, error]() {
+            if (!self) {
+                return;
+            }
+            if (uri.isEmpty()) {
+                emit self->importFinished(tr("файл не вибрано"));
+            } else if (!error.isEmpty()) {
+                emit self->importFinished(error);
+            } else {
+                emit self->importFinished(self->_importData(bytes));
+            }
+        }, Qt::QueuedConnection);
+    });
+#else
+    emit importFinished(tr("лише на Android; тут — звичайне вікно вибору файлу"));
+#endif
+}
+
+QString GcsOptions::_importData(const QByteArray &data)
+{
     if (data.isEmpty()) {
         return tr("файл порожній (0 байт) — збережіть налаштування ще раз новою версією");
     }

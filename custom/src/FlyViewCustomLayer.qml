@@ -357,6 +357,16 @@ Item {
         ui:             _root._ui
         onClosed:       visible = false
         onOpenBatteries: { visible = false; batteryDialog.visible = true }
+        onOpenCompassCal: { visible = false; compassCal.visible = true }
+    }
+
+    CompassCalCard {
+        id:             compassCal
+        anchors.fill:   parent
+        visible:        false
+        cal:            QGroundControl.corePlugin.compassCal
+        vehicle:        _root._vehicle
+        onClosed:       visible = false
     }
 
     BatteryDialog {

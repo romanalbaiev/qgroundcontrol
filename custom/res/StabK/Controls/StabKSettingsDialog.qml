@@ -19,6 +19,7 @@ Rectangle {
     property var usbVideo: QGroundControl.corePlugin.usbVideo
     signal closed()
     signal openBatteries()
+    signal openCompassCal()
 
     color: Theme.d("#99000000")
 
@@ -157,6 +158,13 @@ Rectangle {
                     visible: root.stabK && root.stabK.connected
                     Text { anchors.centerIn: parent; text: qsTr("Перечитати з Pi"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
                     MouseArea { anchors.fill: parent; onClicked: root.stabK.requestSettings() }
+                }
+
+                Section { text: qsTr("Компас") }
+                Rectangle {
+                    Layout.preferredWidth: 300; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                    Text { anchors.centerIn: parent; color: Theme.d("#ffffff"); font.pixelSize: 14; text: qsTr("Калібрувати компас…") }
+                    MouseArea { anchors.fill: parent; onClicked: root.openCompassCal() }
                 }
 
                 Section { text: qsTr("Батареї") }

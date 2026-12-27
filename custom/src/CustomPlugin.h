@@ -12,6 +12,7 @@ class FlightEfficiency;
 class CruiseControl;
 class StabLandControl;
 class FcBatterySync;
+class CompassCal;
 class NavOverlay;
 class PowerLink;
 class GcsOptions;
@@ -58,6 +59,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_MOC_INCLUDE("CruiseControl.h")
     Q_MOC_INCLUDE("StabLandControl.h")
     Q_MOC_INCLUDE("FcBatterySync.h")
+    Q_MOC_INCLUDE("CompassCal.h")
     Q_MOC_INCLUDE("NavOverlay.h")
     Q_MOC_INCLUDE("PowerLink.h")
     Q_MOC_INCLUDE("GcsOptions.h")
@@ -69,6 +71,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_PROPERTY(CruiseControl    *cruise     READ cruise     CONSTANT)
     Q_PROPERTY(StabLandControl  *stabLand   READ stabLand   CONSTANT)
     Q_PROPERTY(FcBatterySync    *batterySync READ batterySync CONSTANT)
+    Q_PROPERTY(CompassCal       *compassCal READ compassCal CONSTANT)
     Q_PROPERTY(NavOverlay       *nav        READ nav        CONSTANT)
     Q_PROPERTY(PowerLink        *power      READ power      CONSTANT)
     Q_PROPERTY(GcsOptions       *ui         READ ui         CONSTANT)
@@ -88,6 +91,7 @@ public:
     CruiseControl *cruise() const { return _cruise; }
     StabLandControl *stabLand() const { return _stabLand; }
     FcBatterySync *batterySync() const { return _batterySync; }
+    CompassCal *compassCal() const { return _compassCal; }
     NavOverlay *nav() const { return _nav; }
     PowerLink *power() const { return _power; }
     GcsOptions *ui() const { return _ui; }
@@ -110,6 +114,7 @@ private:
     CruiseControl *_cruise = nullptr;
     StabLandControl *_stabLand = nullptr;
     FcBatterySync *_batterySync = nullptr;
+    CompassCal *_compassCal = nullptr;
     NavOverlay *_nav = nullptr;
     PowerLink *_power = nullptr;
     GcsOptions *_ui = nullptr;

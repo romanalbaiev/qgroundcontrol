@@ -34,6 +34,7 @@ set(STABK_QML
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/UsbVideoView.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/DragMove.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/BatteryDialog.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/CompassCalCard.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/GripDots.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/Mark.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/Theme.qml
@@ -85,6 +86,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FcParams.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FcBatterySync.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FcBatterySync.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/CompassCal.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/CompassCal.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.h
     CACHE INTERNAL "" FORCE

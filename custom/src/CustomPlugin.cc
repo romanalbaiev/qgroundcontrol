@@ -4,6 +4,7 @@
 #include "CruiseControl.h"
 #include "StabLandControl.h"
 #include "FcBatterySync.h"
+#include "CompassCal.h"
 #include "NavOverlay.h"
 #include "PowerLink.h"
 #include "GcsOptions.h"
@@ -66,6 +67,9 @@ CustomPlugin::CustomPlugin(QObject *parent)
     _health->setBatterySync(_batterySync);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _batterySync, &FcBatterySync::setVehicle);
+    _compassCal = new CompassCal(this);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
+                   _compassCal, &CompassCal::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _fcParams, &FcParams::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
@@ -134,6 +138,7 @@ bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const m
     _efficiency->handleMessage(vehicle, message);
     _cruise->handleMessage(vehicle, message);
     _stabLand->handleMessage(vehicle, message);
+    _compassCal->handleMessage(vehicle, message);
     _nav->handleMessage(vehicle, message);
     _power->handleMessage(vehicle, message);
     _health->handleMessage(vehicle, message);

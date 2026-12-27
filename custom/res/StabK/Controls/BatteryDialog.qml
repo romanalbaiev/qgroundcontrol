@@ -22,6 +22,7 @@ Rectangle {
     property real _vMin: 3.3
     property real _vWarn: 3.6
     property real _vCrit: 3.5
+    property real _vArm: 3.7
     property real _capacity: 3300
     property real _weight: 0
 
@@ -30,7 +31,7 @@ Rectangle {
         if (index >= 0 && book) {
             const p = book.batteries[index]
             _name = p.name; _chem = p.chemistry; _cells = p.cells; _vFull = p.vFull; _vMin = p.vMin
-            _vWarn = p.vWarn; _vCrit = p.vCrit
+            _vWarn = p.vWarn; _vCrit = p.vCrit; _vArm = p.vArm
             _capacity = p.capacity; _weight = p.weight
         } else {
             _name = ""; _chem = 0; _cells = 4; _capacity = 3300; _weight = 0
@@ -41,11 +42,11 @@ Rectangle {
     function setChemistry(c) {
         _chem = c
         const lim = book.defaultLimits(c)
-        _vFull = lim.vFull; _vMin = lim.vMin; _vWarn = lim.vWarn; _vCrit = lim.vCrit
+        _vFull = lim.vFull; _vMin = lim.vMin; _vWarn = lim.vWarn; _vCrit = lim.vCrit; _vArm = lim.vArm
     }
     function save() {
         const pack = { name: nameField.text, chemistry: _chem, cells: _cells, vFull: _vFull, vMin: _vMin,
-                       vWarn: _vWarn, vCrit: Math.min(_vCrit, _vWarn - 0.05),
+                       vWarn: _vWarn, vCrit: Math.min(_vCrit, _vWarn - 0.05), vArm: Math.max(_vArm, _vWarn + 0.05),
                        capacity: Math.round(_capacity), weight: Math.round(_weight) }
         if (_editIndex >= 0) {
             book.update(_editIndex, pack)
@@ -112,7 +113,7 @@ Rectangle {
 
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                    text: qsTr("Оберіть встановлену батарею: її хімія, банки, межі напруги й ємність задають заряд і залишок часу, а вага — масу для оцінки ефективності. Під час вибору (лише роззброєний дрон) у політник записуються банки й напруги попередження: BATT_LOW/CRT_VOLT, OSD_CELL_COUNT, OSD_W_AVGCELLV, OSD_W_BATVOLT, MOT_BAT_VOLT_MAX/MIN. Дії при розряді (BATT_FS_*) не змінюються.")
+                    text: qsTr("Оберіть встановлену батарею: її хімія, банки, межі напруги й ємність задають заряд і залишок часу, а вага — масу для оцінки ефективності. Під час вибору (лише роззброєний дрон) у політник записуються банки й напруги попередження: BATT_LOW/CRT/ARM_VOLT, BATT_CAPACITY, OSD_CELL_COUNT, OSD_W_AVGCELLV, OSD_W_BATVOLT, MOT_BAT_VOLT_MAX/MIN. Дії при розряді (BATT_FS_*) не змінюються.")
                 }
                 // ---------------- the pack's values in the FC ----------------
                 RowLayout {
@@ -267,13 +268,19 @@ Rectangle {
                     visible: root._editIndex > -2
                     label: qsTr("Попередження, на банку (BATT_LOW_VOLT, окуляри)")
                     value: root._vWarn; step: 0.05; decimals: 2; min: 2.2; max: root._vFull - 0.1; units: qsTr("В")
-                    onChanged: (v) => { root._vWarn = v; if (root._vCrit > v - 0.05) root._vCrit = v - 0.05 }
+                    onChanged: (v) => { root._vWarn = v; if (root._vCrit > v - 0.05) root._vCrit = v - 0.05; if (root._vArm < v + 0.05) root._vArm = v + 0.05 }
                 }
                 NumRow {
                     visible: root._editIndex > -2
                     label: qsTr("Критична, на банку (BATT_CRT_VOLT), завжди нижча")
                     value: root._vCrit; step: 0.05; decimals: 2; min: 2.1; max: root._vWarn - 0.05; units: qsTr("В")
                     onChanged: (v) => root._vCrit = v
+                }
+                NumRow {
+                    visible: root._editIndex > -2
+                    label: qsTr("Мінімум для арму, на банку (BATT_ARM_VOLT), вища за попередження")
+                    value: root._vArm; step: 0.05; decimals: 2; min: root._vWarn + 0.05; max: root._vFull; units: qsTr("В")
+                    onChanged: (v) => root._vArm = v
                 }
                 NumField {
                     visible: root._editIndex > -2
@@ -290,9 +297,10 @@ Rectangle {
                 Text {
                     visible: root._editIndex > -2
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#80868b"); font.pixelSize: 12
-                    text: qsTr("Пак: %1–%2 В, попередження %3 В, критична %4 В. Вагу дрона без батареї задайте в налаштуваннях, розділ «Ефективність польоту».")
+                    text: qsTr("Пак: %1–%2 В, попередження %3 В, критична %4 В, арм від %5 В. Вагу дрона без батареї задайте в налаштуваннях, розділ «Ефективність польоту».")
                           .arg((root._vMin * root._cells).toFixed(1)).arg((root._vFull * root._cells).toFixed(1))
                           .arg((root._vWarn * root._cells).toFixed(1)).arg((root._vCrit * root._cells).toFixed(1))
+                          .arg((root._vArm * root._cells).toFixed(1))
                 }
                 RowLayout {
                     visible: root._editIndex > -2

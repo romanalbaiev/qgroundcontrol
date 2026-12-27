@@ -45,6 +45,7 @@ QList<FcBatterySync::Item> FcBatterySync::_targets() const
     const double warn = _book->activeVWarn();
     const double crit = _book->activeVCrit();
     const double full = _book->activeVFull();
+    const double arm = _book->activeVArm();
     return {
         { QStringLiteral("OSD_CELL_COUNT"),   double(cells) },
         { QStringLiteral("BATT_LOW_VOLT"),    warn * cells },
@@ -53,6 +54,8 @@ QList<FcBatterySync::Item> FcBatterySync::_targets() const
         { QStringLiteral("OSD_W_BATVOLT"),    warn * cells },
         { QStringLiteral("MOT_BAT_VOLT_MAX"), full * cells },
         { QStringLiteral("MOT_BAT_VOLT_MIN"), 3.3 * cells },
+        { QStringLiteral("BATT_ARM_VOLT"),    arm * cells },
+        { QStringLiteral("BATT_CAPACITY"),    std::round(_book->activeCapacity()) },
     };
 }
 
@@ -210,6 +213,9 @@ void FcBatterySync::_send(const Item &item)
     if (item.name == QLatin1String("OSD_CELL_COUNT")) {
         u.param_int8 = static_cast<int8_t>(std::lround(item.value));
         u.type = MAV_PARAM_TYPE_INT8;
+    } else if (item.name == QLatin1String("BATT_CAPACITY")) {
+        u.param_int32 = static_cast<int32_t>(std::lround(item.value));
+        u.type = MAV_PARAM_TYPE_INT32;
     } else {
         u.param_float = static_cast<float>(item.value);
         u.type = MAV_PARAM_TYPE_REAL32;

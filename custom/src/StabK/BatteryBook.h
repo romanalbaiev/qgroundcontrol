@@ -18,7 +18,7 @@ class BatteryBook : public QObject
 {
     Q_OBJECT
 
-    /// [{name, chemistry, chemistryName, cells, vFull, vMin, vWarn, vCrit, capacity, weight, flights, lastUsed}]
+    /// [{name, chemistry, chemistryName, cells, vFull, vMin, vWarn, vCrit, vArm, capacity, weight, flights, lastUsed}]
     Q_PROPERTY(QVariantList batteries   READ batteries   NOTIFY changed)
     Q_PROPERTY(int          activeIndex READ activeIndex WRITE setActiveIndex NOTIFY changed)   ///< -1: FC parameters
     Q_PROPERTY(QString      activeName  READ activeName  NOTIFY changed)
@@ -49,9 +49,10 @@ public:
     double activeVMin() const;
     double activeVWarn() const;    ///< V per cell, NaN when no pack
     double activeVCrit() const;
+    double activeVArm() const;     ///< V per cell below which the FC refuses to arm (BATT_ARM_VOLT)
     double activeWeight() const;   ///< g, 0 = unknown
 
-    /// pack: {name, chemistry, cells, vFull, vMin, vWarn, vCrit, capacity, weight}
+    /// pack: {name, chemistry, cells, vFull, vMin, vWarn, vCrit, vArm, capacity, weight}
     Q_INVOKABLE void add(const QVariantMap &pack);
     Q_INVOKABLE void update(int index, const QVariantMap &pack);
     Q_INVOKABLE void remove(int index);
@@ -71,6 +72,7 @@ private:
         double vMin = 3.30;
         double vWarn = 3.60;
         double vCrit = 3.50;
+        double vArm = 3.70;
         int capacity = 3300;
         int weight = 0;
         int flights = 0;

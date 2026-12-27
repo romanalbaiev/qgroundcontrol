@@ -20,6 +20,7 @@ struct ChemistryInfo {
     double vMin;
     double vWarn;   ///< default warning voltage per cell (written to the FC as BATT_LOW_VOLT)
     double vCrit;   ///< default critical voltage per cell (BATT_CRT_VOLT)
+    double vArm;    ///< default arming minimum per cell (BATT_ARM_VOLT)
     const CurvePoint *curve;
     int points;
 };
@@ -49,10 +50,10 @@ constexpr CurvePoint kLifepo4[] = {
 
 constexpr ChemistryInfo kChemistry[] = {
     // warning / critical: LiPo and LiHV 3.6 / 3.5 (Roman 27.12); Li-ion and LiFePO4 sag lower under load
-    { "LiPo",    4.20, 3.30, 3.60, 3.50, kLipo,    int(std::size(kLipo)) },
-    { "LiHV",    4.35, 3.30, 3.60, 3.50, kLihv,    int(std::size(kLihv)) },
-    { "Li-ion",  4.20, 2.80, 3.30, 3.10, kLiion,   int(std::size(kLiion)) },
-    { "LiFePO4", 3.60, 2.50, 3.00, 2.80, kLifepo4, int(std::size(kLifepo4)) },
+    { "LiPo",    4.20, 3.30, 3.60, 3.50, 3.70, kLipo,    int(std::size(kLipo)) },
+    { "LiHV",    4.35, 3.30, 3.60, 3.50, 3.70, kLihv,    int(std::size(kLihv)) },
+    { "Li-ion",  4.20, 2.80, 3.30, 3.10, 3.40, kLiion,   int(std::size(kLiion)) },
+    { "LiFePO4", 3.60, 2.50, 3.00, 2.80, 3.10, kLifepo4, int(std::size(kLifepo4)) },
 };
 
 const ChemistryInfo &chem(int c)
@@ -100,6 +101,8 @@ void BatteryBook::_fromMap(Pack &p, const QVariantMap &m)
     // the critical voltage is always below the warning one
     p.vWarn = std::clamp(m.value("vWarn", c.vWarn).toDouble(), 2.2, p.vFull - 0.1);
     p.vCrit = std::clamp(m.value("vCrit", c.vCrit).toDouble(), 2.1, p.vWarn - 0.05);
+    // arming needs more than the warning level, else the FC would warn right after take-off
+    p.vArm = std::clamp(m.value("vArm", c.vArm).toDouble(), p.vWarn + 0.05, p.vFull);
     p.capacity = std::clamp(m.value("capacity", p.capacity).toInt(), 100, 100000);
     p.weight = std::clamp(m.value("weight", p.weight).toInt(), 0, 20000);
 }
@@ -117,7 +120,8 @@ QVariantMap BatteryBook::defaultLimits(int chemistry) const
 {
     const ChemistryInfo &c = chem(chemistry);
     return { { QStringLiteral("vFull"), c.vFull }, { QStringLiteral("vMin"), c.vMin },
-             { QStringLiteral("vWarn"), c.vWarn }, { QStringLiteral("vCrit"), c.vCrit } };
+             { QStringLiteral("vWarn"), c.vWarn }, { QStringLiteral("vCrit"), c.vCrit },
+             { QStringLiteral("vArm"), c.vArm } };
 }
 
 double BatteryBook::percentFromCell(int chemistry, double vMin, double vFull, double cellVolts)
@@ -154,6 +158,7 @@ QVariantList BatteryBook::batteries() const
         m[QStringLiteral("vMin")] = p.vMin;
         m[QStringLiteral("vWarn")] = p.vWarn;
         m[QStringLiteral("vCrit")] = p.vCrit;
+        m[QStringLiteral("vArm")] = p.vArm;
         m[QStringLiteral("capacity")] = p.capacity;
         m[QStringLiteral("weight")] = p.weight;
         m[QStringLiteral("flights")] = p.flights;
@@ -213,6 +218,11 @@ double BatteryBook::activeVWarn() const
 double BatteryBook::activeVCrit() const
 {
     return (_active >= 0) ? _packs.at(_active).vCrit : qQNaN();
+}
+
+double BatteryBook::activeVArm() const
+{
+    return (_active >= 0) ? _packs.at(_active).vArm : qQNaN();
 }
 
 double BatteryBook::activeWeight() const
@@ -298,6 +308,7 @@ void BatteryBook::_save()
         s.setValue("vMin", p.vMin);
         s.setValue("vWarn", p.vWarn);
         s.setValue("vCrit", p.vCrit);
+        s.setValue("vArm", p.vArm);
         s.setValue("capacity", p.capacity);
         s.setValue("weight", p.weight);
         s.setValue("flights", p.flights);

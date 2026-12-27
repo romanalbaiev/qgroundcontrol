@@ -24,7 +24,8 @@ const QStringList &FcParams::names()
                           QStringLiteral("FLTMODE_CH"), QStringLiteral("EK3_SRC1_YAW"),
                           // the pack's values, compared and written by FcBatterySync
                           QStringLiteral("MOT_BAT_VOLT_MIN"), QStringLiteral("OSD_CELL_COUNT"),
-                          QStringLiteral("OSD_W_AVGCELLV"), QStringLiteral("OSD_W_BATVOLT") };
+                          QStringLiteral("OSD_W_AVGCELLV"), QStringLiteral("OSD_W_BATVOLT"),
+                          QStringLiteral("BATT_ARM_VOLT") };
         for (int ch = 1; ch <= 16; ++ch) {
             l.append(QStringLiteral("RC%1_OPTION").arg(ch));
         }

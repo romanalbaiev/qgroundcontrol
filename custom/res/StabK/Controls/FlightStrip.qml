@@ -417,7 +417,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 color:                  Theme.c("#c9ced3")
                 font.pixelSize:         16 * root.s
-                text:                   qsTr("Утримати: КРУЇЗ, ПОСАДКА, позиція Stab-K · Esc — скасувати вибір")
+                text:                   qsTr("Утримати: КРУЇЗ, ПОСАДКА · Esc — скасувати вибір")
             }
             OsdChip {
                 s: root.s * 0.85; text: qsTr("ПЕРЕВІРКА")

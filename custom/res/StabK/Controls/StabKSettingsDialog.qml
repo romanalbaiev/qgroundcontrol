@@ -126,6 +126,18 @@ Rectangle {
                 spacing: 6
 
                 Section { text: qsTr("Stab-K (параметри на Pi)") }
+                // Pi 0.13: the position goes out by itself (SK_AUTO=1); switching it off is only for checks
+                CheckRow {
+                    visible: root.stabK && root.stabK.connected
+                    label: qsTr("Позиція від камери в EKF (вимикати лише для перевірок)")
+                    checked: root.stabK ? root.stabK.positionEnabled : false
+                    onToggled: (on) => on ? root.stabK.enable() : root.stabK.disable()
+                }
+                Text {
+                    visible: root.stabK && root.stabK.connected && !root.stabK.positionEnabled
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#EF9F27"); font.pixelSize: 13
+                    text: qsTr("Вимкнено: PosHold не працює, політник перейде в AltHold, доки позицію знову не ввімкнено. Вийти з утримання в польоті можна й перемикачем режимів на пульті.")
+                }
                 Text {
                     visible: !root.stabK || !root.stabK.settingsLoaded
                     color: Theme.d("#c9ced3"); font.pixelSize: 14

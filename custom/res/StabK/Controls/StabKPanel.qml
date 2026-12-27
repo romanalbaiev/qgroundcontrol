@@ -106,7 +106,7 @@ Rectangle {
             Val {
                 // Pi 0.13: with SK_AUTO=1 the position goes out by itself above 1.5 m, no button needed
                 text:  !root.stabK ? "" : (root.stabK.sendingPosition ? qsTr("передається")
-                                           : (root.stabK.positionEnabled ? qsTr("піде сама вище 1,5 м") : qsTr("вимкнено пілотом")))
+                                           : (root.stabK.positionEnabled ? qsTr("піде сама вище 1,5 м") : qsTr("вимкнено в налаштуваннях")))
                 color: root.stabK && root.stabK.sendingPosition ? Theme.c("#5DCAA5") : Theme.c("#f2f2f2")
             }
             Lbl { text: qsTr("Похибка") }
@@ -133,16 +133,7 @@ Rectangle {
                                 : qsTr("Немає підключення до дрона.")
         }
 
-        HoldButton {
-            Layout.fillWidth:   true
-            visible:            root._link && !root.collapsed
-            busy:               root.stabK && root.stabK.commandPending
-            accent:             root.stabK && root.stabK.positionEnabled ? Theme.c("#E24B4A") : Theme.c("#5DCAA5")
-            text:               root.stabK && root.stabK.positionEnabled
-                                ? qsTr("Вимкнути позицію (утримати)")
-                                : qsTr("Увімкнути позицію (утримати)")
-            onActivated:        root.stabK.positionEnabled ? root.stabK.disable() : root.stabK.enable()
-        }
+        // Pi 0.13 (SK_AUTO=1): no enable button; the switch for checks is in the settings (Roman 27.12)
 
         HoldButton {
             Layout.fillWidth:   true

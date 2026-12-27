@@ -104,7 +104,9 @@ Rectangle {
             Val { text: root.stabK && root.stabK.highAltMode ? qsTr("Опорний кадр") : qsTr("Кадр-до-кадру") }
             Lbl { text: qsTr("Позиція в EKF") }
             Val {
-                text:  root.stabK && root.stabK.sendingPosition ? qsTr("передається") : qsTr("не передається")
+                // Pi 0.13: with SK_AUTO=1 the position goes out by itself above 1.5 m, no button needed
+                text:  !root.stabK ? "" : (root.stabK.sendingPosition ? qsTr("передається")
+                                           : (root.stabK.positionEnabled ? qsTr("піде сама вище 1,5 м") : qsTr("вимкнено пілотом")))
                 color: root.stabK && root.stabK.sendingPosition ? Theme.c("#5DCAA5") : Theme.c("#f2f2f2")
             }
             Lbl { text: qsTr("Похибка") }
@@ -162,11 +164,10 @@ Rectangle {
                 text:               qsTr("Точка зльоту")
                 onActivated:        root.pickTakeoff()
             }
-            HoldButton {    // not implemented on the Pi (Roman 24.12: «поки ні»), hidden
+            HoldButton {    // Pi 0.13: shifts the estimate to the marked point, works in flight too
                 Layout.fillWidth:   true
-                visible:            false
                 holdRequired:       false
-                enabled:            root._link
+                enabled:            root._link && !(root.stabK && root.stabK.commandPending)
                 text:               qsTr("Дрон тут")
                 onActivated:        root.pickDrone()
             }

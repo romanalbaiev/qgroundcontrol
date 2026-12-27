@@ -13,6 +13,7 @@ Item {
     property var  vehicle
     property var  stabK
     property var  cruise
+    property var  stabLand
     property var  nav
     property var  power
     property var  health
@@ -129,6 +130,45 @@ Item {
                     onReleased: {
                         if (activeAtPress) root.cruiseDisengage()
                         cruiseAnim.stop(); cruiseHold.progress = 0
+                    }
+                }
+            }
+            OsdChip { s: root.s;                                                                                   // StabLand (Pi 0.13)
+                id:      landChip
+                readonly property var  sl:   root.stabLand
+                readonly property bool ready: sl && sl.canStart
+                visible: sl && root.vehicle && root.vehicle.armed
+                // separate sign that the drone is low enough to land (Roman 27.12: 3 m and lower)
+                text:    !sl ? "" : (sl.landing ? qsTr("ПОСАДКА · %1 м").arg(isNaN(sl.altitude) ? "—" : sl.altitude.toFixed(1))
+                                    : (ready ? qsTr("ПОСАДКА · ≤3 м")
+                                       : (isNaN(sl.altitude) ? qsTr("ПОСАДКА") : qsTr("ПОСАДКА · %1 м").arg(sl.altitude.toFixed(1)))))
+                dot:     !sl ? "transparent" : (sl.landing ? root.yellow : (sl.modeOk && sl.altitudeOk ? root.green : "transparent"))
+                color:   landArea.pressed ? Theme.b("#2b3035") : root.chipColor
+                opacity: sl && !sl.landing && !ready ? 0.45 : 1
+                Rectangle {
+                    anchors.left: parent.left; anchors.bottom: parent.bottom
+                    height: 4 * root.s; radius: 2 * root.s; color: root.green
+                    width: parent.width * landHold.progress
+                }
+                QtObject { id: landHold; property real progress: 0 }
+                NumberAnimation {
+                    id: landAnim; target: landHold; property: "progress"; from: 0; to: 1; duration: 800
+                    onFinished: if (landArea.pressed) { landHold.progress = 0; landChip.sl.start() }
+                }
+                MouseArea {
+                    id: landArea
+                    anchors.fill: parent
+                    // landing: one press cancels; otherwise a hold starts it, or a press says why not
+                    property bool activeAtPress: false
+                    onPressed: {
+                        activeAtPress = landChip.sl.landing || landChip.sl.commandPending
+                        if (activeAtPress) return
+                        if (landChip.ready) landAnim.restart()
+                        else landChip.sl.start()
+                    }
+                    onReleased: {
+                        if (activeAtPress) landChip.sl.cancel()
+                        landAnim.stop(); landHold.progress = 0
                     }
                 }
             }
@@ -377,7 +417,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 color:                  Theme.c("#c9ced3")
                 font.pixelSize:         16 * root.s
-                text:                   qsTr("Утримати: КРУЇЗ, позиція Stab-K · Esc — скасувати вибір")
+                text:                   qsTr("Утримати: КРУЇЗ, ПОСАДКА, позиція Stab-K · Esc — скасувати вибір")
             }
             OsdChip {
                 s: root.s * 0.85; text: qsTr("ПЕРЕВІРКА")

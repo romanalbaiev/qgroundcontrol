@@ -2,6 +2,7 @@
 #include "StabKController.h"
 #include "FlightEfficiency.h"
 #include "CruiseControl.h"
+#include "StabLandControl.h"
 #include "NavOverlay.h"
 #include "PowerLink.h"
 #include "GcsOptions.h"
@@ -43,6 +44,7 @@ CustomPlugin::CustomPlugin(QObject *parent)
     , _stabK(new StabKController(this))
     , _efficiency(new FlightEfficiency(this))
     , _cruise(new CruiseControl(this))
+    , _stabLand(new StabLandControl(this))
     , _nav(new NavOverlay(this))
     , _power(new PowerLink(this))
     , _ui(new GcsOptions(this))
@@ -63,6 +65,8 @@ CustomPlugin::CustomPlugin(QObject *parent)
                    _fcParams, &FcParams::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _cruise, &CruiseControl::setVehicle);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
+                   _stabLand, &StabLandControl::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _nav, &NavOverlay::setVehicle);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
@@ -124,6 +128,7 @@ bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const m
     _fcParams->handleMessage(vehicle, message);
     _efficiency->handleMessage(vehicle, message);
     _cruise->handleMessage(vehicle, message);
+    _stabLand->handleMessage(vehicle, message);
     _nav->handleMessage(vehicle, message);
     _power->handleMessage(vehicle, message);
     _health->handleMessage(vehicle, message);

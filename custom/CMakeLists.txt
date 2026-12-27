@@ -69,6 +69,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/FlightEfficiency.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/CruiseControl.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/CruiseControl.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/StabLandControl.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/StabLandControl.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/NavOverlay.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/NavOverlay.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/PowerLink.cc

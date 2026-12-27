@@ -10,6 +10,7 @@ class CustomPlugin;
 class StabKController;
 class FlightEfficiency;
 class CruiseControl;
+class StabLandControl;
 class NavOverlay;
 class PowerLink;
 class GcsOptions;
@@ -54,6 +55,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_MOC_INCLUDE("StabKController.h")
     Q_MOC_INCLUDE("FlightEfficiency.h")
     Q_MOC_INCLUDE("CruiseControl.h")
+    Q_MOC_INCLUDE("StabLandControl.h")
     Q_MOC_INCLUDE("NavOverlay.h")
     Q_MOC_INCLUDE("PowerLink.h")
     Q_MOC_INCLUDE("GcsOptions.h")
@@ -63,6 +65,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_PROPERTY(StabKController  *stabK      READ stabK      CONSTANT)
     Q_PROPERTY(FlightEfficiency *efficiency READ efficiency CONSTANT)
     Q_PROPERTY(CruiseControl    *cruise     READ cruise     CONSTANT)
+    Q_PROPERTY(StabLandControl  *stabLand   READ stabLand   CONSTANT)
     Q_PROPERTY(NavOverlay       *nav        READ nav        CONSTANT)
     Q_PROPERTY(PowerLink        *power      READ power      CONSTANT)
     Q_PROPERTY(GcsOptions       *ui         READ ui         CONSTANT)
@@ -80,6 +83,7 @@ public:
     StabKController *stabK() const { return _stabK; }
     FlightEfficiency *efficiency() const { return _efficiency; }
     CruiseControl *cruise() const { return _cruise; }
+    StabLandControl *stabLand() const { return _stabLand; }
     NavOverlay *nav() const { return _nav; }
     PowerLink *power() const { return _power; }
     GcsOptions *ui() const { return _ui; }
@@ -100,6 +104,7 @@ private:
     StabKController *_stabK = nullptr;
     FlightEfficiency *_efficiency = nullptr;
     CruiseControl *_cruise = nullptr;
+    StabLandControl *_stabLand = nullptr;
     NavOverlay *_nav = nullptr;
     PowerLink *_power = nullptr;
     GcsOptions *_ui = nullptr;

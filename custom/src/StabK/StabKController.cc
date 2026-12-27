@@ -38,7 +38,7 @@ struct SettingMeta {
 
 // Known Stab-K settings. Unknown parameters reported by the Pi are still shown, raw.
 const SettingMeta kSettingMeta[] = {
-    { "SK_AUTO",   QT_TRANSLATE_NOOP("StabK", "Передавати позицію одразу після старту"),  0,    1,    1,    0, "" },
+    { "SK_AUTO",   QT_TRANSLATE_NOOP("StabK", "Передавати позицію сама, вище 1,5 м (без кнопки)"),  0,    1,    1,    0, "" },
     { "SK_QMIN",   QT_TRANSLATE_NOOP("StabK", "Мінімальна якість прив'язки"),            0.2,  0.95, 0.05, 2, "" },
     { "SK_RATE",   QT_TRANSLATE_NOOP("StabK", "Частота передачі позиції"),                   5,    20,   1,    0, "Гц" },
     { "SK_ALT_LO", QT_TRANSLATE_NOOP("StabK", "Кадр-до-кадру нижче висоти"),       2,    30,   1,    0, "м" },

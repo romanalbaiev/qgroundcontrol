@@ -24,6 +24,7 @@ Item {
     property var  _stabK:     QGroundControl.corePlugin.stabK
     property var  _eff:       QGroundControl.corePlugin.efficiency
     property var  _cruise:    QGroundControl.corePlugin.cruise
+    property var  _stabLand:  QGroundControl.corePlugin.stabLand
     property var  _nav:       QGroundControl.corePlugin.nav
     property var  _power:     QGroundControl.corePlugin.power
     property var  _health:    QGroundControl.corePlugin.health
@@ -95,6 +96,7 @@ Item {
         vehicle:        _root._vehicle
         stabK:          _root._stabK
         cruise:         _root._cruise
+        stabLand:       _root._stabLand
         nav:            _root._nav
         power:          _root._power
         health:         _root._health
@@ -327,6 +329,7 @@ Item {
     Connections { target: _root._stabK;  function onLastMessageChanged() { toast.show(_root._stabK.lastMessage) } }
     Connections { target: _root._nav;    function onLastMessageChanged() { toast.show(_root._nav.lastMessage) } }
     Connections { target: _root._cruise; function onMessage(text) { toast.show(text) } }
+    Connections { target: _root._stabLand; function onMessage(text) { toast.show(text) } }
 
     MapPickOverlay {
         id:             mapPick

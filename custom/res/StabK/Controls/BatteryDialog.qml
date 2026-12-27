@@ -24,6 +24,7 @@ Rectangle {
     property real _vCrit: 3.5
     property real _vArm: 3.7
     property real _capacity: 3300
+    property real _flights: 0
     property real _weight: 0
 
     function startEdit(index) {
@@ -32,9 +33,9 @@ Rectangle {
             const p = book.batteries[index]
             _name = p.name; _chem = p.chemistry; _cells = p.cells; _vFull = p.vFull; _vMin = p.vMin
             _vWarn = p.vWarn; _vCrit = p.vCrit; _vArm = p.vArm
-            _capacity = p.capacity; _weight = p.weight
+            _capacity = p.capacity; _weight = p.weight; _flights = p.flights
         } else {
-            _name = ""; _chem = 0; _cells = 4; _capacity = 3300; _weight = 0
+            _name = ""; _chem = 0; _cells = 4; _capacity = 3300; _weight = 0; _flights = 0
             setChemistry(0)
         }
         _editIndex = index
@@ -47,7 +48,8 @@ Rectangle {
     function save() {
         const pack = { name: nameField.text, chemistry: _chem, cells: _cells, vFull: _vFull, vMin: _vMin,
                        vWarn: _vWarn, vCrit: Math.min(_vCrit, _vWarn - 0.05), vArm: Math.max(_vArm, _vWarn + 0.05),
-                       capacity: Math.round(_capacity), weight: Math.round(_weight) }
+                       capacity: Math.round(_capacity), weight: Math.round(_weight),
+                       flights: Math.round(_flights) }
         if (_editIndex >= 0) {
             book.update(_editIndex, pack)
         } else {
@@ -293,6 +295,12 @@ Rectangle {
                     label: qsTr("Вага батареї")
                     value: root._weight; maxValue: 20000; units: qsTr("г")
                     onEdited: (v) => root._weight = v
+                }
+                NumField {
+                    visible: root._editIndex >= 0
+                    label: qsTr("Польотів (рахується кожен арм; 0 — обнулити)")
+                    value: root._flights; maxValue: 100000; units: qsTr("шт.")
+                    onEdited: (v) => root._flights = v
                 }
                 Text {
                     visible: root._editIndex > -2

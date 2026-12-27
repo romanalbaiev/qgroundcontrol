@@ -105,6 +105,10 @@ void BatteryBook::_fromMap(Pack &p, const QVariantMap &m)
     p.vArm = std::clamp(m.value("vArm", c.vArm).toDouble(), p.vWarn + 0.05, p.vFull);
     p.capacity = std::clamp(m.value("capacity", p.capacity).toInt(), 100, 100000);
     p.weight = std::clamp(m.value("weight", p.weight).toInt(), 0, 20000);
+    // the pilot may correct or zero the arm counter (a new pack under an old name, bench arms)
+    if (m.contains("flights")) {
+        p.flights = std::clamp(m.value("flights").toInt(), 0, 100000);
+    }
 }
 
 QStringList BatteryBook::chemistries() const

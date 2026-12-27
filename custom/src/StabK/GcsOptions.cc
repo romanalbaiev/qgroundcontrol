@@ -1,6 +1,7 @@
 #include "GcsOptions.h"
 
 #include <QtCore/QSysInfo>
+#include <cstdlib>
 #include <QtGui/QColor>
 
 #include "APMMavlinkStreamRateSettings.h"
@@ -543,6 +544,7 @@ QString GcsOptions::importSettings(const QUrl &url)
         }
         target.setValue(key, source.value(key));
     }
+    importDone() = true;
     _importNote = skipped > 0
         ? tr("Файл з іншого пристрою: з'єднання, папки, вікно й USB-відео лишились цього пристрою.")
         : QString();
@@ -552,6 +554,13 @@ QString GcsOptions::importSettings(const QUrl &url)
 
 void GcsOptions::quitApp()
 {
+#ifdef Q_OS_ANDROID
+    // Android may keep the process (and every store's old copy in memory) after quit(); the settings
+    // are already on disk (sync above), so end the process for a clean start
+    if (importDone()) {
+        std::_Exit(0);
+    }
+#endif
     QCoreApplication::quit();
 }
 

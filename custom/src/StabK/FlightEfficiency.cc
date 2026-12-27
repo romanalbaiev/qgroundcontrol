@@ -1,4 +1,5 @@
 #include "FlightEfficiency.h"
+#include "GcsOptions.h"
 #include "BatteryBook.h"
 
 #include <QtCore/QSettings>
@@ -51,6 +52,9 @@ FlightEfficiency::FlightEfficiency(QObject *parent)
 
 void FlightEfficiency::_save()
 {
+    if (GcsOptions::importDone()) {
+        return;                     // a settings file was loaded: do not overwrite it with the old copy
+    }
     QSettings s;
     s.beginGroup(QLatin1String(kGroup));
     s.setValue(QStringLiteral("dryMassG"), _massG);

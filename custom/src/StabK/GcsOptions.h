@@ -96,7 +96,10 @@ public:
     /// Takes every key from such a file over the current settings; the app must restart to use them.
     Q_INVOKABLE QString importSettings(const QUrl &url);
     Q_INVOKABLE QString backupFileName() const;
-    Q_INVOKABLE QString importNote() const { return _importNote; }   ///< after importSettings: what was left out
+    Q_INVOKABLE QString importNote() const { return _importNote; }
+    /// Set once a settings file was taken over: the stores (packs, propellers) keep their old copy in
+    /// memory and must not write it back over the file before the app restarts
+    static bool &importDone() { static bool done = false; return done; }   ///< after importSettings: what was left out
     Q_INVOKABLE void quitApp();
 
     /// Dragged panel position as a fraction (0..1) of the free width/height; -1 = default place

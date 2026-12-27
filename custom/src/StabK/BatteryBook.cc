@@ -1,4 +1,5 @@
 #include "BatteryBook.h"
+#include "GcsOptions.h"
 
 #include "Vehicle.h"
 
@@ -298,6 +299,9 @@ void BatteryBook::_armedChanged(bool armed)
 
 void BatteryBook::_save()
 {
+    if (GcsOptions::importDone()) {
+        return;                     // a settings file was loaded: do not overwrite it with the old copy
+    }
     QSettings s;
     s.beginGroup(kGroup);
     s.remove("packs");

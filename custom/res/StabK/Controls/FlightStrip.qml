@@ -413,11 +413,21 @@ Item {
             anchors.rightMargin:    12 * root.s
             anchors.verticalCenter: parent.verticalCenter
             spacing:                10 * root.s
-            Text {                                                                                   // FR-25
+            // Pack voltage and per cell (Roman 28.12, in place of the hold hint). Yellow below the pack's
+            // warning level per cell, red below its critical level (the same fields that go to the FC).
+            OsdValue {
+                id: packVolt
+                s: root.s
                 anchors.verticalCenter: parent.verticalCenter
-                color:                  Theme.c("#c9ced3")
-                font.pixelSize:         16 * root.s
-                text:                   qsTr("Утримати: КРУЇЗ, ПОСАДКА · Esc — скасувати вибір")
+                opacity: root.dim("sys")
+                readonly property var  book: QGroundControl.corePlugin.batteries
+                readonly property var  pack: book && book.activeIndex >= 0 && book.activeIndex < book.batteries.length ? book.batteries[book.activeIndex] : null
+                readonly property real cell: root._cells > 0 && !isNaN(root._volt) ? root._volt / root._cells : NaN
+                label: qsTr("АКБ")
+                value: isNaN(root._volt) ? "—" : root._volt.toFixed(1)
+                unit:  qsTr("В") + (isNaN(cell) ? "" : " · " + cell.toFixed(2) + qsTr(" В/банку"))
+                valueColor: isNaN(cell) || !pack ? Theme.c("#ffffff")
+                          : (cell < pack.vCrit ? root.red : (cell < pack.vWarn ? root.yellow : Theme.c("#ffffff")))
             }
             OsdChip {
                 s: root.s * 0.85; text: qsTr("ПЕРЕВІРКА")

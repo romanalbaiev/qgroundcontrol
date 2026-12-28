@@ -7,8 +7,9 @@ Row {
     property string label
     property string value
     property string unit
+    property color  valueColor: Theme.c("#ffffff")
     spacing: 6 * s
     Text { text: v.label; color: Theme.c("#c9ced3"); font.pixelSize: 19 * v.s; anchors.baseline: big.baseline }
-    Text { id: big; text: v.value; color: Theme.c("#ffffff"); font.pixelSize: 36 * v.s; font.bold: true }
+    Text { id: big; text: v.value; color: v.valueColor; font.pixelSize: 36 * v.s; font.bold: true }
     Text { text: v.unit; color: Theme.c("#c9ced3"); font.pixelSize: 19 * v.s; anchors.baseline: big.baseline }
 }

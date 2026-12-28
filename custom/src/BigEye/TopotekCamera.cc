@@ -13,20 +13,22 @@ QGC_LOGGING_CATEGORY(TopotekCameraLog, "BigEye.TopotekCamera")
 
 namespace {
 constexpr const char *kGroup = "BigEye/Camera";
-constexpr const char *kDefaultHost = "192.168.144.108";   // ArduPilot's documented default for Topotek
-constexpr int kDefaultPort = 9003;                        // the port the camera listens on for commands
+constexpr const char *kDefaultHost = "192.168.144.108";
+constexpr int kDefaultPort = 9003;      // the camera's ControlPortConfig
+constexpr int kDefaultRxPort = 9004;    // where the camera sends, confirmed on the wire
 
-constexpr char kSrc = 'U';
+constexpr char kSrc = 'P';          // network client; 'U' is the serial port and is ignored here
 constexpr char kDstSystem = 'D';    // system and image: photo, recording, picture layout, SD card
-constexpr char kDstGimbal = 'G';    // gimbal: angles, rates, mode, version, model
-constexpr char kDstLens   = 'M';    // lens: zoom, focus
+constexpr char kDstGimbal = 'G';    // gimbal: rates, angles, mode, version, model
+constexpr char kDstLens   = 'M';    // lens: zoom, focus, rangefinder
 
-constexpr int kTickMs = 250;
-constexpr qint64 kOnlineMs = 2500;      ///< no reply for this long: the camera counts as lost
-constexpr qint64 kAttitudeStaleMs = 1500;
-constexpr qint64 kZoomStaleMs = 5000;
+constexpr int kTickMs = 100;
+constexpr qint64 kOnlineMs = 2500;
+constexpr qint64 kTempStaleMs = 3000;
 constexpr int kPacketMin = 12;
 constexpr int kPacketMax = 72;
+constexpr int kMaxRaw = 99;         // the speed commands take -99..99
+constexpr double kAimDoneDeg = 1.0;
 } // namespace
 
 TopotekCamera::TopotekCamera(QObject *parent)
@@ -36,11 +38,14 @@ TopotekCamera::TopotekCamera(QObject *parent)
     settings.beginGroup(kGroup);
     _host = settings.value(QStringLiteral("host"), QString::fromLatin1(kDefaultHost)).toString();
     _port = settings.value(QStringLiteral("port"), kDefaultPort).toInt();
+    _rxPort = settings.value(QStringLiteral("rxPort"), kDefaultRxPort).toInt();
     _enabled = settings.value(QStringLiteral("enabled"), true).toBool();
-    _zoomScale = qBound(1, settings.value(QStringLiteral("zoomScale"), 10).toInt(), 1000);
     _pitchMin = qBound(-90.0, settings.value(QStringLiteral("pitchMin"), -90.0).toDouble(), 0.0);
     _pitchMax = qBound(0.0, settings.value(QStringLiteral("pitchMax"), 45.0).toDouble(), 120.0);
-    _aimSpeed = qBound(1, settings.value(QStringLiteral("aimSpeed"), 60).toInt(), 99);
+    _aimSpeed = qBound(1, settings.value(QStringLiteral("aimSpeed"), 60).toInt(), kMaxRaw);
+    _degPerSec = qBound(1.0, settings.value(QStringLiteral("degPerSec"), 40.0).toDouble(), 200.0);
+    _zoomSweepSec = qBound(0.5, settings.value(QStringLiteral("zoomSweepSec"), 6.0).toDouble(), 60.0);
+    _zoomMax = qBound(1.0, settings.value(QStringLiteral("zoomMax"), 10.0).toDouble(), 100.0);
     _streamUrl = settings.value(QStringLiteral("streamUrl")).toString();
     _streamUrlAlt = settings.value(QStringLiteral("streamUrlAlt")).toString();
     settings.endGroup();
@@ -83,6 +88,18 @@ void TopotekCamera::setPort(int v)
     }
     _port = port;
     _save();
+    emit settingsChanged();
+    emit changed();
+}
+
+void TopotekCamera::setRxPort(int v)
+{
+    const int port = qBound(1, v, 65535);
+    if (port == _rxPort) {
+        return;
+    }
+    _rxPort = port;
+    _save();
     if (_enabled) {
         _close();
         _open();
@@ -103,18 +120,6 @@ void TopotekCamera::setEnabled(bool v)
     } else {
         _close();
     }
-    emit settingsChanged();
-    emit changed();
-}
-
-void TopotekCamera::setZoomScale(int v)
-{
-    const int scale = qBound(1, v, 1000);
-    if (scale == _zoomScale) {
-        return;
-    }
-    _zoomScale = scale;
-    _save();
     emit settingsChanged();
     emit changed();
 }
@@ -143,7 +148,7 @@ void TopotekCamera::setPitchMax(double v)
 
 void TopotekCamera::setAimSpeed(int v)
 {
-    const int value = qBound(1, v, 99);
+    const int value = qBound(1, v, kMaxRaw);
     if (value == _aimSpeed) {
         return;
     }
@@ -152,9 +157,42 @@ void TopotekCamera::setAimSpeed(int v)
     emit settingsChanged();
 }
 
+void TopotekCamera::setDegPerSec(double v)
+{
+    const double value = qBound(1.0, v, 200.0);
+    if (qFuzzyCompare(value, _degPerSec)) {
+        return;
+    }
+    _degPerSec = value;
+    _save();
+    emit settingsChanged();
+}
+
+void TopotekCamera::setZoomSweepSec(double v)
+{
+    const double value = qBound(0.5, v, 60.0);
+    if (qFuzzyCompare(value, _zoomSweepSec)) {
+        return;
+    }
+    _zoomSweepSec = value;
+    _save();
+    emit settingsChanged();
+}
+
+void TopotekCamera::setZoomMax(double v)
+{
+    const double value = qBound(1.0, v, 100.0);
+    if (qFuzzyCompare(value, _zoomMax)) {
+        return;
+    }
+    _zoomMax = value;
+    _save();
+    emit settingsChanged();
+}
+
 QString TopotekCamera::streamUrl() const
 {
-    // Topotek serves its own RTSP: stream=0 is the full-size picture, stream=1 the small one
+    // stream=0 is the picture-in-picture view on this camera, stream=1 the thermal one
     return _streamUrl.isEmpty() ? QStringLiteral("rtsp://%1:554/stream=0").arg(_host) : _streamUrl;
 }
 
@@ -191,11 +229,14 @@ void TopotekCamera::_save()
     settings.beginGroup(kGroup);
     settings.setValue(QStringLiteral("host"), _host);
     settings.setValue(QStringLiteral("port"), _port);
+    settings.setValue(QStringLiteral("rxPort"), _rxPort);
     settings.setValue(QStringLiteral("enabled"), _enabled);
-    settings.setValue(QStringLiteral("zoomScale"), _zoomScale);
     settings.setValue(QStringLiteral("pitchMin"), _pitchMin);
     settings.setValue(QStringLiteral("pitchMax"), _pitchMax);
     settings.setValue(QStringLiteral("aimSpeed"), _aimSpeed);
+    settings.setValue(QStringLiteral("degPerSec"), _degPerSec);
+    settings.setValue(QStringLiteral("zoomSweepSec"), _zoomSweepSec);
+    settings.setValue(QStringLiteral("zoomMax"), _zoomMax);
     settings.setValue(QStringLiteral("streamUrl"), _streamUrl);
     settings.setValue(QStringLiteral("streamUrlAlt"), _streamUrlAlt);
     settings.endGroup();
@@ -208,22 +249,9 @@ bool TopotekCamera::online() const
     return _lastReply.isValid() && _lastReply.elapsed() < kOnlineMs;
 }
 
-bool TopotekCamera::attitudeKnown() const
+bool TopotekCamera::temperatureKnown() const
 {
-    return _lastAttitude.isValid() && _lastAttitude.elapsed() < kAttitudeStaleMs;
-}
-
-bool TopotekCamera::zoomKnown() const
-{
-    return _zoomSeen && _lastZoom.isValid() && _lastZoom.elapsed() < kZoomStaleMs;
-}
-
-double TopotekCamera::zoom() const
-{
-    if (!zoomKnown()) {
-        return qQNaN();
-    }
-    return double(_zoomRaw) / double(_zoomScale);
+    return !std::isnan(_temperature) && _lastTemp.isValid() && _lastTemp.elapsed() < kTempStaleMs;
 }
 
 QString TopotekCamera::status() const
@@ -232,15 +260,12 @@ QString TopotekCamera::status() const
         return tr("вимкнено в налаштуваннях");
     }
     if (!_socket) {
-        return tr("сокет не відкрито");
+        return tr("порт %1 зайнятий іншою програмою").arg(_rxPort);
     }
     if (!online()) {
-        return tr("немає відповіді від %1:%2").arg(_host).arg(_port);
+        return tr("немає телеметрії на порт %1").arg(_rxPort);
     }
-    if (!_model.isEmpty()) {
-        return tr("на зв'язку · %1").arg(_model);
-    }
-    return tr("на зв'язку");
+    return _model.isEmpty() ? tr("на зв'язку") : tr("на зв'язку · %1").arg(_model);
 }
 
 void TopotekCamera::_setLastMessage(const QString &text)
@@ -258,13 +283,17 @@ void TopotekCamera::_open()
     }
     _socket = new QUdpSocket(this);
     (void) connect(_socket, &QUdpSocket::readyRead, this, &TopotekCamera::_readDatagrams);
-    // Bound rather than connected: the socket holds a local port from the first moment, so the
-    // camera's replies land on it, and a command never waits on a connection state
-    if (!_socket->bind(QHostAddress::AnyIPv4, 0)) {
-        qCWarning(TopotekCameraLog) << "bind failed" << _socket->errorString();
+    // Bound to the port the camera sends to: it answers there, not to whichever port asked
+    if (!_socket->bind(QHostAddress::AnyIPv4, quint16(_rxPort), QUdpSocket::ShareAddress)) {
+        qCWarning(TopotekCameraLog) << "bind" << _rxPort << "failed:" << _socket->errorString();
+        _socket->deleteLater();
+        _socket = nullptr;
+        emit changed();
+        return;
     }
+    _lastStep.start();
     _timer.start();
-    qCDebug(TopotekCameraLog) << "camera link to" << _host << _port;
+    qCDebug(TopotekCameraLog) << "camera" << _host << _port << "listening on" << _rxPort;
     emit changed();
 }
 
@@ -276,13 +305,47 @@ void TopotekCamera::_close()
         _socket = nullptr;
     }
     _lastReply.invalidate();
-    _lastAttitude.invalidate();
-    _lastZoom.invalidate();
-    _zoomSeen = false;
+    _lastTemp.invalidate();
     _followSent = false;
+    _pitchRaw = 0;
+    _yawRaw = 0;
+    _zoomDir = 0;
+    _aimTarget = qQNaN();
     _buffer.clear();
     emit changed();
     emit attitudeChanged();
+}
+
+// Keeps our own idea of where the gimbal points and how far the lens has zoomed, because this
+// camera reports neither. Both are estimates and the interface says so.
+void TopotekCamera::_integrate()
+{
+    if (!_lastStep.isValid()) {
+        _lastStep.start();
+        return;
+    }
+    const double dt = _lastStep.restart() / 1000.0;
+    if (dt <= 0 || dt > 1.0) {
+        return;                     // a long gap means the app was busy; do not invent movement
+    }
+    bool moved = false;
+    if ((_pitchRaw != 0) && !_attitudeReported) {
+        _pitch = qBound(_pitchMin, _pitch + (_pitchRaw / double(kMaxRaw)) * _degPerSec * dt, _pitchMax);
+        moved = true;
+    }
+    if ((_yawRaw != 0) && !_attitudeReported) {
+        _yaw += (_yawRaw / double(kMaxRaw)) * _degPerSec * dt;
+        _yaw = qBound(-180.0, _yaw, 180.0);
+        moved = true;
+    }
+    if ((_zoomDir != 0) && !_zoomReported && (_zoomSweepSec > 0)) {
+        const double perSec = (_zoomMax - 1.0) / _zoomSweepSec;
+        _zoom = qBound(1.0, _zoom + _zoomDir * perSec * dt, _zoomMax);
+        emit changed();
+    }
+    if (moved) {
+        emit attitudeChanged();
+    }
 }
 
 void TopotekCamera::_tick()
@@ -291,39 +354,35 @@ void TopotekCamera::_tick()
         return;
     }
     ++_step;
+    _integrate();
 
-    // The camera streams its angles for a while once asked, so the ask is repeated every second
-    if (_step % 4 == 0) {
-        _sendByte(kDstGimbal, "GIA", true, 0x01);
-    }
-    // Zoom level: the only way to show a real magnification rather than a guess.
-    // While the lens is moving it is asked every tick, otherwise once a second.
-    if ((_zoomDir != 0) || (_step % 4 == 2)) {
-        _send(kDstLens, "ZOM", false, QByteArray());
-    }
-    // SD card: asked for the remaining capacity, which also answers whether a card is there
-    if (_step % 20 == 0) {
-        _sendByte(kDstSystem, "SDC", false, 0x00);
-    }
-    if ((_step % 12 == 0) && (_trackState == TrackUnknown)) {
-        _sendByte(kDstSystem, "TRC", false, 0x00);
-    }
-    if (_step % 20 == 4) {
-        if (_model.isEmpty()) {
-            _sendByte(kDstGimbal, "PA2", false, 0x00);
-        }
-        if (_firmware.isEmpty()) {
-            _sendByte(kDstGimbal, "VSN", false, 0x00);
+    // Driving to a commanded angle: slow down near it, stop on arrival
+    if (!std::isnan(_aimTarget)) {
+        const double left = _aimTarget - _pitch;
+        if (std::fabs(left) <= kAimDoneDeg) {
+            _aimTarget = qQNaN();
+            _sendPitchRaw(0);
+        } else {
+            const double slowFrom = qMax(5.0, _degPerSec * 0.25);
+            double share = qMin(1.0, std::fabs(left) / slowFrom);
+            share = qMax(0.15, share);
+            const int raw = int(std::lround(share * _aimSpeed)) * (left > 0 ? 1 : -1);
+            if (raw != _pitchRaw) {
+                _sendPitchRaw(raw);
+            }
         }
     }
-    // The camera follows the airframe's nose (Roman, 28.12): that mode is set once the camera
-    // answers, so a power cycle or a swap to another camera cannot leave it holding a heading
+
+    // The camera follows the airframe's nose on this aircraft; set once it is answering
     if (online() && !_followSent) {
         _followSent = true;
         _sendByte(kDstGimbal, "PTZ", true, 0x07);
     }
-    if (_step % 4 == 0) {
-        emit changed();                 // online, status and the readings the panel shows
+    if (_step % 50 == 0) {
+        requestState();             // harmless; this model answers nothing, a newer one will
+    }
+    if (_step % 10 == 0) {
+        emit changed();             // online, status
     }
 }
 
@@ -353,7 +412,7 @@ bool TopotekCamera::_hexValue(const QByteArray &text, int offset, int length, qu
     return ok;
 }
 
-void TopotekCamera::_send(char dst, const char *id, bool write, const QByteArray &data, bool fixedLen)
+void TopotekCamera::_send(char dst, const char *id, bool write, const QByteArray &data)
 {
     if (!_socket || (data.size() > 0x0f)) {
         return;
@@ -361,8 +420,8 @@ void TopotekCamera::_send(char dst, const char *id, bool write, const QByteArray
     QByteArray frame;
     frame.reserve(kPacketMin + data.size());
     frame.append('#');
-    frame.append(fixedLen ? 'T' : 't');
-    frame.append(fixedLen ? 'P' : 'p');
+    frame.append('T');
+    frame.append('P');
     frame.append(kSrc);
     frame.append(dst);
     frame.append(_hexChar(quint8(data.size())));
@@ -399,7 +458,9 @@ void TopotekCamera::_readDatagrams()
             _buffer = _buffer.right(2 * kPacketMax);
         }
 
-        // Frames can share a datagram or be split across two, so the buffer is walked frame by frame
+        // Frames can share a datagram or be split across two, so the buffer is walked frame by
+        // frame. Two layouts are accepted: the documented one (one length character then r/w)
+        // and the older one this camera streams (two length characters, no r/w).
         for (;;) {
             const int start = _buffer.indexOf('#');
             if (start < 0) {
@@ -418,12 +479,28 @@ void TopotekCamera::_readDatagrams()
                 _buffer.remove(0, 1);
                 continue;
             }
+            const char ctrl = _buffer.at(6);
+            const bool documented = (ctrl == 'r') || (ctrl == 'w');
             quint32 dataLen = 0;
-            if (!_hexValue(_buffer, 5, 1, dataLen)) {
+            int idAt = 0;
+            if (documented) {
+                if (!_hexValue(_buffer, 5, 1, dataLen)) {
+                    _buffer.remove(0, 1);
+                    continue;
+                }
+                idAt = 7;
+            } else {
+                if (!_hexValue(_buffer, 5, 2, dataLen)) {
+                    _buffer.remove(0, 1);
+                    continue;
+                }
+                idAt = 7;
+            }
+            const int frameLen = idAt + 3 + int(dataLen) + 2;
+            if (frameLen > kPacketMax) {
                 _buffer.remove(0, 1);
                 continue;
             }
-            const int frameLen = kPacketMin + int(dataLen);
             if (_buffer.size() < frameLen) {
                 break;                      // the rest has not arrived yet
             }
@@ -432,55 +509,60 @@ void TopotekCamera::_readDatagrams()
                 crc += quint8(_buffer.at(i));
             }
             quint32 crcSent = 0;
-            const bool crcRead = _hexValue(_buffer, frameLen - 2, 2, crcSent);
-            if (!crcRead || (quint8(crcSent) != crc)) {
-                qCDebug(TopotekCameraLog) << "bad crc" << _buffer.left(frameLen);
+            if (!_hexValue(_buffer, frameLen - 2, 2, crcSent) || (quint8(crcSent) != crc)) {
                 _buffer.remove(0, 1);
                 continue;
             }
             const char sender = _buffer.at(3);
-            const QByteArray id = _buffer.mid(7, 3);
-            const QByteArray data = _buffer.mid(10, int(dataLen));
+            const QByteArray id = _buffer.mid(idAt, 3);
+            const QByteArray data = _buffer.mid(idAt + 3, int(dataLen));
             _buffer.remove(0, frameLen);
             _handleFrame(sender, id, data);
         }
     }
 }
 
-void TopotekCamera::_handleFrame(char dst, const QByteArray &id, const QByteArray &data)
+void TopotekCamera::_handleFrame(char sender, const QByteArray &id, const QByteArray &data)
 {
-    Q_UNUSED(dst);
+    Q_UNUSED(sender);
     _lastReply.start();
 
+    if (id == "TMP") {
+        // Temperature telemetry, about 20 Hz. The field layout is not documented and has not
+        // been worked out yet, so only the first value is taken, in hundredths of a degree,
+        // and the frame counts as proof the camera is alive.
+        quint32 raw = 0;
+        if (_hexValue(data, 0, 4, raw)) {
+            _temperature = qint16(raw) / 10.0;
+            _lastTemp.start();
+        }
+        return;
+    }
     if (id == "GIA") {
-        // yaw, pitch, roll, each four hex characters in hundredths of a degree; the protocol counts
-        // pitch positive downwards, the interface negative (as on the Stab-K tilt scale)
+        // A camera that does report its angles: yaw, pitch, roll, hundredths of a degree.
+        // The protocol counts pitch positive downwards, the interface negative.
         quint32 yawRaw = 0;
         quint32 pitchRaw = 0;
-        quint32 rollRaw = 0;
-        if (_hexValue(data, 0, 4, yawRaw) && _hexValue(data, 4, 4, pitchRaw) && _hexValue(data, 8, 4, rollRaw)) {
+        if (_hexValue(data, 0, 4, yawRaw) && _hexValue(data, 4, 4, pitchRaw)) {
             _yaw = qint16(yawRaw) / 100.0;
             _pitch = -qint16(pitchRaw) / 100.0;
-            _roll = qint16(rollRaw) / 100.0;
-            _lastAttitude.start();
+            _attitudeReported = true;
             emit attitudeChanged();
         }
         return;
     }
     if (id == "ZOM") {
         quint32 raw = 0;
-        // The driver never reads this reply, so its width is not documented there: four hex
-        // characters are tried first, then two. zoomScale turns the number into a magnification.
         if (_hexValue(data, 0, 4, raw) || _hexValue(data, 0, 2, raw)) {
-            _zoomRaw = raw;
-            _zoomSeen = true;
-            _lastZoom.start();
+            _zoom = raw / 10.0;         // tenths; corrected against the picture if a camera differs
+            _zoomReported = true;
             emit changed();
         }
         return;
     }
     if (id == "REC") {
         const bool recording = (data.size() > 0) && (data.at(0) == '1' || (data.size() > 1 && data.at(1) == '1'));
+        _recordingReported = true;
         if (recording != _recording) {
             _recording = recording;
             _setLastMessage(recording ? tr("Камера: запис почався") : tr("Камера: запис зупинено"));
@@ -491,10 +573,10 @@ void TopotekCamera::_handleFrame(char dst, const QByteArray &id, const QByteArra
     if (id == "SDC") {
         if (data.startsWith("NNNN")) {
             if (_sdState != 2) {
-                _setLastMessage(tr("Камера: немає SD-картки або вона несправна"));
+                _setLastMessage(tr("Камера: немає SD-картки"));
             }
             _sdState = 2;
-            _sdText = tr("немає або несправна");
+            _sdText = tr("немає");
         } else {
             _sdState = 1;
             _sdText = QString::fromLatin1(data).trimmed();
@@ -506,19 +588,6 @@ void TopotekCamera::_handleFrame(char dst, const QByteArray &id, const QByteArra
         quint32 raw = 0;
         if (_hexValue(data, 0, 2, raw) && (raw <= LensSubOnly)) {
             _lens = int(raw);
-            emit changed();
-        }
-        return;
-    }
-    if (id == "TRC") {
-        if (!data.isEmpty()) {
-            switch (data.at(0)) {
-            case '0': _trackState = TrackOff; break;
-            case '1': _trackState = TrackWaiting; break;
-            case '2': _trackState = TrackRunning; break;
-            case '4': _trackState = TrackUnsupported; break;
-            default: _trackState = TrackUnknown; break;
-            }
             emit changed();
         }
         return;
@@ -563,8 +632,14 @@ void TopotekCamera::setRecording(bool on)
         return;
     }
     _sendByte(kDstSystem, "REC", true, on ? 0x01 : 0x00);
-    // The camera answers with REC; until then the button shows the command that went out
+    if (!_recordingReported) {
+        // This camera confirms nothing, so the button follows the command that went out
+        _recording = on;
+        _setLastMessage(on ? tr("Запис увімкнено (камера не підтверджує)")
+                           : tr("Запис вимкнено (камера не підтверджує)"));
+    }
     _sendByte(kDstSystem, "REC", false, 0x00);
+    emit changed();
 }
 
 void TopotekCamera::toggleRecording()
@@ -579,17 +654,11 @@ void TopotekCamera::zoomStep(int dir)
     const quint8 value = (clamped > 0) ? 0x02 : ((clamped < 0) ? 0x01 : 0x00);
     _sendByte(kDstLens, "ZMC", true, value);
     if (clamped == 0) {
-        // the driver re-sends the stop once, because losing it leaves the lens running
-        _sendByte(kDstLens, "ZMC", true, 0x00);
+        _sendByte(kDstLens, "ZMC", true, 0x00);   // losing the stop would leave the lens running
     }
     _zoomDir = clamped;
-    requestZoom();
-    emit changed();
-}
-
-void TopotekCamera::requestZoom()
-{
     _send(kDstLens, "ZOM", false, QByteArray());
+    emit changed();
 }
 
 void TopotekCamera::setLens(int lens)
@@ -605,69 +674,112 @@ void TopotekCamera::setLens(int lens)
 void TopotekCamera::nextLens()
 {
     _sendByte(kDstSystem, "PIP", true, 0x0a);
-    _lens = LensUnknown;            // the camera reports which layout it ended on
+    if (_lens >= LensMainOnly) {
+        _lens = (_lens + 1) % 4;        // the camera does not say; we follow the command
+    }
     emit changed();
 }
 
-void TopotekCamera::setPitchYaw(double pitchDeg, double yawDeg, int speed)
+void TopotekCamera::_sendPitchRaw(int raw)
 {
-    setPitch(pitchDeg, speed);
-    const int rate = (speed > 0) ? speed : _aimSpeed;
-
-    const int yawCd = qBound(-18000, int(std::lround(yawDeg * 100.0)), 18000);
-    QByteArray data(6, '0');
-    const QByteArray yawHex = QByteArray::number(quint16(qint16(yawCd)), 16).toUpper().rightJustified(4, '0');
-    const QByteArray speedHex = _hex2(quint8(qBound(1, rate, 99)));
-    data.replace(0, 4, yawHex);
-    data.replace(4, 2, speedHex);
-    _send(kDstGimbal, "GAY", true, data, false);
+    const int value = qBound(-kMaxRaw, raw, kMaxRaw);
+    _pitchRaw = value;
+    // The protocol counts pitch positive downwards, the interface positive up
+    _sendByte(kDstGimbal, "GSP", true, quint8(qint8(-value)));
 }
 
-void TopotekCamera::setPitch(double pitchDeg, int speed)
+void TopotekCamera::_sendYawRaw(int raw)
 {
-    // the protocol counts pitch positive downwards
-    const double clamped = qBound(_pitchMin, pitchDeg, _pitchMax);
-    const int pitchCd = qBound(-9000, int(std::lround(-clamped * 100.0)), 9000);
-    QByteArray data(6, '0');
-    const QByteArray pitchHex = QByteArray::number(quint16(qint16(pitchCd)), 16).toUpper().rightJustified(4, '0');
-    const QByteArray speedHex = _hex2(quint8(qBound(1, speed > 0 ? speed : _aimSpeed, 99)));
-    data.replace(0, 4, pitchHex);
-    data.replace(4, 2, speedHex);
-    _send(kDstGimbal, "GIP", true, data, false);
+    const int value = qBound(-kMaxRaw, raw, kMaxRaw);
+    _yawRaw = value;
+    _sendByte(kDstGimbal, "GSY", true, quint8(qint8(value)));
+}
+
+void TopotekCamera::setPitch(double pitchDeg)
+{
+    _aimTarget = qBound(_pitchMin, pitchDeg, _pitchMax);
+    // the tick drives and stops it; one rate goes out now so the gimbal starts without delay
+    const double left = _aimTarget - _pitch;
+    if (std::fabs(left) <= kAimDoneDeg) {
+        _aimTarget = qQNaN();
+        _sendPitchRaw(0);
+        return;
+    }
+    _sendPitchRaw(left > 0 ? _aimSpeed : -_aimSpeed);
 }
 
 void TopotekCamera::setRates(double pitchRate, double yawRate)
 {
-    const auto raw = [](double rate) {
-        return quint8(qint8(qBound(-99, int(std::lround(rate)), 99)));
+    _aimTarget = qQNaN();           // the pilot is steering by hand now
+    const auto raw = [this](double rate) {
+        return int(std::lround(qBound(-1.0, rate / qMax(1.0, _degPerSec), 1.0) * kMaxRaw));
     };
-    QByteArray data;
-    data.append(_hex2(raw(yawRate)));
-    data.append(_hex2(raw(-pitchRate)));   // positive downwards, as above
-    data.append(_hex2(0));
-    _send(kDstGimbal, "YPR", true, data, false);
+    _sendPitchRaw(raw(pitchRate));
+    _sendYawRaw(raw(yawRate));
 }
 
 void TopotekCamera::stopMotion()
 {
+    _aimTarget = qQNaN();
+    _sendPitchRaw(0);
+    _sendYawRaw(0);
     _sendByte(kDstGimbal, "PTZ", true, 0x00);
 }
 
 void TopotekCamera::goHome()
 {
+    _aimTarget = qQNaN();
+    _pitchRaw = 0;
+    _yawRaw = 0;
     _sendByte(kDstGimbal, "PTZ", true, 0x05);
+    if (!_attitudeReported) {
+        _pitch = 0;
+        _yaw = 0;
+        emit attitudeChanged();
+    }
     _setLastMessage(tr("Камера: у початкове положення"));
 }
 
 void TopotekCamera::setYawLock(bool lock)
 {
     _sendByte(kDstGimbal, "PTZ", true, lock ? 0x06 : 0x07);
-    _setLastMessage(lock ? tr("Камера: тримає напрямок") : tr("Камера: за курсом борту"));
+    _setLastMessage(lock ? tr("Камера: тримає напрямок") : tr("Камера: за носом борту"));
 }
 
 void TopotekCamera::trackStop()
 {
     _sendByte(kDstSystem, "TRC", true, 0x01);
-    _trackState = TrackOff;
+    emit changed();
+}
+
+void TopotekCamera::setRangefinder(int mode)
+{
+    const quint8 value = quint8(qBound(0, mode, 3));
+    _sendByte(kDstLens, "LRF", true, value);
+}
+
+void TopotekCamera::requestState()
+{
+    _sendByte(kDstGimbal, "GIA", true, 0x01);   // ask for the angle stream, if this model has one
+    _send(kDstLens, "ZOM", false, QByteArray());
+    _sendByte(kDstSystem, "SDC", false, 0x00);
+    if (_model.isEmpty()) {
+        _sendByte(kDstGimbal, "PA2", false, 0x00);
+    }
+    if (_firmware.isEmpty()) {
+        _sendByte(kDstGimbal, "VSN", false, 0x00);
+    }
+}
+
+void TopotekCamera::resetEstimates(double pitchDeg, double zoomX)
+{
+    if (!_attitudeReported) {
+        _pitch = qBound(_pitchMin, pitchDeg, _pitchMax);
+        _yaw = 0;
+        emit attitudeChanged();
+    }
+    if (!_zoomReported) {
+        _zoom = qBound(1.0, zoomX, _zoomMax);
+    }
     emit changed();
 }

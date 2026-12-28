@@ -629,10 +629,20 @@ Rectangle {
                         onChanged: (v) => root._cam.host = v
                     }
                     NumRow {
-                        label: qsTr("Порт керування")
+                        label: qsTr("Порт команд у камері")
                         value: root._cam ? root._cam.port : 0
                         step: 1; min: 1; max: 65535
                         onChanged: (v) => root._cam.port = v
+                    }
+                    NumRow {
+                        label: qsTr("Наш порт, куди камера відповідає")
+                        value: root._cam ? root._cam.rxPort : 0
+                        step: 1; min: 1; max: 65535
+                        onChanged: (v) => root._cam.rxPort = v
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Камера відповідає не тому, хто спитав, а на свій усталений порт — типово 9004. У Windows вхідні пакети на нього блокує брандмауер, доки не дозволити їх правилом для UDP.")
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
@@ -646,20 +656,20 @@ Rectangle {
 
                     Section { text: qsTr("Відеопотік із камери") }
                     TextRow {
-                        label: qsTr("Основний потік (RTSP)")
+                        label: qsTr("Перший потік (RTSP)")
                         value: root._cam ? root._cam.streamUrl : ""
-                        hint: qsTr("Камера віддає відео сама. Повний кадр — stream=0, зменшений — stream=1.")
+                        hint: qsTr("Камера віддає відео сама. На перевіреній камері stream=0 — картинка в картинці, stream=1 — тепловізор.")
                         onChanged: (v) => root._cam.streamUrl = v
                     }
                     TextRow {
-                        label: qsTr("Запасний потік (RTSP)")
+                        label: qsTr("Другий потік (RTSP)")
                         value: root._cam ? root._cam.streamUrlAlt : ""
                         onChanged: (v) => root._cam.streamUrlAlt = v
                     }
                     RowLayout {
                         spacing: 10
                         Repeater {
-                            model: [qsTr("Показувати основний"), qsTr("Показувати запасний")]
+                            model: [qsTr("Показувати перший"), qsTr("Показувати другий")]
                             Rectangle {
                                 Layout.preferredWidth: 200; Layout.preferredHeight: 40; radius: 6
                                 color: streamMa.pressed ? Theme.d("#3a3f44") : Theme.d("#24282c")
@@ -721,21 +731,33 @@ Rectangle {
                         step: 5; min: 1; max: 99
                         onChanged: (v) => root._cam.aimSpeed = v
                     }
+                    NumRow {
+                        label: qsTr("Градусів за секунду на повній швидкості")
+                        value: root._cam ? root._cam.degPerSec : 40
+                        step: 5; min: 1; max: 200; units: "°/с"
+                        onChanged: (v) => root._cam.degPerSec = v
+                    }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                        text: qsTr("Камера йде за носом борту. Межі кутів візьміть із паспорта камери — поки стоять ті, що ArduPilot радить для Topotek.")
+                        text: qsTr("Камера йде за носом борту. Межі кутів візьміть із паспорта камери. Градуси за секунду потрібні, бо перевірена камера свого кута не повідомляє: застосунок веде кут за часом і швидкістю, і позначає його «~». Заміряйте: повна швидкість, дві секунди, поділіть пройдений кут на дві.")
                     }
 
                     Section { text: qsTr("Зум") }
                     NumRow {
-                        label: qsTr("Дільник показника зуму")
-                        value: root._cam ? root._cam.zoomScale : 10
-                        step: 1; min: 1; max: 100
-                        onChanged: (v) => root._cam.zoomScale = v
+                        label: qsTr("Найбільша кратність")
+                        value: root._cam ? root._cam.zoomMax : 10
+                        step: 1; min: 1; max: 100; units: "×"
+                        onChanged: (v) => root._cam.zoomMax = v
+                    }
+                    NumRow {
+                        label: qsTr("Секунд від ×1 до кінця")
+                        value: root._cam ? root._cam.zoomSweepSec : 6
+                        step: 0.5; decimals: 1; min: 0.5; max: 60; units: qsTr("с")
+                        onChanged: (v) => root._cam.zoomSweepSec = v
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                        text: qsTr("Камера віддає кратність числом, а в якій одиниці — у протоколі не описано. Якщо на екрані ×25, а насправді ×2,5 — поставте 100 замість 10. Звірте на землі: оптичний зум цієї камери 10×, далі йде цифровий.")
+                        text: qsTr("Перевірена камера кратності не повідомляє, тож показник рахується за часом роботи зуму. Заміряйте секундоміром, скільки йде від ×1 до краю, і впишіть сюди — тоді число на екрані буде близьке до правди. Доки воно рахункове, біля нього стоїть «~».")
                     }
 
                     Section { text: qsTr("Якість запису на SD-картку камери") }

@@ -43,7 +43,7 @@ Item {
     function aim(deg) {
         if (!_online) return
         target = Math.max(pitchMin, Math.min(pitchMax, deg))
-        cam.setPitch(target, 60)
+        cam.setPitch(target)
     }
 
     // ------------------------------------------------------------------ scale
@@ -119,6 +119,14 @@ Item {
             font.bold: true
             text: (root._known ? "" : "~") + Math.round(root._pitch) + "°"
         }
+    }
+    Text {
+        visible: !root._known && root._online
+        x: root._axis - 34 * root.s
+        y: root.ty(root.pitchMin) + 34 * root.s
+        text: qsTr("кут за нашим відліком")
+        color: Theme.c("#8b9096")
+        font.pixelSize: 13 * root.s
     }
 
     // A drag anywhere along the scale aims the camera
@@ -196,8 +204,8 @@ Item {
             border.color: Theme.c("#5b5f63")
             Text {
                 anchors.centerIn: parent
-                text: !root.cam || !root.cam.zoomKnown ? "×?" : "×" + root.cam.zoom.toFixed(1)
-                color: root.cam && root.cam.zoomKnown ? Theme.c("#ffffff") : Theme.c("#8b9096")
+                text: !root.cam ? "×?" : (root.cam.zoomKnown ? "" : "~") + "×" + root.cam.zoom.toFixed(1)
+                color: Theme.c("#ffffff")
                 font.pixelSize: 21 * root.s
                 font.bold: true
             }
@@ -226,6 +234,23 @@ Item {
                     onCanceled: root.cam.zoomStep(0)
                 }
             }
+        }
+    }
+
+    // Frame temperature from the camera's own telemetry stream
+    Rectangle {
+        visible: !!root.cam && root.cam.temperatureKnown
+        x: root._axis + 62 * root.s
+        y: root._top + 206 * root.s + 180 * root.s
+        width: 74 * root.s; height: 40 * root.s; radius: 8 * root.s
+        color: Theme.c("#e6141619")
+        border.color: Theme.c("#5b5f63")
+        Text {
+            anchors.centerIn: parent
+            text: root.cam ? root.cam.temperature.toFixed(1) + "°" : ""
+            color: Theme.c("#ffffff")
+            font.pixelSize: 17 * root.s
+            font.bold: true
         }
     }
 

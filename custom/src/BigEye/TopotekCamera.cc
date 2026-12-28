@@ -662,6 +662,15 @@ void TopotekCamera::_handleFrame(char sender, const QByteArray &id, const QByteA
         }
         return;
     }
+    if (id == "VID") {
+        // Kept as the camera spells it: the resolutions behind these values are not known yet
+        const QString value = QString::fromLatin1(data).trimmed();
+        if (!value.isEmpty() && (value != _videoMode)) {
+            _videoMode = value;
+            emit changed();
+        }
+        return;
+    }
     if (id == "BIT") {
         // The answer carries two characters; the first matched the megabits that had just
         // been set, and what the second one means is not yet known.
@@ -903,6 +912,8 @@ void TopotekCamera::requestState()
     _sendByte(kDstSystem, "TRC", false, 0x00);
     _sendVariable(kDstGimbal, "DRV", false, QByteArray("00000"));
     _sendByte(kDstSystem, "SDC", false, 0x00);
+    _sendByte(kDstSystem, "VID", false, 0x00);
+    _sendByte(kDstSystem, "BIT", false, 0x00);
     _sendByte(kDstGimbal, "GIA", true, 0x01);   // newer models answer this one
     _send(kDstLens, "ZOM", false, QByteArray());
     if (_model.isEmpty()) {

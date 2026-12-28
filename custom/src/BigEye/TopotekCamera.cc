@@ -31,6 +31,7 @@ constexpr int kMaxRaw = 99;         // the speed commands take -99..99
 constexpr double kAimDoneDeg = 1.0;
 constexpr int kZoomStepMax = 80;    // the range ODZ was seen to cover, ×1 .. full optical zoom
 constexpr int kDigitalZoomMax = 16;
+constexpr int kBitrateMaxMbit = 20;
 } // namespace
 
 TopotekCamera::TopotekCamera(QObject *parent)
@@ -661,6 +662,16 @@ void TopotekCamera::_handleFrame(char sender, const QByteArray &id, const QByteA
         }
         return;
     }
+    if (id == "BIT") {
+        // The answer carries two characters; the first matched the megabits that had just
+        // been set, and what the second one means is not yet known.
+        quint32 mbit = 0;
+        if (_hexValue(data, 0, 1, mbit) && (mbit > 0)) {
+            _bitrate = int(mbit);
+            emit changed();
+        }
+        return;
+    }
     if (id == "DFG") {
         quint32 level = 0;
         if (_hexValue(data, 1, 2, level)) {
@@ -780,9 +791,12 @@ void TopotekCamera::setVideoMode(int mode)
     _sendByte(kDstSystem, "VID", true, quint8(mode));
 }
 
-void TopotekCamera::setBitrate(int value)
+void TopotekCamera::setBitrate(int mbit)
 {
+    const int value = qBound(1, mbit, kBitrateMaxMbit);
     _sendByte(kDstSystem, "BIT", true, quint8(value));
+    _bitrate = value;
+    emit changed();
 }
 
 void TopotekCamera::setLens(int lens)

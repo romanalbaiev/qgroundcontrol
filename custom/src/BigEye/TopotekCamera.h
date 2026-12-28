@@ -66,6 +66,7 @@ class TopotekCamera : public QObject
     Q_PROPERTY(int     digitalZoom   READ digitalZoom   NOTIFY changed)   ///< digital zoom level
     Q_PROPERTY(int     defog         READ defog         NOTIFY changed)
     Q_PROPERTY(int     gimbalSpeed   READ gimbalSpeed   NOTIFY changed)
+    Q_PROPERTY(int     bitrateMbit   READ bitrateMbit   NOTIFY changed)
     Q_PROPERTY(bool    recording     READ recording     NOTIFY changed)
     Q_PROPERTY(bool    recordingKnown READ recordingKnown NOTIFY changed) ///< false: commanded, not confirmed
     Q_PROPERTY(int     sdState       READ sdState       NOTIFY changed)   ///< 0 unknown, 1 ok, 2 fault
@@ -138,6 +139,7 @@ public:
     int digitalZoom() const { return _digitalZoom; }
     int defog() const { return _defog; }
     int gimbalSpeed() const { return _gimbalSpeed; }
+    int bitrateMbit() const { return _bitrate; }
     bool recording() const { return _recording; }
     bool recordingKnown() const { return _recordingReported; }
     int sdState() const { return _sdState; }
@@ -181,9 +183,10 @@ public:
     Q_INVOKABLE void setDefog(int level);
     /// Gimbal speed as the native program's slider sets it: 1..100
     Q_INVOKABLE void setGimbalSpeed(int percent);
-    /// Video mode and bitrate, as the camera numbers them
+    /// Video mode, as the camera numbers them (meaning of the values not yet known)
     Q_INVOKABLE void setVideoMode(int mode);
-    Q_INVOKABLE void setBitrate(int value);
+    /// Recording and stream quality, in megabits per second
+    Q_INVOKABLE void setBitrate(int mbit);
     /// Asks for everything this camera might answer. Harmless when it answers nothing.
     Q_INVOKABLE void requestState();
     /// Takes the tracked pitch and zoom as correct again, after the pilot has checked the picture
@@ -251,6 +254,7 @@ private:
     int _digitalZoom = 1;
     int _defog = 0;
     int _gimbalSpeed = 75;      ///< what the native program's config had
+    int _bitrate = 0;           ///< megabits per second, 0 until the camera says
     bool _recording = false;
     bool _recordingReported = false;
     int _sdState = 0;

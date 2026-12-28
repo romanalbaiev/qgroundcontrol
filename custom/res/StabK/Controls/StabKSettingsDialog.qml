@@ -804,10 +804,22 @@ Rectangle {
                         text: qsTr("Та сама швидкість, що її задає повзунок у фірмовій програмі камери: від 1 до 100. Вище — різкіші рухи підвіса. У фірмовій програмі стояло 75.")
                     }
 
-                    Section { text: qsTr("Якість запису на SD-картку камери") }
+                    Section { text: qsTr("Якість відео") }
+                    SliderRow {
+                        label: qsTr("Бітрейт")
+                        value: root._cam && root._cam.bitrateMbit ? root._cam.bitrateMbit : 4
+                        step: 1; decimals: 0; min: 1; max: 20; units: qsTr("Мбіт/с")
+                        onChanged: (v) => root._cam.setBitrate(v)
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: root._cam && root._cam.bitrateMbit
+                              ? qsTr("Камера повідомляє %1 Мбіт/с. Вище — чіткіше зображення і більший запис, але й більше навантаження на лінк.").arg(root._cam.bitrateMbit)
+                              : qsTr("Вище — чіткіше зображення і більший запис, але й більше навантаження на лінк. Камера ще не повідомила поточне значення.")
+                    }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#ffbf3a"); font.pixelSize: 13
-                        text: qsTr("Камера має команди режиму відео й бітрейта, але що означає кожне значення, з протоколу не видно. Доки не буде опису від виробника, якість краще задавати у фірмовій програмі камери, щоб не виставити навмання гірший режим.")
+                        text: qsTr("Режим відео (роздільність) камера теж уміє міняти, але що означає кожне його значення, з протоколу не видно — тому тут поля немає. Поки роздільність задається у фірмовій програмі камери.")
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13

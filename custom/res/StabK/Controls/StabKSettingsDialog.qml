@@ -793,35 +793,15 @@ Rectangle {
                     }
 
                     Section { text: qsTr("Швидкість підвіса") }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Text {
-                            text: qsTr("Положення повзунка")
-                            color: Theme.d("#e6e9ec"); font.pixelSize: 14
-                            Layout.preferredWidth: 180
-                        }
-                        Repeater {
-                            model: 5
-                            Rectangle {
-                                Layout.preferredWidth: 52; Layout.preferredHeight: 30; radius: 6
-                                color: (root._cam && (root._cam.gimbalSpeed === (index + 1))) ? Theme.d("#2f6b4f") : Theme.d("#1b1f23")
-                                border.color: Theme.d("#5b5f63")
-                                Text {
-                                    anchors.centerIn: parent; text: String(index + 1)
-                                    color: Theme.d("#e6e9ec"); font.pixelSize: 13
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: root._cam.setGimbalSpeed(index + 1)
-                                }
-                            }
-                        }
-                        Item { Layout.fillWidth: true }
+                    SliderRow {
+                        label: qsTr("Швидкість")
+                        value: root._cam ? root._cam.gimbalSpeed : 75
+                        step: 1; decimals: 0; min: 1; max: 100
+                        onChanged: (v) => root._cam.setGimbalSpeed(v)
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                        text: qsTr("Та сама швидкість, що її задає повзунок у фірмовій програмі камери. П'ять положень; вище — різкіші рухи підвіса.")
+                        text: qsTr("Та сама швидкість, що її задає повзунок у фірмовій програмі камери: від 1 до 100. Вище — різкіші рухи підвіса. У фірмовій програмі стояло 75.")
                     }
 
                     Section { text: qsTr("Якість запису на SD-картку камери") }

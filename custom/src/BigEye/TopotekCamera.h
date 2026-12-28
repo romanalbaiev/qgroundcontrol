@@ -179,8 +179,8 @@ public:
     Q_INVOKABLE void nextPalette();
     /// Haze reduction, 0 off .. 2 strongest
     Q_INVOKABLE void setDefog(int level);
-    /// Gimbal speed as the native program's slider sets it, 1..5
-    Q_INVOKABLE void setGimbalSpeed(int step);
+    /// Gimbal speed as the native program's slider sets it: 1..100
+    Q_INVOKABLE void setGimbalSpeed(int percent);
     /// Video mode and bitrate, as the camera numbers them
     Q_INVOKABLE void setVideoMode(int mode);
     Q_INVOKABLE void setBitrate(int value);
@@ -250,7 +250,7 @@ private:
     int _zoomStep = 0;              ///< as ODZ reports it, 0..kZoomStepMax
     int _digitalZoom = 1;
     int _defog = 0;
-    int _gimbalSpeed = 3;
+    int _gimbalSpeed = 75;      ///< what the native program's config had
     bool _recording = false;
     bool _recordingReported = false;
     int _sdState = 0;

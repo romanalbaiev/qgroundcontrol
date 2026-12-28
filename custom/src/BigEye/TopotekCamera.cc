@@ -763,11 +763,12 @@ void TopotekCamera::setDefog(int level)
     emit changed();
 }
 
-void TopotekCamera::setGimbalSpeed(int step)
+void TopotekCamera::setGimbalSpeed(int percent)
 {
-    // The native program's slider sends 04, 08, 0C, 10, 14 for its five positions
-    const int value = qBound(1, step, 5);
-    QByteArray data = _hex2(quint8(value * 4));
+    // The native program's slider runs 1..100 and sends the value as two hex characters,
+    // followed by two more whose meaning the capture did not reveal (always 00 there).
+    const int value = qBound(1, percent, 100);
+    QByteArray data = _hex2(quint8(value));
     data.append("00");
     _sendVariable(kDstGimbal, "GSM", true, data);
     _gimbalSpeed = value;

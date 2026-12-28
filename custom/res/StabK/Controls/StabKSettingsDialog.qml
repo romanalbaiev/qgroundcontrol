@@ -760,10 +760,78 @@ Rectangle {
                         text: qsTr("Перевірена камера кратності не повідомляє, тож показник рахується за часом роботи зуму. Заміряйте секундоміром, скільки йде від ×1 до краю, і впишіть сюди — тоді число на екрані буде близьке до правди. Доки воно рахункове, біля нього стоїть «~».")
                     }
 
+                    Section { text: qsTr("Зображення") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Text {
+                            text: qsTr("Прибирання димки")
+                            color: Theme.d("#e6e9ec"); font.pixelSize: 14
+                            Layout.preferredWidth: 180
+                        }
+                        Repeater {
+                            model: [{ label: qsTr("вимк"), v: 0 }, { label: qsTr("слабке"), v: 1 }, { label: qsTr("сильне"), v: 2 }]
+                            Rectangle {
+                                Layout.preferredWidth: 86; Layout.preferredHeight: 30; radius: 6
+                                color: (root._cam && (root._cam.defog === modelData.v)) ? Theme.d("#2f6b4f") : Theme.d("#1b1f23")
+                                border.color: Theme.d("#5b5f63")
+                                Text {
+                                    anchors.centerIn: parent; text: modelData.label
+                                    color: Theme.d("#e6e9ec"); font.pixelSize: 13
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: root._cam.setDefog(modelData.v)
+                                }
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Кольорова гама тепловізора перемикається кнопкою «ГАМА →» на екрані польоту: камера веде свій перелік гам сама, тож кнопка проходить його по колу.")
+                    }
+
+                    Section { text: qsTr("Швидкість підвіса") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Text {
+                            text: qsTr("Положення повзунка")
+                            color: Theme.d("#e6e9ec"); font.pixelSize: 14
+                            Layout.preferredWidth: 180
+                        }
+                        Repeater {
+                            model: 5
+                            Rectangle {
+                                Layout.preferredWidth: 52; Layout.preferredHeight: 30; radius: 6
+                                color: (root._cam && (root._cam.gimbalSpeed === (index + 1))) ? Theme.d("#2f6b4f") : Theme.d("#1b1f23")
+                                border.color: Theme.d("#5b5f63")
+                                Text {
+                                    anchors.centerIn: parent; text: String(index + 1)
+                                    color: Theme.d("#e6e9ec"); font.pixelSize: 13
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: root._cam.setGimbalSpeed(index + 1)
+                                }
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Та сама швидкість, що її задає повзунок у фірмовій програмі камери. П'ять положень; вище — різкіші рухи підвіса.")
+                    }
+
                     Section { text: qsTr("Якість запису на SD-картку камери") }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#ffbf3a"); font.pixelSize: 13
-                        text: qsTr("Порожньо: команд зміни якості запису немає в тій частині протоколу камери, яку ми маємо. Заповнимо, коли буде опис від виробника. Поки якість задається у фірмовій програмі камери.")
+                        text: qsTr("Камера має команди режиму відео й бітрейта, але що означає кожне значення, з протоколу не видно. Доки не буде опису від виробника, якість краще задавати у фірмовій програмі камери, щоб не виставити навмання гірший режим.")
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: root._cam && root._cam.firmware.length ? qsTr("Прошивка камери: %1").arg(root._cam.firmware) : qsTr("Прошивка камери: невідома — камера ще не відповіла.")
                     }
                 }
                 ColumnLayout {

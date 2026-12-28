@@ -237,6 +237,28 @@ Item {
         }
     }
 
+    // Thermal palette: the camera steps through its own list, so one button is enough
+    Rectangle {
+        x: root._axis + 62 * root.s
+        y: root._top + 206 * root.s + 196 * root.s
+        width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s
+        opacity: root._online ? 1 : 0.45
+        color: palMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+        border.color: Theme.c("#5b5f63")
+        Text {
+            anchors.centerIn: parent
+            text: qsTr("ГАМА →")
+            color: Theme.c("#ffffff")
+            font.pixelSize: 12 * root.s
+        }
+        MouseArea {
+            id: palMa
+            anchors.fill: parent
+            enabled: root._online
+            onClicked: root.cam.nextPalette()
+        }
+    }
+
     // Digital zoom: a separate command from the optical zoom above
     Column {
         x: root._axis + 62 * root.s

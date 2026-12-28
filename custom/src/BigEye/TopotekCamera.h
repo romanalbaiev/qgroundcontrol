@@ -64,6 +64,8 @@ class TopotekCamera : public QObject
     Q_PROPERTY(int     zoomDir       READ zoomDir       NOTIFY changed)   ///< -1 out, 0 idle, +1 in
     Q_PROPERTY(int     zoomStepValue READ zoomStepValue NOTIFY changed)   ///< optical zoom step the camera reports
     Q_PROPERTY(int     digitalZoom   READ digitalZoom   NOTIFY changed)   ///< digital zoom level
+    Q_PROPERTY(int     defog         READ defog         NOTIFY changed)
+    Q_PROPERTY(int     gimbalSpeed   READ gimbalSpeed   NOTIFY changed)
     Q_PROPERTY(bool    recording     READ recording     NOTIFY changed)
     Q_PROPERTY(bool    recordingKnown READ recordingKnown NOTIFY changed) ///< false: commanded, not confirmed
     Q_PROPERTY(int     sdState       READ sdState       NOTIFY changed)   ///< 0 unknown, 1 ok, 2 fault
@@ -134,6 +136,8 @@ public:
     int zoomDir() const { return _zoomDir; }
     int zoomStepValue() const { return _zoomStep; }
     int digitalZoom() const { return _digitalZoom; }
+    int defog() const { return _defog; }
+    int gimbalSpeed() const { return _gimbalSpeed; }
     bool recording() const { return _recording; }
     bool recordingKnown() const { return _recordingReported; }
     int sdState() const { return _sdState; }
@@ -169,6 +173,17 @@ public:
     Q_INVOKABLE void trackStop();
     /// Laser rangefinder, which this model carries: 0 off, 1 on, 2 single, 3 continuous
     Q_INVOKABLE void setRangefinder(int mode);
+
+    /// Thermal colour palette: the camera steps through its own list, so one button covers
+    /// every model without us having to know the list
+    Q_INVOKABLE void nextPalette();
+    /// Haze reduction, 0 off .. 2 strongest
+    Q_INVOKABLE void setDefog(int level);
+    /// Gimbal speed as the native program's slider sets it, 1..5
+    Q_INVOKABLE void setGimbalSpeed(int step);
+    /// Video mode and bitrate, as the camera numbers them
+    Q_INVOKABLE void setVideoMode(int mode);
+    Q_INVOKABLE void setBitrate(int value);
     /// Asks for everything this camera might answer. Harmless when it answers nothing.
     Q_INVOKABLE void requestState();
     /// Takes the tracked pitch and zoom as correct again, after the pilot has checked the picture
@@ -234,6 +249,8 @@ private:
     int _zoomDir = 0;
     int _zoomStep = 0;              ///< as ODZ reports it, 0..kZoomStepMax
     int _digitalZoom = 1;
+    int _defog = 0;
+    int _gimbalSpeed = 3;
     bool _recording = false;
     bool _recordingReported = false;
     int _sdState = 0;

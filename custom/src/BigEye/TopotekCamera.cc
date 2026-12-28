@@ -661,6 +661,14 @@ void TopotekCamera::_handleFrame(char sender, const QByteArray &id, const QByteA
         }
         return;
     }
+    if (id == "DFG") {
+        quint32 level = 0;
+        if (_hexValue(data, 1, 2, level)) {
+            _defog = qBound(0, int(level), 2);
+            emit changed();
+        }
+        return;
+    }
     if (id == "VSN") {
         const QString version = QString::fromLatin1(data).trimmed();
         if (!version.isEmpty() && (version != _firmware)) {
@@ -736,6 +744,44 @@ void TopotekCamera::setDigitalZoom(int level)
 void TopotekCamera::digitalZoomStep(int delta)
 {
     setDigitalZoom(_digitalZoom + (delta > 0 ? 1 : -1));
+}
+
+void TopotekCamera::nextPalette()
+{
+    // IRC with 0x0A steps to the next palette; the camera keeps the list, we do not need it
+    _sendByte(kDstSystem, "IRC", true, 0x0a);
+}
+
+void TopotekCamera::setDefog(int level)
+{
+    const int value = qBound(0, level, 2);
+    QByteArray data;
+    data.append('2');
+    data.append(_hex2(quint8(value)));
+    _sendVariable(kDstSystem, "DFG", true, data);
+    _defog = value;
+    emit changed();
+}
+
+void TopotekCamera::setGimbalSpeed(int step)
+{
+    // The native program's slider sends 04, 08, 0C, 10, 14 for its five positions
+    const int value = qBound(1, step, 5);
+    QByteArray data = _hex2(quint8(value * 4));
+    data.append("00");
+    _sendVariable(kDstGimbal, "GSM", true, data);
+    _gimbalSpeed = value;
+    emit changed();
+}
+
+void TopotekCamera::setVideoMode(int mode)
+{
+    _sendByte(kDstSystem, "VID", true, quint8(mode));
+}
+
+void TopotekCamera::setBitrate(int value)
+{
+    _sendByte(kDstSystem, "BIT", true, quint8(value));
 }
 
 void TopotekCamera::setLens(int lens)

@@ -279,6 +279,18 @@ Rectangle {
                               .arg(root.usbVideo.device ? " · " + root.usbVideo.device : "")
                               .arg(root.usbVideo.format ? " · " + root.usbVideo.format : "")
                     }
+                    RowLayout {                                  // desktop: which camera of the system is the card
+                        visible: !!root.usbVideo && root.usbVideo.supported && root.usbVideo.cameras.length > 0
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Text { text: qsTr("Пристрій"); color: Theme.d("#e8e8e8"); font.pixelSize: 15 }
+                        QGCComboBox {
+                            Layout.fillWidth: true
+                            model: root.usbVideo ? root.usbVideo.cameras : []
+                            currentIndex: root.usbVideo ? root.usbVideo.cameraIndex : 0
+                            onActivated: (index) => root.usbVideo.cameraIndex = index
+                        }
+                    }
                     RowLayout {
                         visible: !!root.usbVideo && root.usbVideo.supported
                         Layout.fillWidth: true
@@ -294,7 +306,7 @@ Rectangle {
                     Text {
                         visible: !!root.usbVideo && root.usbVideo.supported
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                        text: qsTr("Список — те, що віддає сама карта (з'являється, коли вона підключена). «Автоматично» бере найбільший розмір із плавною частотою (від 25 к/с) — 1080p, якщо карта його дає; без стиснення (YUYV) має перевагу над MJPEG. Чіткішим за вихід окулярів відео не стане.")
+                        text: qsTr("Список — те, що віддає сама карта (з'являється, коли вона підключена). «Автоматично» бере найбільший розмір із плавною частотою (від 25 к/с) — 1080p, якщо карта його дає; без стиснення (YUYV) має перевагу над MJPEG. Чіткішим за вихід окулярів відео не стане.") + (root.usbVideo && root.usbVideo.cameras.length > 0 ? qsTr(" На ноутбуці карту не можна одночасно відкрити тут і у Video Source QGC або іншій програмі (OBS, Камера).") : "")
                     }
                     ChoiceRow {
                         visible: !!root.usbVideo && root.usbVideo.supported

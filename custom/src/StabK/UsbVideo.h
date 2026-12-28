@@ -12,6 +12,15 @@
 
 class QVideoFrame;
 
+// Desktop (Windows exe): the card is a normal camera of the system, read through Qt Multimedia
+#if !defined(STABK_USB_VIDEO) && !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
+#define STABK_DESKTOP_CAMERA
+#include <QtMultimedia/QCameraDevice>
+class QCamera;
+class QMediaCaptureSession;
+class QMediaDevices;
+#endif
+
 #ifdef STABK_USB_VIDEO
 #include <QtCore/QJniObject>
 struct uvc_context;
@@ -24,8 +33,8 @@ struct uvc_frame;
 /// Android's camera service exposes external UVC devices only on some tablets, so QGC's
 /// own video source does not list the card there. This class finds a USB video-class device,
 /// asks for permission, opens it with libuvc on the file descriptor that UsbManager hands out,
-/// and pushes the frames into a QML VideoOutput. On other platforms it is inert: QGC's own
-/// "Video Source" handles the card.
+/// and pushes the frames into a QML VideoOutput. On the desktop the card is a camera of the
+/// system: it is opened through Qt Multimedia with the same mode choice and picture processing.
 class UsbVideo : public QObject
 {
     Q_OBJECT
@@ -42,6 +51,9 @@ class UsbVideo : public QObject
     /// Choices for the mode picker: [0] is automatic, then what the card offers, best first
     Q_PROPERTY(QStringList modes     READ modes     NOTIFY modesChanged)
     Q_PROPERTY(int         modeIndex READ modeIndex WRITE setModeIndex NOTIFY modesChanged)
+    /// Desktop only: [0] is automatic (the capture card, not the built-in webcam), then the cameras of the system
+    Q_PROPERTY(QStringList cameras     READ cameras     NOTIFY camerasChanged)
+    Q_PROPERTY(int         cameraIndex READ cameraIndex WRITE setCameraIndex NOTIFY camerasChanged)
     // Picture processing on the GPU (UsbVideoView), in percent; 0 / 100 leave the picture as is
     Q_PROPERTY(int brightness READ brightness WRITE setBrightness NOTIFY processingChanged) ///< -50..50
     Q_PROPERTY(int contrast   READ contrast   WRITE setContrast   NOTIFY processingChanged) ///< 50..200
@@ -65,6 +77,8 @@ public:
     QVideoSink *videoSink() const { return _sink; }
     QStringList modes() const;
     int modeIndex() const;
+    QStringList cameras() const;
+    int cameraIndex() const;
     int brightness() const { return _brightness; }
     int contrast() const { return _contrast; }
     int saturation() const { return _saturation; }
@@ -76,6 +90,7 @@ public:
     void setEnabled(bool enabled);
     void setVideoSink(QVideoSink *sink);
     void setModeIndex(int index);
+    void setCameraIndex(int index);
     void setBrightness(int v);
     void setContrast(int v);
     void setSaturation(int v);
@@ -90,6 +105,7 @@ signals:
     void fpsChanged();
     void videoSinkChanged();
     void modesChanged();
+    void camerasChanged();
     void processingChanged();
 
 private:
@@ -106,11 +122,13 @@ private:
         int width = 0;
         int height = 0;
         int fps = 0;
+        QString pix;            ///< desktop: pixel format name from Qt; empty means MJPEG/YUYV by `mjpeg`
         QString key() const;
         QString label() const;
     };
     QList<CardMode> _cardModes;     ///< from the card's descriptors, best first
     QString _modeKey;               ///< empty: automatic
+    QString _cameraId;              ///< desktop: chosen camera id, empty: automatic
     QString _modeNote;              ///< why the forced mode was not used
     int _brightness = 0;
     int _contrast = 100;
@@ -130,6 +148,18 @@ private:
     int _framesThisSecond = 0;
     QElapsedTimer _sinceFrame;
     QElapsedTimer _sinceFpsUpdate;
+
+#ifdef STABK_DESKTOP_CAMERA
+    bool _openCamera();
+    void _closeCamera();
+    void _refreshCameras();
+    QMediaDevices *_mediaDevices = nullptr;
+    QMediaCaptureSession *_session = nullptr;
+    QVideoSink *_cameraSink = nullptr;
+    QCamera *_camera = nullptr;
+    QList<QCameraDevice> _cams;
+    QElapsedTimer _sinceFail;       ///< pause before the next attempt after an error
+#endif
 
 #ifdef STABK_USB_VIDEO
     bool _open();

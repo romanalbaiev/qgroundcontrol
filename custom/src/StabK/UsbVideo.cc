@@ -9,6 +9,14 @@
 
 #include <algorithm>
 
+#ifdef STABK_DESKTOP_CAMERA
+#include <QtCore/QRegularExpression>
+#include <QtMultimedia/QCamera>
+#include <QtMultimedia/QCameraFormat>
+#include <QtMultimedia/QMediaCaptureSession>
+#include <QtMultimedia/QMediaDevices>
+#endif
+
 #ifdef STABK_USB_VIDEO
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJniEnvironment>
@@ -108,12 +116,14 @@ void requestPermission(const QJniObject &manager, const QJniObject &device)
                              device.object(), pending.object());
 }
 
+} // namespace
+#endif
+
+namespace {
 // Automatic choice: the most pixels at a smooth rate first, so a 1080p card gives 1080p;
 // uncompressed YUYV beats MJPEG at the same size and rate (no compression artefacts)
 constexpr int kSmoothFps = 25;
-
 } // namespace
-#endif
 
 UsbVideo::UsbVideo(QObject *parent)
     : QObject(parent)
@@ -130,7 +140,24 @@ UsbVideo::UsbVideo(QObject *parent)
     _fillMode = std::clamp(settings.value("fillMode", 0).toInt(), 0, 2);
     settings.endGroup();
 
+    _cameraId = settings.value("camera").toString();
     _status = supported() ? tr("шукаю карту") : tr("лише на Android");
+#ifdef STABK_DESKTOP_CAMERA
+    _mediaDevices = new QMediaDevices(this);
+    _session = new QMediaCaptureSession(this);
+    _cameraSink = new QVideoSink(this);
+    _session->setVideoSink(_cameraSink);
+    connect(_cameraSink, &QVideoSink::videoFrameChanged, this, [this](const QVideoFrame &frame) {
+        if (frame.isValid()) {
+            _deliver(frame);
+        }
+    });
+    connect(_mediaDevices, &QMediaDevices::videoInputsChanged, this, [this]() {
+        _refreshCameras();
+        QTimer::singleShot(0, this, &UsbVideo::_tick);
+    });
+    _refreshCameras();
+#endif
     _timer.setInterval(kTickMs);
     connect(&_timer, &QTimer::timeout, this, &UsbVideo::_tick);
     if (supported()) {
@@ -144,11 +171,14 @@ UsbVideo::~UsbVideo()
 #ifdef STABK_USB_VIDEO
     _close();
 #endif
+#ifdef STABK_DESKTOP_CAMERA
+    _closeCamera();
+#endif
 }
 
 bool UsbVideo::supported() const
 {
-#ifdef STABK_USB_VIDEO
+#if defined(STABK_USB_VIDEO) || defined(STABK_DESKTOP_CAMERA)
     return true;
 #else
     return false;
@@ -173,17 +203,85 @@ void UsbVideo::setEnabled(bool enabled)
     }
     _tick();
 #endif
+#ifdef STABK_DESKTOP_CAMERA
+    if (!_enabled) {
+        _closeCamera();
+        _setState(false, tr("вимкнено"));
+    }
+    _tick();
+#endif
 }
 
 QString UsbVideo::CardMode::key() const
 {
-    return QStringLiteral("%1 %2x%3 %4").arg(mjpeg ? QStringLiteral("MJPEG") : QStringLiteral("YUYV")).arg(width).arg(height).arg(fps);
+    const QString name = !pix.isEmpty() ? pix : (mjpeg ? QStringLiteral("MJPEG") : QStringLiteral("YUYV"));
+    return QStringLiteral("%1 %2x%3 %4").arg(name).arg(width).arg(height).arg(fps);
 }
 
 QString UsbVideo::CardMode::label() const
 {
-    return QStringLiteral("%1×%2 · %3 к/с · %4").arg(width).arg(height).arg(fps)
-        .arg(mjpeg ? QStringLiteral("MJPEG") : QStringLiteral("YUYV, без стиснення"));
+    const QString name = mjpeg ? QStringLiteral("MJPEG")
+                       : (!pix.isEmpty() ? pix + QStringLiteral(", без стиснення") : QStringLiteral("YUYV, без стиснення"));
+    return QStringLiteral("%1×%2 · %3 к/с · %4").arg(width).arg(height).arg(fps).arg(name);
+}
+
+QStringList UsbVideo::cameras() const
+{
+#ifdef STABK_DESKTOP_CAMERA
+    QStringList list { tr("Автоматично — карта захоплення, не вбудована камера") };
+    bool savedListed = _cameraId.isEmpty();
+    for (const QCameraDevice &cam : _cams) {
+        list << cam.description();
+        savedListed = savedListed || QString::fromUtf8(cam.id()) == _cameraId;
+    }
+    if (!savedListed) {
+        list << tr("обрана камера зараз не під'єднана");
+    }
+    return list;
+#else
+    return {};
+#endif
+}
+
+int UsbVideo::cameraIndex() const
+{
+#ifdef STABK_DESKTOP_CAMERA
+    if (_cameraId.isEmpty()) {
+        return 0;
+    }
+    for (int i = 0; i < _cams.size(); ++i) {
+        if (QString::fromUtf8(_cams[i].id()) == _cameraId) {
+            return i + 1;
+        }
+    }
+    return int(_cams.size()) + 1;
+#else
+    return 0;
+#endif
+}
+
+void UsbVideo::setCameraIndex(int index)
+{
+#ifdef STABK_DESKTOP_CAMERA
+    QString id;
+    if (index >= 1 && index <= _cams.size()) {
+        id = QString::fromUtf8(_cams[index - 1].id());
+    } else if (index != 0) {
+        return; // the "not plugged in" entry: keep the choice
+    }
+    if (id == _cameraId) {
+        return;
+    }
+    _cameraId = id;
+    QSettings settings;
+    settings.beginGroup(kGroup);
+    settings.setValue("camera", _cameraId);
+    settings.endGroup();
+    emit camerasChanged();
+    _restartStream();
+#else
+    Q_UNUSED(index)
+#endif
 }
 
 QStringList UsbVideo::modes() const
@@ -236,6 +334,14 @@ void UsbVideo::setModeIndex(int index)
 
 void UsbVideo::_restartStream()
 {
+#ifdef STABK_DESKTOP_CAMERA
+    if (_camera) {
+        _closeCamera();
+        _setState(false, tr("перемикаю режим"));
+    }
+    _sinceFail.invalidate();
+    QTimer::singleShot(0, this, &UsbVideo::_tick);
+#endif
 #ifdef STABK_USB_VIDEO
     if (_streaming || _devh) {
         _close();
@@ -338,7 +444,173 @@ void UsbVideo::_tick()
     }
     (void) _open();
 #endif
+
+#ifdef STABK_DESKTOP_CAMERA
+    if (!_enabled) {
+        return;
+    }
+    if (_camera) {
+        if (_sinceFrame.isValid() && _sinceFrame.elapsed() > kFrameTimeoutMs) {
+            qCWarning(UsbVideoLog) << "no frames for" << _sinceFrame.elapsed() << "ms, reopening";
+            _closeCamera();
+            _setState(false, tr("немає кадрів, перепідключаю"));
+            _sinceFail.restart();
+        }
+        return;
+    }
+    if (_sinceFail.isValid() && _sinceFail.elapsed() < 5000) {
+        return;
+    }
+    if (!_openCamera()) {
+        _sinceFail.restart();
+    }
+#endif
 }
+
+#ifdef STABK_DESKTOP_CAMERA
+
+void UsbVideo::_refreshCameras()
+{
+    _cams = QMediaDevices::videoInputs();
+    emit camerasChanged();
+}
+
+bool UsbVideo::_openCamera()
+{
+    _refreshCameras();
+    if (_cams.isEmpty()) {
+        _setState(false, tr("карту не підключено"));
+        return false;
+    }
+
+    // The chosen camera, else the capture card: built-in webcams of laptops are skipped by name
+    // when another camera is there; a capture card usually says "capture", "HDMI" or "video".
+    const QCameraDevice *dev = nullptr;
+    for (const QCameraDevice &cam : _cams) {
+        if (!_cameraId.isEmpty() && QString::fromUtf8(cam.id()) == _cameraId) {
+            dev = &cam;
+        }
+    }
+    if (!dev && !_cameraId.isEmpty()) {
+        _setState(false, tr("обрана камера не під'єднана"));
+        return false;
+    }
+    if (!dev) {
+        static const QRegularExpression webcam(QStringLiteral("integrated|built-?in|webcam|facetime|hd camera|ir camera|front|rear"),
+                                               QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression card(QStringLiteral("capture|hdmi|video|cam ?link|usb3|uvc"),
+                                             QRegularExpression::CaseInsensitiveOption);
+        for (const QCameraDevice &cam : _cams) {
+            if (!dev && card.match(cam.description()).hasMatch() && !webcam.match(cam.description()).hasMatch()) {
+                dev = &cam;
+            }
+        }
+        for (const QCameraDevice &cam : _cams) {
+            if (!dev && !webcam.match(cam.description()).hasMatch()) {
+                dev = &cam;
+            }
+        }
+        if (!dev) {
+            dev = &_cams.last();
+        }
+    }
+    _device = dev->description();
+
+    QList<CardMode> found;
+    QList<QCameraFormat> formats;
+    for (const QCameraFormat &f : dev->videoFormats()) {
+        CardMode mode;
+        mode.mjpeg = f.pixelFormat() == QVideoFrameFormat::Format_Jpeg;
+        mode.pix = mode.mjpeg ? QStringLiteral("MJPEG") : QVideoFrameFormat::pixelFormatToString(f.pixelFormat()).remove(QStringLiteral("Format_"));
+        mode.width = f.resolution().width();
+        mode.height = f.resolution().height();
+        mode.fps = qRound(f.maxFrameRate());
+        bool dup = false;
+        for (const CardMode &m : std::as_const(found)) {
+            dup = dup || m.key() == mode.key();
+        }
+        if (!dup && mode.width > 0 && mode.height > 0) {
+            found << mode;
+            formats << f;
+        }
+    }
+    QList<int> order(found.size());
+    for (int i = 0; i < order.size(); ++i) {
+        order[i] = i;
+    }
+    std::sort(order.begin(), order.end(), [&found](int ia, int ib) {
+        const CardMode &a = found[ia], &b = found[ib];
+        const bool smoothA = a.fps >= kSmoothFps, smoothB = b.fps >= kSmoothFps;
+        if (smoothA != smoothB) return smoothA;
+        const int pa = a.width * a.height, pb = b.width * b.height;
+        if (pa != pb) return pa > pb;
+        if (a.mjpeg != b.mjpeg) return !a.mjpeg;
+        return a.fps > b.fps;
+    });
+    _cardModes.clear();
+    QList<QCameraFormat> sortedFormats;
+    for (int i : std::as_const(order)) {
+        _cardModes << found[i];
+        sortedFormats << formats[i];
+    }
+    emit modesChanged();
+
+    int chosen = -1;
+    _modeNote.clear();
+    if (!_modeKey.isEmpty()) {
+        for (int i = 0; i < _cardModes.size(); ++i) {
+            if (_cardModes[i].key() == _modeKey) {
+                chosen = i;
+            }
+        }
+        if (chosen < 0) {
+            _modeNote = tr("обраного режиму %1 карта не дає — автоматично").arg(_modeKey);
+        }
+    }
+    if (chosen < 0 && !_cardModes.isEmpty()) {
+        chosen = 0;
+    }
+
+    _camera = new QCamera(*dev, this);
+    if (chosen >= 0) {
+        _camera->setCameraFormat(sortedFormats[chosen]);
+    }
+    connect(_camera, &QCamera::errorOccurred, this, [this](QCamera::Error error, const QString &text) {
+        if (error == QCamera::NoError) {
+            return;
+        }
+        qCWarning(UsbVideoLog) << "camera error" << text;
+        _closeCamera();
+        _setState(false, tr("камера не відкривається: %1 (зайнята іншою програмою або закрита в налаштуваннях Windows → Конфіденційність → Камера)").arg(text));
+        _sinceFail.restart();
+    });
+    _session->setCamera(_camera);
+    _camera->start();
+
+    _sinceFrame.restart();
+    _format = (chosen >= 0 ? _cardModes[chosen].label() : tr("режим камери за замовчуванням"))
+              + (_modeKey.isEmpty() ? tr(" (авто)") : QString())
+              + (_modeNote.isEmpty() ? QString() : QStringLiteral(" — ") + _modeNote);
+    qCDebug(UsbVideoLog) << "camera" << _device << _format;
+    emit stateChanged();
+    _setState(false, tr("чекаю кадрів"));
+    return true;
+}
+
+void UsbVideo::_closeCamera()
+{
+    if (_session) {
+        _session->setCamera(nullptr);
+    }
+    if (_camera) {
+        _camera->stop();
+        _camera->deleteLater();
+        _camera = nullptr;
+    }
+    _sinceFrame.invalidate();
+}
+
+#endif // STABK_DESKTOP_CAMERA
 
 #ifdef STABK_USB_VIDEO
 

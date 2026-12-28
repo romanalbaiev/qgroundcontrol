@@ -237,11 +237,47 @@ Item {
         }
     }
 
+    // Digital zoom: a separate command from the optical zoom above
+    Column {
+        x: root._axis + 62 * root.s
+        y: root._top + 206 * root.s + 126 * root.s
+        spacing: 6 * root.s
+        Text {
+            text: root.cam ? qsTr("цифр ×%1").arg(root.cam.digitalZoom) : ""
+            color: Theme.c("#c9ced3")
+            font.pixelSize: 13 * root.s
+        }
+        Row {
+            spacing: 6 * root.s
+            Repeater {
+                model: [{ label: "+", d: 1 }, { label: "−", d: -1 }]
+                Rectangle {
+                    width: 34 * root.s; height: 34 * root.s; radius: 6 * root.s
+                    opacity: root._online ? 1 : 0.45
+                    color: dzMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+                    border.color: Theme.c("#5b5f63")
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.label
+                        color: Theme.c("#ffffff")
+                        font.pixelSize: 18 * root.s
+                    }
+                    MouseArea {
+                        id: dzMa
+                        anchors.fill: parent
+                        enabled: root._online
+                        onClicked: root.cam.digitalZoomStep(modelData.d)
+                    }
+                }
+            }
+        }
+    }
+
     // Frame temperature from the camera's own telemetry stream
     Rectangle {
         visible: !!root.cam && root.cam.temperatureKnown
         x: root._axis + 62 * root.s
-        y: root._top + 206 * root.s + 180 * root.s
+        y: root._top + 206 * root.s + 196 * root.s
         width: 74 * root.s; height: 40 * root.s; radius: 8 * root.s
         color: Theme.c("#e6141619")
         border.color: Theme.c("#5b5f63")

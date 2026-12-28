@@ -62,6 +62,8 @@ class TopotekCamera : public QObject
     Q_PROPERTY(double  zoom          READ zoom          NOTIFY changed)
     Q_PROPERTY(bool    zoomKnown     READ zoomKnown     NOTIFY changed)   ///< false: our own estimate
     Q_PROPERTY(int     zoomDir       READ zoomDir       NOTIFY changed)   ///< -1 out, 0 idle, +1 in
+    Q_PROPERTY(int     zoomStepValue READ zoomStepValue NOTIFY changed)   ///< optical zoom step the camera reports
+    Q_PROPERTY(int     digitalZoom   READ digitalZoom   NOTIFY changed)   ///< digital zoom level
     Q_PROPERTY(bool    recording     READ recording     NOTIFY changed)
     Q_PROPERTY(bool    recordingKnown READ recordingKnown NOTIFY changed) ///< false: commanded, not confirmed
     Q_PROPERTY(int     sdState       READ sdState       NOTIFY changed)   ///< 0 unknown, 1 ok, 2 fault
@@ -130,6 +132,8 @@ public:
     double zoom() const { return _zoom; }
     bool zoomKnown() const { return _zoomReported; }
     int zoomDir() const { return _zoomDir; }
+    int zoomStepValue() const { return _zoomStep; }
+    int digitalZoom() const { return _digitalZoom; }
     bool recording() const { return _recording; }
     bool recordingKnown() const { return _recordingReported; }
     int sdState() const { return _sdState; }
@@ -147,6 +151,9 @@ public:
     Q_INVOKABLE void toggleRecording();
     /// dir: -1 out, 0 stop, +1 in. The lens keeps moving until it is stopped.
     Q_INVOKABLE void zoomStep(int dir);
+    /// Digital zoom, a separate command from the optical one: level 1..16
+    Q_INVOKABLE void setDigitalZoom(int level);
+    Q_INVOKABLE void digitalZoomStep(int delta);
     Q_INVOKABLE void setLens(int lens);
     Q_INVOKABLE void nextLens();
     /// Aims at a pitch angle by driving the gimbal at a rate and watching the angle we track
@@ -185,6 +192,7 @@ private:
     void _send(char dst, const char *id, bool write, const QByteArray &data);
     void _sendByte(char dst, const char *id, bool write, quint8 value) { _send(dst, id, write, _hex2(value)); }
     void _handleFrame(char sender, const QByteArray &id, const QByteArray &data);
+    void _sendVariable(char dst, const char *id, bool write, const QByteArray &data);
     void _sendPitchRaw(int raw);
     void _sendYawRaw(int raw);
     void _integrate();
@@ -224,6 +232,8 @@ private:
     double _zoom = 1.0;
     bool _zoomReported = false;
     int _zoomDir = 0;
+    int _zoomStep = 0;              ///< as ODZ reports it, 0..kZoomStepMax
+    int _digitalZoom = 1;
     bool _recording = false;
     bool _recordingReported = false;
     int _sdState = 0;

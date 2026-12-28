@@ -29,6 +29,8 @@ constexpr int kPacketMin = 12;
 constexpr int kPacketMax = 72;
 constexpr int kMaxRaw = 99;         // the speed commands take -99..99
 constexpr double kAimDoneDeg = 1.0;
+constexpr int kZoomStepMax = 80;    // the range ODZ was seen to cover, ×1 .. full optical zoom
+constexpr int kDigitalZoomMax = 16;
 } // namespace
 
 TopotekCamera::TopotekCamera(QObject *parent)
@@ -441,6 +443,32 @@ void TopotekCamera::_send(char dst, const char *id, bool write, const QByteArray
     }
 }
 
+void TopotekCamera::_sendVariable(char dst, const char *id, bool write, const QByteArray &data)
+{
+    if (!_socket || (data.size() > 0x0f)) {
+        return;
+    }
+    QByteArray frame;
+    frame.append('#');
+    frame.append('t');
+    frame.append('p');
+    frame.append(kSrc);
+    frame.append(dst);
+    frame.append(_hexChar(quint8(data.size())));
+    frame.append(write ? 'w' : 'r');
+    frame.append(id, 3);
+    frame.append(data);
+    quint8 crc = 0;
+    for (const char byte : std::as_const(frame)) {
+        crc += quint8(byte);
+    }
+    frame.append(_hexChar((crc >> 4) & 0x0f));
+    frame.append(_hexChar(crc & 0x0f));
+    if (_socket->writeDatagram(frame, QHostAddress(_host), quint16(_port)) < 0) {
+        qCWarning(TopotekCameraLog) << "send failed" << _socket->errorString();
+    }
+}
+
 void TopotekCamera::_readDatagrams()
 {
     if (!_socket) {
@@ -538,6 +566,39 @@ void TopotekCamera::_handleFrame(char sender, const QByteArray &id, const QByteA
         }
         return;
     }
+    if (id == "GAC") {
+        // What this camera really streams: yaw, pitch and roll, hundredths of a degree.
+        // The protocol counts pitch positive downwards, the interface positive up.
+        quint32 yawRaw = 0;
+        quint32 pitchRaw = 0;
+        quint32 rollRaw = 0;
+        if (_hexValue(data, 0, 4, yawRaw) && _hexValue(data, 4, 4, pitchRaw) && _hexValue(data, 8, 4, rollRaw)) {
+            _yaw = qint16(yawRaw) / 100.0;
+            _pitch = -qint16(pitchRaw) / 100.0;
+            _attitudeReported = true;
+            emit attitudeChanged();
+        }
+        return;
+    }
+    if (id == "ODZ") {
+        // Optical zoom as a step, 0 .. kZoomStepMax; the magnification follows from the range
+        quint32 step = 0;
+        if (_hexValue(data, 4, 4, step)) {
+            _zoomStep = int(step);
+            _zoom = 1.0 + (qMin(int(step), kZoomStepMax) / double(kZoomStepMax)) * (_zoomMax - 1.0);
+            _zoomReported = true;
+            emit changed();
+        }
+        return;
+    }
+    if (id == "DZM") {
+        quint32 level = 0;
+        if (_hexValue(data, 1, 2, level)) {
+            _digitalZoom = qBound(1, int(level), kDigitalZoomMax);
+            emit changed();
+        }
+        return;
+    }
     if (id == "GIA") {
         // A camera that does report its angles: yaw, pitch, roll, hundredths of a degree.
         // The protocol counts pitch positive downwards, the interface negative.
@@ -571,7 +632,7 @@ void TopotekCamera::_handleFrame(char sender, const QByteArray &id, const QByteA
         return;
     }
     if (id == "SDC") {
-        if (data.startsWith("NNNN")) {
+        if (data.startsWith("NNNN")) {   // NNNN or NNNNN, depending on the model
             if (_sdState != 2) {
                 _setLastMessage(tr("Камера: немає SD-картки"));
             }
@@ -659,6 +720,22 @@ void TopotekCamera::zoomStep(int dir)
     _zoomDir = clamped;
     _send(kDstLens, "ZOM", false, QByteArray());
     emit changed();
+}
+
+void TopotekCamera::setDigitalZoom(int level)
+{
+    const int value = qBound(1, level, kDigitalZoomMax);
+    QByteArray data;
+    data.append('1');
+    data.append(_hex2(quint8(value)));
+    _sendVariable(kDstSystem, "DZM", true, data);
+    _digitalZoom = value;
+    emit changed();
+}
+
+void TopotekCamera::digitalZoomStep(int delta)
+{
+    setDigitalZoom(_digitalZoom + (delta > 0 ? 1 : -1));
 }
 
 void TopotekCamera::setLens(int lens)
@@ -760,9 +837,13 @@ void TopotekCamera::setRangefinder(int mode)
 
 void TopotekCamera::requestState()
 {
-    _sendByte(kDstGimbal, "GIA", true, 0x01);   // ask for the angle stream, if this model has one
-    _send(kDstLens, "ZOM", false, QByteArray());
+    // What the camera's own program asks for; angles, zoom and temperature then stream by
+    // themselves to whichever port asked
+    _sendByte(kDstSystem, "TRC", false, 0x00);
+    _sendVariable(kDstGimbal, "DRV", false, QByteArray("00000"));
     _sendByte(kDstSystem, "SDC", false, 0x00);
+    _sendByte(kDstGimbal, "GIA", true, 0x01);   // newer models answer this one
+    _send(kDstLens, "ZOM", false, QByteArray());
     if (_model.isEmpty()) {
         _sendByte(kDstGimbal, "PA2", false, 0x00);
     }

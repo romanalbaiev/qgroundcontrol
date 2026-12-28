@@ -808,7 +808,7 @@ Rectangle {
                     SliderRow {
                         label: qsTr("Бітрейт")
                         value: root._cam && root._cam.bitrateMbit ? root._cam.bitrateMbit : 4
-                        step: 1; decimals: 0; min: 1; max: 20; units: qsTr("Мбіт/с")
+                        step: 1; decimals: 0; min: 1; max: 8; units: qsTr("Мбіт/с")
                         onChanged: (v) => root._cam.setBitrate(v)
                     }
                     Text {

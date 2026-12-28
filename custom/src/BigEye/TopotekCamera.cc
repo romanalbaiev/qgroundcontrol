@@ -31,7 +31,7 @@ constexpr int kMaxRaw = 99;         // the speed commands take -99..99
 constexpr double kAimDoneDeg = 1.0;
 constexpr int kZoomStepMax = 80;    // the range ODZ was seen to cover, ×1 .. full optical zoom
 constexpr int kDigitalZoomMax = 16;
-constexpr int kBitrateMaxMbit = 20;
+constexpr int kBitrateMaxMbit = 8;      // the range the camera's own program offers
 } // namespace
 
 TopotekCamera::TopotekCamera(QObject *parent)

@@ -342,8 +342,8 @@ Item {
         color: level === 2 ? Theme.c("#e6b4232a") : level === 1 ? Theme.c("#e68a6a10") : Theme.c("#e6191c1f")
         border.color: Theme.c("#5b5f63")
         Text { id: toastLbl; anchors.centerIn: parent; color: Theme.c("#ffffff"); font.pixelSize: 20 * _root.s; text: toast.text }
-        Timer { id: toastTimer; interval: 3500; onTriggered: toast.text = "" }
-        function show(t, lvl) { if (t) { text = t; level = lvl === undefined ? 0 : lvl; toastTimer.interval = level === 2 ? 6000 : 3500; toastTimer.restart() } }
+        Timer { id: toastTimer; interval: 10000; onTriggered: toast.text = "" }
+        function show(t, lvl) { if (t) { text = t; level = lvl === undefined ? 0 : lvl; toastTimer.interval = 10000; toastTimer.restart() } }
     }
     Connections { target: _root._stabK;  function onLastMessageChanged() { toast.show(_root._stabK.lastMessage) } }
     Connections { target: _root._nav;    function onLastMessageChanged() { toast.show(_root._nav.lastMessage) } }

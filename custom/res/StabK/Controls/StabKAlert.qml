@@ -22,7 +22,14 @@ Rectangle {
     }
     readonly property bool _critical: stabK && ((stabK.positionEnabled && stabK.state === 4) || (!stabK.connected && vehicle && vehicle.armed))
 
-    visible: _text !== ""
+    // Shows for 10 s, then hides until the text or level changes (Roman 28.12); the STAB-K chip in the top bar stays
+    readonly property string _key: _text.replace(/[0-9.,%]+/g, "") + (_critical ? "|2" : "|1")
+    property bool _expired: false
+    on_KeyChanged: { _expired = false; expire.restart() }
+    Component.onCompleted: expire.restart()
+    Timer { id: expire; interval: 10000; onTriggered: root._expired = true }
+
+    visible: _text !== "" && !_expired
     width:   lbl.implicitWidth + 48 * s
     height:  lbl.implicitHeight + 24 * s
     radius:  8 * s

@@ -165,7 +165,7 @@ public class QGCActivity extends QtActivity {
         }
 
         if (!isValidImportFileName(displayName)) {
-            QGCLogger.w(TAG, "Rejected non-.plan file: " + displayName);
+            QGCLogger.w(TAG, "Rejected file (not .plan / .ini): " + displayName);
             return null;
         }
 
@@ -239,7 +239,9 @@ public class QGCActivity extends QtActivity {
         if (displayName == null || displayName.isEmpty()) {
             return false;
         }
-        return displayName.toLowerCase(java.util.Locale.ROOT).endsWith(".plan");
+        final String name = displayName.toLowerCase(java.util.Locale.ROOT);
+        // .ini: StabK-GCS settings backups come through the same picker
+        return name.endsWith(".plan") || name.endsWith(".ini");
     }
 
     public static String getSDCardPath() {

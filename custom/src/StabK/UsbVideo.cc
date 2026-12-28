@@ -728,7 +728,7 @@ bool UsbVideo::_startStream()
                 if (fps <= 0) {
                     continue;
                 }
-                const CardMode mode { mjpeg, frame->wWidth, frame->wHeight, fps };
+                const CardMode mode { mjpeg, frame->wWidth, frame->wHeight, fps, {} };
                 bool dup = false;
                 for (const CardMode &m : found) {
                     dup = dup || m.key() == mode.key();

@@ -44,6 +44,8 @@ set(STABK_QML
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/SliderRow.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/ColorRow.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/CheckRow.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/CameraPanel.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/TextRow.qml
 )
 set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qgc_set_qt_resource_alias(${STABK_QML})
@@ -95,6 +97,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/StabReturn.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/TopotekCamera.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/TopotekCamera.h
     CACHE INTERNAL "" FORCE
 )
 
@@ -172,6 +176,7 @@ set(CUSTOM_LIBRARIES ${_stabk_libraries} CACHE INTERNAL "" FORCE)
 set(CUSTOM_INCLUDE_DIRECTORIES
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye
     CACHE INTERNAL "" FORCE
 )
 
@@ -182,4 +187,4 @@ set(CUSTOM_DEFINITIONS
     CACHE INTERNAL "" FORCE
 )
 
-set(CUSTOM_QT_COMPONENTS Core Positioning CACHE INTERNAL "" FORCE)
+set(CUSTOM_QT_COMPONENTS Core Positioning Network CACHE INTERNAL "" FORCE)

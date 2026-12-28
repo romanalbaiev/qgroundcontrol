@@ -30,6 +30,7 @@ Item {
     property var  _power:     QGroundControl.corePlugin.power
     property var  _health:    QGroundControl.corePlugin.health
     property var  _ui:        QGroundControl.corePlugin.ui
+    property var  _cam:       QGroundControl.corePlugin.camera
     // Elements switched off in settings («Елементи екрана»)
     function shown(key) { return !_ui || _ui.hiddenItems.indexOf(key) < 0 }
     // A reading whose own message is overdue is dimmed (FlightHealth.staleItems)
@@ -63,7 +64,7 @@ Item {
         leftEdgeCenterInset:    leftEdgeTopInset
         leftEdgeBottomInset:    parentToolInsets.leftEdgeBottomInset
         rightEdgeTopInset:      _root.width - stabKPanel.defX
-        rightEdgeCenterInset:   _root.width - tiltScale.defX
+        rightEdgeCenterInset:   _root.width - cameraPanel.defX
         rightEdgeBottomInset:   _root.width - pfd.defX
         topEdgeLeftInset:       180 * s
         topEdgeCenterInset:     180 * s
@@ -165,97 +166,25 @@ Item {
         MouseArea { id: setArea; anchors.fill: parent; onClicked: settings.visible = true }
     }
 
-    // FR-18: O3 tilt from the FC mount (servo gimbal): the angle the pilot set, to the horizon when the
-    // mount holds it (СТАБ) or to the frame (ФІКС). Without mount data: servo output or the fixed angle (~)
-    Item {
-        id:     tiltScale
-        visible: _root.shown("tilt")
-        opacity: _root.dimFor("gimbal")
-        width:  170 * _root.s
-        height: 320 * _root.s
-        // default: right edge, under the Stab-K panel while that is in its place, otherwise at a fixed height
-        readonly property real defX: _root.width - width
+    // Camera and gimbal: tilt scale, magnification, photo, recording, SD card, picture layout.
+    // This airframe's camera hangs on the network, so the panel talks to it directly.
+    CameraPanel {
+        id:                 cameraPanel
+        visible:            _root.shown("camera")
+        scale:              _root.s
+        transformOrigin:    Item.TopLeft
+        s:                  1
+        cam:                _root._cam
+        readonly property real defX: _root.width - width * scale - 18 * _root.s
         readonly property real defY: _root.docked("stabk") ? stabKPanel.y + stabKPanel.height * stabKPanel.scale + 16 * _root.s
                                                            : 200 * _root.s
         function place() {
-            x = Qt.binding(function() { return _root.placeX("tilt", tiltScale, defX) })
-            y = Qt.binding(function() { return _root.placeY("tilt", tiltScale, defY) })
+            x = Qt.binding(function() { return _root.placeX("camera", cameraPanel, defX) })
+            y = Qt.binding(function() { return _root.placeY("camera", cameraPanel, defY) })
         }
         Component.onCompleted: place()
-        // While the finger is on the scale it shows the dragged angle; after that what the mount reports
-        property bool dragging: false
-        property real dragTilt: 0
-        readonly property real tilt:    dragging ? dragTilt : (_root._nav ? _root._nav.cameraTiltSet : 0)
-        readonly property bool known:   !!_root._nav && _root._nav.gimbalKnown
-        readonly property int  mode:    _root._nav ? _root._nav.gimbalMode : 0
-        function ty(a) { return (16 + (-a) / 90 * 230) * _root.s }
-        function angleAt(py) { return Math.max(-90, Math.min(0, -((py / _root.s - 16) / 230 * 90))) }
-
-        // Drag along the scale: camera pitch to the FC (DO_MOUNT_CONTROL). The knob on the remote takes
-        // over again as soon as it is turned: the FC follows whichever acted last
-        MouseArea {
-            x: 0; y: 0; width: 160 * _root.s; height: tiltScale.ty(-90) + 16 * _root.s
-            enabled: !!_root._nav && !!_root._vehicle
-            preventStealing: true
-            onPressed: (mouse) => { tiltScale.dragTilt = tiltScale.angleAt(mouse.y); tiltScale.dragging = true; _root._nav.setCameraTilt(tiltScale.dragTilt, false) }
-            onPositionChanged: (mouse) => { if (pressed) { tiltScale.dragTilt = tiltScale.angleAt(mouse.y); _root._nav.setCameraTilt(tiltScale.dragTilt, false) } }
-            onReleased: (mouse) => { tiltScale.dragTilt = tiltScale.angleAt(mouse.y); _root._nav.setCameraTilt(tiltScale.dragTilt, true); tiltScale.dragging = false }
-            onCanceled: tiltScale.dragging = false
-        }
-        Rectangle { x: 112 * _root.s; y: tiltScale.ty(0); width: 3 * _root.s; height: 230 * _root.s; color: Theme.c("#ffffff") }
-        Repeater {
-            model: [0, -45, -90]
-            Text {
-                x: 130 * _root.s; y: tiltScale.ty(modelData) - height / 2
-                text: modelData + "°"; color: Theme.c("#eeeeee"); font.pixelSize: 16 * _root.s
-            }
-        }
-        Rectangle {
-            x: 104 * _root.s; y: tiltScale.ty(tiltScale.tilt) - height / 2
-            width: 20 * _root.s; height: width; radius: width / 2; color: Theme.c("#4cc3ff")
-        }
-        Rectangle {
-            y: tiltScale.ty(tiltScale.tilt) - height / 2
-            width: tiltLbl.implicitWidth + 24 * _root.s; height: 40 * _root.s; radius: 8 * _root.s
-            color: Theme.c("#e6141619")
-            Text {
-                id: tiltLbl; anchors.centerIn: parent; color: Theme.c("#ffffff"); font.pixelSize: 24 * _root.s; font.bold: true
-                text: (tiltScale.known ? "" : "~") + Math.round(tiltScale.tilt) + "°"
-            }
-        }
-        // Grip: moves the scale (the scale itself sets the angle)
-        Rectangle {
-            x: 4 * _root.s; y: tiltScale.ty(-90) + 24 * _root.s
-            width: 44 * _root.s; height: 44 * _root.s; radius: 8 * _root.s
-            color: Theme.c("#cc141619"); border.color: Theme.c("#5b5f63")
-            GripDots { anchors.centerIn: parent; dot: Math.max(3, 6 * _root.s) }
-            DragMove { target: tiltScale; ui: _root._ui; key: "tilt" }
-        }
-        Text {
-            visible: !!_root._nav && _root._nav.tiltFromGcs && !tiltScale.dragging
-            x: 0; y: tiltScale.ty(tiltScale.tilt) + 22 * _root.s
-            text: qsTr("з планшета"); color: Theme.c("#4cc3ff"); font.pixelSize: 13 * _root.s; font.bold: true
-        }
-        Rectangle {
-            visible:    tiltScale.known && tiltScale.mode > 0
-            x:          150 * _root.s - width
-            y:          tiltScale.ty(-90) + 24 * _root.s
-            width:      modeCol.implicitWidth + 20 * _root.s; height: modeCol.implicitHeight + 10 * _root.s; radius: 8 * _root.s
-            color:      tiltScale.mode === 1 ? Theme.c("#e6141619") : Theme.c("#e60f3a55")
-            Column {
-                id: modeCol; anchors.centerIn: parent
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    color: Theme.c("#ffffff"); font.pixelSize: 18 * _root.s; font.bold: true
-                    text: tiltScale.mode === 1 ? qsTr("ФІКС") : qsTr("СТАБ")
-                }
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    color: Theme.c("#c9ced3"); font.pixelSize: 13 * _root.s
-                    text: tiltScale.mode === 1 ? qsTr("до рами") : qsTr("до горизонту")
-                }
-            }
-        }
+        dragArea.ui:        _root._ui
+        dragArea.key:       "camera"
     }
 
     // Motor outputs and the attitude indicator (FR-11): separate, each dragged on its own
@@ -350,6 +279,7 @@ Item {
     Connections { target: _root._cruise; function onMessage(text) { toast.show(text) } }
     Connections { target: _root._stabLand; function onMessage(text) { toast.show(text) } }
     Connections { target: _root._ret;      function onMessage(text, level) { toast.show(text, level) } }
+    Connections { target: _root._cam;      function onLastMessageChanged() { toast.show(_root._cam.lastMessage) } }
 
     // Return button (QGC's own RTL): stabret.lua 1.1 flies at RET_ALT and hovers over home (Roman 28.12).
     // The confirmation says so; without the script it warns that the drone will land. With the

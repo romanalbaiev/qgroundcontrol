@@ -21,6 +21,7 @@ class FlightHealth;
 class UsbVideo;
 class FcParams;
 class BatteryBook;
+class TopotekCamera;
 class QQmlApplicationEngine;
 
 Q_DECLARE_LOGGING_CATEGORY(CustomLog)
@@ -68,6 +69,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_MOC_INCLUDE("FlightHealth.h")
     Q_MOC_INCLUDE("UsbVideo.h")
     Q_MOC_INCLUDE("BatteryBook.h")
+    Q_MOC_INCLUDE("TopotekCamera.h")
     Q_PROPERTY(StabKController  *stabK      READ stabK      CONSTANT)
     Q_PROPERTY(FlightEfficiency *efficiency READ efficiency CONSTANT)
     Q_PROPERTY(CruiseControl    *cruise     READ cruise     CONSTANT)
@@ -81,6 +83,8 @@ class CustomPlugin : public QGCCorePlugin
     Q_PROPERTY(FlightHealth     *health     READ health     CONSTANT)
     Q_PROPERTY(UsbVideo         *usbVideo   READ usbVideo   CONSTANT)
     Q_PROPERTY(BatteryBook      *batteries  READ batteries  CONSTANT)
+    /// Big Eye: the two-band camera on its 3-axis gimbal, reached over the network
+    Q_PROPERTY(TopotekCamera    *camera     READ camera     CONSTANT)
     /// STABK_DEMO_BACKGROUND=/path/image.png: draws the image as fake video (demos, training, screenshots)
     Q_PROPERTY(QString          demoBackground READ demoBackground CONSTANT)
 
@@ -102,6 +106,7 @@ public:
     FlightHealth *health() const { return _health; }
     UsbVideo *usbVideo() const { return _usbVideo; }
     BatteryBook *batteries() const { return _batteries; }
+    TopotekCamera *camera() const { return _camera; }
     QString demoBackground() const;
 
     QGCOptions *options() final { return _options; }
@@ -127,6 +132,7 @@ private:
     UsbVideo *_usbVideo = nullptr;
     FcParams *_fcParams = nullptr;
     BatteryBook *_batteries = nullptr;
+    TopotekCamera *_camera = nullptr;
     QQmlApplicationEngine *_qmlEngine = nullptr;
     class CustomOverrideInterceptor *_urlInterceptor = nullptr;
 };

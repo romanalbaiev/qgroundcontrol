@@ -101,7 +101,7 @@ void requestPermission(const QJniObject &manager, const QJniObject &device)
 {
     const QJniObject context = QNativeInterface::QAndroidApplication::context();
     QJniObject intent("android/content/Intent", "(Ljava/lang/String;)V",
-                      QJniObject::fromString(QStringLiteral("org.stabk.gcs.USB_VIDEO_PERMISSION")).object<jstring>());
+                      QJniObject::fromString(QStringLiteral("org.bigeye.gcs.USB_VIDEO_PERMISSION")).object<jstring>());
     const QJniObject package = context.callObjectMethod("getPackageName", "()Ljava/lang/String;");
     // Android 14 refuses a mutable PendingIntent around an implicit intent
     (void) intent.callObjectMethod("setPackage", "(Ljava/lang/String;)Landroid/content/Intent;", package.object<jstring>());
@@ -652,7 +652,7 @@ bool UsbVideo::_open()
         _setState(false, tr("дозвольте застосунку «Камеру»"));
         return false;
     case Qt::PermissionStatus::Denied:
-        _setState(false, tr("немає дозволу «Камера»: Налаштування Android → Програми → StabK-GCS → Дозволи"));
+        _setState(false, tr("немає дозволу «Камера»: Налаштування Android → Програми → BigEye-GCS → Дозволи"));
         return false;
     }
 

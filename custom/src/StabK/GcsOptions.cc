@@ -475,7 +475,7 @@ bool deviceSpecific(const QString &key)
 
 QString GcsOptions::backupFileName() const
 {
-    return QStringLiteral("StabK-GCS-nalashtuvannia-%1.ini").arg(QDate::currentDate().toString(Qt::ISODate));
+    return QStringLiteral("BigEye-GCS-nalashtuvannia-%1.ini").arg(QDate::currentDate().toString(Qt::ISODate));
 }
 
 QString GcsOptions::exportSettings(const QUrl &url) const
@@ -564,7 +564,7 @@ QString GcsOptions::_importData(const QByteArray &data)
 
     QSettings source(copyPath, QSettings::IniFormat);
     if (source.status() != QSettings::NoError || !source.contains(kBackupMarker)) {
-        return tr("це не файл налаштувань StabK-GCS");
+        return tr("це не файл налаштувань BigEye-GCS");
     }
     // a file from another kind of device (Android ↔ Windows) leaves this device's own keys alone;
     // files from before the platform mark are treated the same way

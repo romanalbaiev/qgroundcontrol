@@ -20,7 +20,9 @@ Rectangle {
     readonly property var _ret: QGroundControl.corePlugin.stabReturn
     // Settings are split into groups by kind; one group is shown at a time
     property int tab: 0
-    readonly property var _tabs: [qsTr("Батарея, фейлсейв"), qsTr("Відеолінк, камера"), qsTr("Стабілізація, ефективність"), qsTr("Інтерфейс")]
+    readonly property var _tabs: [qsTr("Батарея, фейлсейв"), qsTr("Відеолінк, камера"), qsTr("Стабілізація, ефективність"), qsTr("Інтерфейс"), qsTr("Камера й підвіс"), qsTr("Лінк, стабілізація")]
+    readonly property var _cam: QGroundControl.corePlugin.camera
+    readonly property var _video: QGroundControl.settingsManager.videoSettings
 
     // A parameter of stabret.lua / stabland.lua: the value lives on the drone. Shown as read, edited
     // here and written only with the button (disarmed, one PARAM_SET, confirmed).
@@ -603,6 +605,166 @@ Rectangle {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 14; font.bold: true
                         color: root._backupOk ? Theme.d("#7ee081") : Theme.d("#ff6b6b")
                         text: root._backupMessage
+                    }
+                }
+                ColumnLayout {
+                    visible: root.tab === 4
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Section { text: qsTr("Зв'язок із камерою") }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Камера під'єднана до бортової мережі, і застосунок керує нею напряму. Політник у цьому не бере участі.")
+                    }
+                    NumRow {
+                        label: qsTr("Керувати камерою"); isSwitch: true
+                        value: root._cam && root._cam.enabled ? 1 : 0
+                        onChanged: (v) => root._cam.enabled = v >= 0.5
+                    }
+                    TextRow {
+                        label: qsTr("Адреса камери")
+                        value: root._cam ? root._cam.host : ""
+                        placeholder: "192.168.144.108"
+                        onChanged: (v) => root._cam.host = v
+                    }
+                    NumRow {
+                        label: qsTr("Порт керування")
+                        value: root._cam ? root._cam.port : 0
+                        step: 1; min: 1; max: 65535
+                        onChanged: (v) => root._cam.port = v
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
+                        color: root._cam && root._cam.online ? Theme.d("#7ee081") : Theme.d("#ffbf3a")
+                        text: !root._cam ? "" : qsTr("Стан: %1%2%3")
+                              .arg(root._cam.status)
+                              .arg(root._cam.firmware ? " · " + qsTr("прошивка ") + root._cam.firmware : "")
+                              .arg(root._cam.sdState === 1 ? " · SD: " + root._cam.sdText
+                                   : (root._cam.sdState === 2 ? " · " + qsTr("SD немає") : ""))
+                    }
+
+                    Section { text: qsTr("Відеопотік із камери") }
+                    TextRow {
+                        label: qsTr("Основний потік (RTSP)")
+                        value: root._cam ? root._cam.streamUrl : ""
+                        hint: qsTr("Камера віддає відео сама. Повний кадр — stream=0, зменшений — stream=1.")
+                        onChanged: (v) => root._cam.streamUrl = v
+                    }
+                    TextRow {
+                        label: qsTr("Запасний потік (RTSP)")
+                        value: root._cam ? root._cam.streamUrlAlt : ""
+                        onChanged: (v) => root._cam.streamUrlAlt = v
+                    }
+                    RowLayout {
+                        spacing: 10
+                        Repeater {
+                            model: [qsTr("Показувати основний"), qsTr("Показувати запасний")]
+                            Rectangle {
+                                Layout.preferredWidth: 200; Layout.preferredHeight: 40; radius: 6
+                                color: streamMa.pressed ? Theme.d("#3a3f44") : Theme.d("#24282c")
+                                border.color: Theme.d("#5b5f63")
+                                Text { anchors.centerIn: parent; text: modelData; color: Theme.d("#ffffff"); font.pixelSize: 14 }
+                                MouseArea {
+                                    id: streamMa
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        if (!root._cam || !root._video) return
+                                        root._video.rtspUrl.rawValue = index === 0 ? root._cam.streamUrl : root._cam.streamUrlAlt
+                                        root._video.videoSource.rawValue = root._video.rtspVideoSource
+                                        root._video.streamEnabled.rawValue = 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: {
+                            const vm = QGroundControl.videoManager
+                            if (!vm) return ""
+                            const size = vm.videoSize.width > 0 ? vm.videoSize.width + "×" + vm.videoSize.height : qsTr("невідомо")
+                            return qsTr("Потік: %1 · кадр %2 · джерело в QGC: %3")
+                                   .arg(vm.decoding ? qsTr("іде") : (vm.streaming ? qsTr("з'єднання") : qsTr("немає")))
+                                   .arg(size)
+                                   .arg(root._video ? root._video.videoSource.rawValue : "")
+                        }
+                    }
+                    NumRow {
+                        label: qsTr("Затримка буфера (менше — швидше, але рваніше)")
+                        value: root._video ? root._video.rtpJitterLatencyMs.rawValue : 0
+                        step: 10; min: 0; max: 500; units: qsTr("мс")
+                        onChanged: (v) => root._video.rtpJitterLatencyMs.rawValue = v
+                    }
+                    CheckRow {
+                        label: qsTr("Перепідключати потік самому, коли він обірвався")
+                        checked: root._video ? root._video.rtspAutoReconnect.rawValue : false
+                        onToggled: (v) => root._video.rtspAutoReconnect.rawValue = v
+                    }
+
+                    Section { text: qsTr("Підвіс") }
+                    NumRow {
+                        label: qsTr("Найнижчий кут (камера вниз)")
+                        value: root._cam ? root._cam.pitchMin : -90
+                        step: 5; min: -90; max: 0; units: "°"
+                        onChanged: (v) => root._cam.pitchMin = v
+                    }
+                    NumRow {
+                        label: qsTr("Найвищий кут (камера вгору)")
+                        value: root._cam ? root._cam.pitchMax : 45
+                        step: 5; min: 0; max: 120; units: "°"
+                        onChanged: (v) => root._cam.pitchMax = v
+                    }
+                    NumRow {
+                        label: qsTr("Швидкість наведення")
+                        value: root._cam ? root._cam.aimSpeed : 60
+                        step: 5; min: 1; max: 99
+                        onChanged: (v) => root._cam.aimSpeed = v
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Камера йде за носом борту. Межі кутів візьміть із паспорта камери — поки стоять ті, що ArduPilot радить для Topotek.")
+                    }
+
+                    Section { text: qsTr("Зум") }
+                    NumRow {
+                        label: qsTr("Дільник показника зуму")
+                        value: root._cam ? root._cam.zoomScale : 10
+                        step: 1; min: 1; max: 100
+                        onChanged: (v) => root._cam.zoomScale = v
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Камера віддає кратність числом, а в якій одиниці — у протоколі не описано. Якщо на екрані ×25, а насправді ×2,5 — поставте 100 замість 10. Звірте на землі: оптичний зум цієї камери 10×, далі йде цифровий.")
+                    }
+
+                    Section { text: qsTr("Якість запису на SD-картку камери") }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#ffbf3a"); font.pixelSize: 13
+                        text: qsTr("Порожньо: команд зміни якості запису немає в тій частині протоколу камери, яку ми маємо. Заповнимо, коли буде опис від виробника. Поки якість задається у фірмовій програмі камери.")
+                    }
+                }
+                ColumnLayout {
+                    visible: root.tab === 5
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Section { text: qsTr("Цифровий лінк") }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#ffbf3a"); font.pixelSize: 13
+                        text: qsTr("Заготовка. Показники лінку — смуга, затримка, якість — з'являться тут, коли буде опис, як лінк їх віддає.")
+                    }
+
+                    Section { text: qsTr("Система стабілізації і позиціонування") }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#ffbf3a"); font.pixelSize: 13
+                        text: qsTr("Заготовка. Стан, точність і налаштування з'являться тут, коли буде опис обміну з модулем.")
+                    }
+
+                    Section { text: qsTr("Керування з пульта") }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#ffbf3a"); font.pixelSize: 13
+                        text: qsTr("Заготовка. Призначення органів пульта з'явиться тут, коли буде відомо, який пульт і як він віддає свої органи.")
                     }
                 }
                 Item { Layout.preferredHeight: 20 }

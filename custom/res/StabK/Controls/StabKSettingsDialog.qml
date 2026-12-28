@@ -18,6 +18,9 @@ Rectangle {
     property var ui
     property var usbVideo: QGroundControl.corePlugin.usbVideo
     readonly property var _ret: QGroundControl.corePlugin.stabReturn
+    // Settings are split into groups by kind; one group is shown at a time
+    property int tab: 0
+    readonly property var _tabs: [qsTr("Батарея, фейлсейв"), qsTr("Відеолінк, камера"), qsTr("Стабілізація, ефективність"), qsTr("Інтерфейс")]
 
     // A parameter of stabret.lua / stabland.lua: the value lives on the drone. Shown as read, edited
     // here and written only with the button (disarmed, one PARAM_SET, confirmed).
@@ -183,9 +186,33 @@ Rectangle {
             MouseArea { anchors.fill: parent; onClicked: root.closed() }
         }
 
-        Flickable {
+        RowLayout {
+            id: tabBar
             x: 20; y: 64
-            width: parent.width - 40; height: parent.height - 80
+            width: parent.width - 40
+            spacing: 6
+            Repeater {
+                model: root._tabs
+                Rectangle {
+                    readonly property bool sel: root.tab === index
+                    Layout.fillWidth: true; Layout.preferredHeight: 44; radius: 6
+                    color: sel ? Theme.d("#2563eb") : Theme.d("#24282c")
+                    border.color: sel ? Theme.d("#6cc4ff") : Theme.d("#5b5f63")
+                    Text {
+                        anchors.fill: parent; anchors.margins: 4
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+                        text: modelData; color: Theme.d("#ffffff"); font.pixelSize: 14; font.bold: parent.sel
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: { root.tab = index; flick.contentY = 0 } }
+                }
+            }
+        }
+
+        Flickable {
+            id: flick
+            x: 20; y: tabBar.y + tabBar.height + 8
+            width: parent.width - 40; height: parent.height - y - 16
             contentHeight: col.implicitHeight
             clip: true
 
@@ -194,356 +221,376 @@ Rectangle {
                 width: parent.width
                 spacing: 6
 
-                Section { text: qsTr("Stab-K (параметри на Pi)") }
-                // Pi 0.13: the position goes out by itself (SK_AUTO=1); switching it off is only for checks
-                CheckRow {
-                    visible: root.stabK && root.stabK.connected
-                    label: qsTr("Позиція від камери в EKF (вимикати лише для перевірок)")
-                    checked: root.stabK ? root.stabK.positionEnabled : false
-                    onToggled: (on) => on ? root.stabK.enable() : root.stabK.disable()
+                ColumnLayout {
+                    visible: root.tab === 0
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Section { text: qsTr("Батареї") }
+                    Rectangle {
+                        Layout.preferredWidth: 300; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                        Text {
+                            anchors.centerIn: parent; color: Theme.d("#ffffff"); font.pixelSize: 14
+                            text: QGroundControl.corePlugin.batteries && QGroundControl.corePlugin.batteries.activeName
+                                  ? qsTr("Батареї · встановлено: %1").arg(QGroundControl.corePlugin.batteries.activeName)
+                                  : qsTr("Батареї · не обрано")
+                        }
+                        MouseArea { anchors.fill: parent; onClicked: root.openBatteries() }
+                    }
+
+                    Section { text: qsTr("Повернення") }
+                    RetParamRow {
+                        name: "RET_ALT"
+                        label: qsTr("Висота повернення (RET_ALT)")
+                        hint: qsTr("Метри над точкою зльоту. Має бути вище за найвищу перешкоду дорогою. Якщо дрон уже вище, він лишається на своїй висоті. Кнопка Return: ця висота і зависання над домом.")
+                        fcValue: root._ret ? root._ret.retAlt : NaN
+                        missing: root._ret ? root._ret.scriptMissing : false
+                        min: 30; max: 110; step: 5
+                    }
+                    RetParamRow {
+                        name: "SLND_ALT_MAX"
+                        label: qsTr("Найбільша висота для посадки (SLND_ALT_MAX)")
+                        hint: qsTr("Нижче — посадка (чип «ПОСАДКА», кнопка D). Вище — D утримати 2 с: повернення додому.")
+                        fcValue: root._ret ? root._ret.slndAltMax : NaN
+                        missing: root._ret ? root._ret.slndMissing : false
+                        min: 2; max: 10; step: 0.5; decimals: 1
+                    }
                 }
-                Text {
-                    visible: root.stabK && root.stabK.connected && !root.stabK.positionEnabled
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#EF9F27"); font.pixelSize: 13
-                    text: qsTr("Вимкнено: PosHold не працює, політник перейде в AltHold, доки позицію знову не ввімкнено. Вийти з утримання в польоті можна й перемикачем режимів на пульті.")
-                }
-                Text {
-                    visible: !root.stabK || !root.stabK.settingsLoaded
-                    color: Theme.d("#c9ced3"); font.pixelSize: 14
-                    text: root.stabK && root.stabK.connected ? qsTr("Завантаження…") : qsTr("Немає зв'язку зі Stab-K")
-                }
-                Repeater {
-                    model: root.stabK ? root.stabK.settings : []
+                ColumnLayout {
+                    visible: root.tab === 1
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Section {
+                        text: qsTr("Відео з USB-карти захоплення")
+                        visible: !!root.usbVideo && root.usbVideo.supported
+                    }
                     NumRow {
-                        label: modelData.label; value: modelData.value; step: modelData.step
-                        min: modelData.min; max: modelData.max; decimals: modelData.decimals
-                        units: modelData.units; isSwitch: modelData.isSwitch; pending: modelData.pending
-                        onChanged: (v) => root.stabK.setSetting(modelData.name, v)
+                        visible: !!root.usbVideo && root.usbVideo.supported
+                        label: qsTr("Брати відео з USB-карти"); isSwitch: true
+                        value: root.usbVideo && root.usbVideo.enabled ? 1 : 0
+                        onChanged: (v) => root.usbVideo.enabled = v >= 0.5
                     }
-                }
-                Rectangle {
-                    Layout.preferredWidth: 220; Layout.preferredHeight: 36; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
-                    visible: root.stabK && root.stabK.connected
-                    Text { anchors.centerIn: parent; text: qsTr("Перечитати з Pi"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
-                    MouseArea { anchors.fill: parent; onClicked: root.stabK.requestSettings() }
-                }
-
-                Section { text: qsTr("Повернення") }
-                RetParamRow {
-                    name: "RET_ALT"
-                    label: qsTr("Висота повернення (RET_ALT)")
-                    hint: qsTr("Метри над точкою зльоту. Має бути вище за найвищу перешкоду дорогою. Якщо дрон уже вище, він лишається на своїй висоті. Кнопка Return: ця висота і зависання над домом.")
-                    fcValue: root._ret ? root._ret.retAlt : NaN
-                    missing: root._ret ? root._ret.scriptMissing : false
-                    min: 30; max: 110; step: 5
-                }
-                RetParamRow {
-                    name: "SLND_ALT_MAX"
-                    label: qsTr("Найбільша висота для посадки (SLND_ALT_MAX)")
-                    hint: qsTr("Нижче — посадка (чип «ПОСАДКА», кнопка D). Вище — D утримати 2 с: повернення додому.")
-                    fcValue: root._ret ? root._ret.slndAltMax : NaN
-                    missing: root._ret ? root._ret.slndMissing : false
-                    min: 2; max: 10; step: 0.5; decimals: 1
-                }
-
-                Section { text: qsTr("Компас") }
-                Rectangle {
-                    Layout.preferredWidth: 300; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
-                    Text { anchors.centerIn: parent; color: Theme.d("#ffffff"); font.pixelSize: 14; text: qsTr("Калібрувати компас…") }
-                    MouseArea { anchors.fill: parent; onClicked: root.openCompassCal() }
-                }
-
-                Section { text: qsTr("Батареї") }
-                Rectangle {
-                    Layout.preferredWidth: 300; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
                     Text {
-                        anchors.centerIn: parent; color: Theme.d("#ffffff"); font.pixelSize: 14
-                        text: QGroundControl.corePlugin.batteries && QGroundControl.corePlugin.batteries.activeName
-                              ? qsTr("Батареї · встановлено: %1").arg(QGroundControl.corePlugin.batteries.activeName)
-                              : qsTr("Батареї · не обрано")
+                        visible: !!root.usbVideo && root.usbVideo.supported
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: !root.usbVideo ? "" : qsTr("Стан: %1%2%3. У Video Source застосунку лишайте «Video Stream Disabled».")
+                              .arg(root.usbVideo.status)
+                              .arg(root.usbVideo.device ? " · " + root.usbVideo.device : "")
+                              .arg(root.usbVideo.format ? " · " + root.usbVideo.format : "")
                     }
-                    MouseArea { anchors.fill: parent; onClicked: root.openBatteries() }
-                }
+                    RowLayout {
+                        visible: !!root.usbVideo && root.usbVideo.supported
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Text { text: qsTr("Режим карти"); color: Theme.d("#e8e8e8"); font.pixelSize: 15 }
+                        QGCComboBox {
+                            Layout.fillWidth: true
+                            model: root.usbVideo ? root.usbVideo.modes : []
+                            currentIndex: root.usbVideo ? root.usbVideo.modeIndex : 0
+                            onActivated: (index) => root.usbVideo.modeIndex = index
+                        }
+                    }
+                    Text {
+                        visible: !!root.usbVideo && root.usbVideo.supported
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Список — те, що віддає сама карта (з'являється, коли вона підключена). «Автоматично» бере найбільший розмір із плавною частотою (від 25 к/с) — 1080p, якщо карта його дає; без стиснення (YUYV) має перевагу над MJPEG. Чіткішим за вихід окулярів відео не стане.")
+                    }
+                    ChoiceRow {
+                        visible: !!root.usbVideo && root.usbVideo.supported
+                        label: qsTr("Кадр на екрані")
+                        choices: [qsTr("Вписати"), qsTr("Заповнити (обрізати)"), qsTr("Розтягнути")]
+                        current: root.usbVideo ? root.usbVideo.fillMode : 0
+                        onPicked: (i) => root.usbVideo.fillMode = i
+                    }
+                    NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Яскравість"); value: root.usbVideo ? root.usbVideo.brightness : 0; step: 5; min: -50; max: 50; units: "%"; onChanged: (v) => root.usbVideo.brightness = v }
+                    NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Контраст"); value: root.usbVideo ? root.usbVideo.contrast : 100; step: 5; min: 50; max: 200; units: "%"; onChanged: (v) => root.usbVideo.contrast = v }
+                    NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Насиченість"); value: root.usbVideo ? root.usbVideo.saturation : 100; step: 10; min: 0; max: 200; units: "%"; onChanged: (v) => root.usbVideo.saturation = v }
+                    NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Гама (більше — світліші тіні)"); value: root.usbVideo ? root.usbVideo.gamma : 100; step: 5; min: 50; max: 200; units: "%"; onChanged: (v) => root.usbVideo.gamma = v }
+                    NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Різкість"); value: root.usbVideo ? root.usbVideo.sharpness : 0; step: 10; min: 0; max: 200; units: "%"; onChanged: (v) => root.usbVideo.sharpness = v }
+                    Rectangle {
+                        visible: !!root.usbVideo && root.usbVideo.supported
+                        Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                        Text { anchors.centerIn: parent; text: qsTr("Скинути обробку відео"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
+                        MouseArea { anchors.fill: parent; onClicked: root.usbVideo.resetProcessing() }
+                    }
 
-                Section { text: qsTr("Резервна копія налаштувань") }
-                Text {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                    text: qsTr("Усі налаштування застосунку — батареї, панелі, відео, з'єднання, QGC — в один файл. Збережіть його перед видаленням застосунку і завантажте після встановлення; так само переносяться на інший планшет чи ноутбук.")
+                    Section { text: qsTr("Камера O3 для міток на відео") }
+                    NumRow { label: qsTr("Горизонтальний кут огляду"); value: root.nav.hfov; step: 1; min: 30; max: 170; units: "°"; onChanged: (v) => root.nav.hfov = v }
+                    NumRow { label: qsTr("Канал серви нахилу (0 — фіксований кут)"); value: root.nav.tiltChannel; step: 1; min: 0; max: 16; onChanged: (v) => root.nav.tiltChannel = v }
+                    NumRow { label: qsTr("PWM серви: камера в горизонт"); value: root.nav.tiltPwmLevel; step: 10; min: 800; max: 2200; visible: root.nav.tiltChannel > 0; onChanged: (v) => root.nav.tiltPwmLevel = v }
+                    NumRow { label: qsTr("PWM серви: камера вниз −90°"); value: root.nav.tiltPwmDown; step: 10; min: 800; max: 2200; visible: root.nav.tiltChannel > 0; onChanged: (v) => root.nav.tiltPwmDown = v }
+                    NumRow { label: qsTr("Фіксований нахил камери"); value: root.nav.fixedTilt; step: 1; min: -90; max: 30; units: "°"; visible: root.nav.tiltChannel === 0; onChanged: (v) => root.nav.fixedTilt = v }
+                    NumRow { label: qsTr("Висота точки зльоту над рівнем моря"); value: root.nav.originAltAmsl; step: 5; min: -100; max: 3000; units: qsTr("м"); onChanged: (v) => root.nav.originAltAmsl = v }
                 }
-                RowLayout {
-                    spacing: 10
+                ColumnLayout {
+                    visible: root.tab === 2
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Section { text: qsTr("Stab-K (параметри на Pi)") }
+                    // Pi 0.13: the position goes out by itself (SK_AUTO=1); switching it off is only for checks
+                    CheckRow {
+                        visible: root.stabK && root.stabK.connected
+                        label: qsTr("Позиція від камери в EKF (вимикати лише для перевірок)")
+                        checked: root.stabK ? root.stabK.positionEnabled : false
+                        onToggled: (on) => on ? root.stabK.enable() : root.stabK.disable()
+                    }
+                    Text {
+                        visible: root.stabK && root.stabK.connected && !root.stabK.positionEnabled
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#EF9F27"); font.pixelSize: 13
+                        text: qsTr("Вимкнено: PosHold не працює, політник перейде в AltHold, доки позицію знову не ввімкнено. Вийти з утримання в польоті можна й перемикачем режимів на пульті.")
+                    }
+                    Text {
+                        visible: !root.stabK || !root.stabK.settingsLoaded
+                        color: Theme.d("#c9ced3"); font.pixelSize: 14
+                        text: root.stabK && root.stabK.connected ? qsTr("Завантаження…") : qsTr("Немає зв'язку зі Stab-K")
+                    }
                     Repeater {
-                        model: [qsTr("Зберегти у файл"), qsTr("Завантажити з файлу")]
-                        Rectangle {
-                            Layout.preferredWidth: 200; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
-                            Text { anchors.centerIn: parent; text: modelData; color: Theme.d("#ffffff"); font.pixelSize: 14 }
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: {
-                                    root._backupMessage = ""
-                                    if (index === 0) {
-                                        const d = saveDialogComponent.createObject(root)
-                                        d.selectedFile = d.currentFolder + "/" + root.ui.backupFileName()
-                                        d.open()
-                                    } else if (Qt.platform.os === "android") {
-                                        root._backupOk = true
-                                        root._backupMessage = qsTr("Відкриваю вибір файлу…")
-                                        root.ui.pickImportFile()
-                                    } else {
-                                        openDialogComponent.createObject(root).open()
+                        model: root.stabK ? root.stabK.settings : []
+                        NumRow {
+                            label: modelData.label; value: modelData.value; step: modelData.step
+                            min: modelData.min; max: modelData.max; decimals: modelData.decimals
+                            units: modelData.units; isSwitch: modelData.isSwitch; pending: modelData.pending
+                            onChanged: (v) => root.stabK.setSetting(modelData.name, v)
+                        }
+                    }
+                    Rectangle {
+                        Layout.preferredWidth: 220; Layout.preferredHeight: 36; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                        visible: root.stabK && root.stabK.connected
+                        Text { anchors.centerIn: parent; text: qsTr("Перечитати з Pi"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
+                        MouseArea { anchors.fill: parent; onClicked: root.stabK.requestSettings() }
+                    }
+
+                    Section { text: qsTr("Компас") }
+                    Rectangle {
+                        Layout.preferredWidth: 300; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                        Text { anchors.centerIn: parent; color: Theme.d("#ffffff"); font.pixelSize: 14; text: qsTr("Калібрувати компас…") }
+                        MouseArea { anchors.fill: parent; onClicked: root.openCompassCal() }
+                    }
+
+                    Section { text: qsTr("Круїз-контроль (скрипт cruise.lua на польотнику)") }
+                    Text {
+                        visible: !root.fcFact("CRZ_EXIT")
+                        color: Theme.d("#c9ced3"); font.pixelSize: 14; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                        text: qsTr("Параметрів CRZ_* немає: скрипт не встановлено або SCR_ENABLE=0")
+                    }
+                    Repeater {
+                        model: [
+                            { n: "CRZ_EXIT",    l: qsTr("Вихід з гальмуванням"),            st: 1,   d: 0, u: "",      sw: true },
+                            { n: "CRZ_STK_DZ",  l: qsTr("Поріг руху стіка для виходу"),      st: 1,   d: 0, u: "%",     sw: false },
+                            { n: "CRZ_BRK_ANG", l: qsTr("Кут гальмування"),                  st: 1,   d: 0, u: "°",     sw: false },
+                            { n: "CRZ_BRK_T",   l: qsTr("Тривалість гальмування"),           st: 0.1, d: 1, u: qsTr("с"), sw: false },
+                            { n: "CRZ_ANG_MAX", l: qsTr("Межа нахилу в круїзі (тангаж і крен разом)"), st: 1, d: 0, u: "°", sw: false }
+                        ]
+                        NumRow {
+                            readonly property var fact: root.fcFact(modelData.n)
+                            visible: fact !== null
+                            label: modelData.l; value: fact ? fact.rawValue : NaN; step: modelData.st
+                            decimals: modelData.d; units: modelData.u; isSwitch: modelData.sw
+                            onChanged: (v) => { if (fact) fact.rawValue = v }
+                        }
+                    }
+                    Section { text: qsTr("Ефективність польоту (FR-22.1)") }
+                    NumRow { label: qsTr("Маса дрона без батареї"); value: root.eff.massG; step: 10; min: 0; max: 20000; units: qsTr("г"); onChanged: (v) => root.eff.massG = v }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: root.eff.totalMassG > 0
+                              ? qsTr("Злітна маса з батареєю «%1»: %2 г").arg(QGroundControl.corePlugin.batteries.activeName).arg(Math.round(root.eff.totalMassG))
+                              : qsTr("Злітна маса невідома: задайте масу дрона й оберіть батарею з вагою (меню «Батареї»)")
+                    }
+                    ChoiceRow {
+                        label: qsTr("Пропелер (паспорт і оберти беруться з обраного)")
+                        choices: root.eff.propNames
+                        current: root.eff.propIndex
+                        onPicked: (i) => root.eff.propIndex = i
+                    }
+                    Text { color: Theme.d("#e8e8e8"); font.pixelSize: 15; text: qsTr("Назва пропелера") }
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                        TextInput {
+                            anchors.fill: parent; anchors.margins: 8
+                            color: Theme.d("#ffffff"); font.pixelSize: 15; clip: true
+                            text: root.eff.propName
+                            onEditingFinished: root.eff.propName = text
+                        }
+                    }
+                    Text { color: Theme.d("#e8e8e8"); font.pixelSize: 15; text: qsTr("Паспорт пари мотор+пропелер, на один мотор: тяга_г:г/Вт; …") }
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                        TextInput {
+                            anchors.fill: parent; anchors.margins: 8
+                            color: Theme.d("#ffffff"); font.pixelSize: 15; clip: true
+                            text: root.eff.passport
+                            onEditingFinished: root.eff.passport = text
+                        }
+                    }
+                    Text {
+                        visible: root.eff.passport === ""
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Паспорта немає: ефективність не показується, лише навантаження")
+                    }
+                    NumRow { label: qsTr("Максимальні оберти мотора (0 — за виходом)"); value: root.eff.maxRpm; step: 500; min: 0; max: 60000; onChanged: (v) => root.eff.maxRpm = v }
+                    NumRow { label: qsTr("Межа зеленої зони навантаження"); value: root.eff.loadGreen; step: 5; min: 10; max: 95; units: "%"; onChanged: (v) => root.eff.loadGreen = v }
+                    NumRow { label: qsTr("Межа жовтої зони навантаження"); value: root.eff.loadYellow; step: 5; min: 15; max: 100; units: "%"; onChanged: (v) => root.eff.loadYellow = v }
+                    NumRow { label: qsTr("Ефективність: зелена від"); value: root.eff.effGreen; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effGreen = v }
+                    NumRow { label: qsTr("Ефективність: жовта від"); value: root.eff.effYellow; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effYellow = v }
+                }
+                ColumnLayout {
+                    visible: root.tab === 3
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Section { text: qsTr("Інтерфейс і телеметрія") }
+                    ChoiceRow {
+                        label: qsTr("Хто задає частоти телеметрії")
+                        choices: [qsTr("Авто: станція лише по USB"), qsTr("Завжди станція"), qsTr("Завжди польотник")]
+                        current: root.ui ? root.ui.streamPolicy : 0
+                        onPicked: (i) => root.ui.streamPolicy = i
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Зараз: %1. Через ELRS частоти має задавати польотник (MAVn_*): станція перевантажить канал ~3,9 кбіт/с.")
+                              .arg(root.ui ? root.ui.streamStatus : "—")
+                    }
+                    Text {
+                        Layout.fillWidth: true; Layout.topMargin: 6
+                        text: qsTr("Елементи екрана польоту"); color: Theme.d("#e8e8e8"); font.pixelSize: 15
+                    }
+                    Repeater {
+                        model: Theme.hideable
+                        CheckRow {
+                            label: modelData[1]
+                            checked: root.ui ? root.ui.hiddenItems.indexOf(modelData[0]) < 0 : true
+                            onToggled: (on) => root.ui.setShown(modelData[0], on)
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Попередження посередині екрана прибрати не можна. Без панелі Stab-K налаштування відкриває кнопка «Налаштування» праворуч угорі. Перехрестя вимикається окремо нижче.")
+                    }
+                    ChoiceRow {
+                        label: qsTr("Стиль кольорів")
+                        choices: Theme.names
+                        swatches: Theme.swatches
+                        columns: 3
+                        current: root.ui ? root.ui.theme : 0
+                        onPicked: (i) => root.ui.theme = i
+                    }
+                    ColorRow {
+                        label: qsTr("Колір фону панелей і смуг")
+                        colors: Theme.bgChoices
+                        names: Theme.bgChoiceNames
+                        current: Theme.bg
+                        onPicked: (c) => root._ownColour(c, "")
+                    }
+                    ColorRow {
+                        label: qsTr("Колір літер, шкал і рамок")
+                        colors: Theme.fgChoices
+                        names: Theme.fgChoiceNames
+                        current: Theme.fg
+                        onPicked: (c) => root._ownColour("", c)
+                    }
+                    SliderRow {
+                        label: qsTr("Прозорість фону смуг (верхньої й нижньої)")
+                        value: root.ui ? 100 - root.ui.barOpacityPct : 0
+                        min: 0; max: 80; step: 5; units: "%"
+                        onMoved: (v) => root.ui.barOpacityPct = 100 - v
+                    }
+                    SliderRow {
+                        label: qsTr("Прозорість фону панелей і шкал")
+                        value: root.ui ? 100 - root.ui.panelOpacityPct : 0
+                        min: 0; max: 80; step: 5; units: "%"
+                        onMoved: (v) => root.ui.panelOpacityPct = 100 - v
+                    }
+                    SliderRow {
+                        label: qsTr("Прозорість фону компаса")
+                        value: root.ui ? 100 - root.ui.compassOpacityPct : 65
+                        min: 0; max: 100; step: 5; units: "%"
+                        onMoved: (v) => root.ui.compassOpacityPct = 100 - v
+                    }
+                    SliderRow {
+                        label: qsTr("Прозорість фону панелі обертів")
+                        value: root.ui ? 100 - root.ui.motorsOpacityPct : 60
+                        min: 0; max: 100; step: 5; units: "%"
+                        onMoved: (v) => root.ui.motorsOpacityPct = 100 - v
+                    }
+                    SliderRow {
+                        label: qsTr("Прозорість літер, шкал і рамок")
+                        value: root.ui ? 100 - root.ui.textOpacityPct : 0
+                        min: 0; max: 70; step: 5; units: "%"
+                        onMoved: (v) => root.ui.textOpacityPct = 100 - v
+                    }
+                    SliderRow {
+                        label: qsTr("Насиченість кольорів стилю")
+                        value: root.ui ? root.ui.themeSaturationPct : 100
+                        min: 0; max: 200; step: 5; units: "%"
+                        onMoved: (v) => root.ui.themeSaturationPct = v
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Вибір кольору фону чи літер вмикає стиль «Власний». Кольори індикації й попереджень (зелений, жовтий, червоний) не змінюються. Прозорість діє лише на екрані польоту, вікна налаштувань лишаються непрозорими.")
+                    }
+                    ChoiceRow {
+                        label: qsTr("Перехрестя (FR-26)")
+                        choices: [qsTr("Хрест"), qsTr("Великий хрест"), qsTr("Вимкнено")]
+                        current: root.ui ? root.ui.reticleMode : 0
+                        onPicked: (i) => root.ui.reticleMode = i
+                    }
+                    ChoiceRow {
+                        label: qsTr("Колір перехрестя")
+                        choices: Style.reticleColorNames
+                        swatches: Style.reticleColors
+                        current: root.ui ? root.ui.reticleColor : 0
+                        onPicked: (i) => root.ui.reticleColor = i
+                    }
+                    NumRow { label: qsTr("Масштаб OSD"); value: root.ui ? root.ui.osdScalePct : 100; step: 10; min: 60; max: 150; units: "%"; onChanged: (v) => root.ui.osdScalePct = v }
+                    NumRow { label: qsTr("Розмір авіагоризонту (окремо від OSD)"); value: root.ui ? root.ui.pfdScalePct : 100; step: 10; min: 50; max: 250; units: "%"; onChanged: (v) => root.ui.pfdScalePct = v }
+                    NumRow { label: qsTr("Розмір компаса (окремо від OSD)"); value: root.ui ? root.ui.headingScalePct : 100; step: 10; min: 50; max: 200; units: "%"; onChanged: (v) => root.ui.headingScalePct = v }
+                    NumRow { label: qsTr("Дані вважаються застарілими через"); value: root.ui ? root.ui.staleSec : 3; step: 1; min: 1; max: 10; units: qsTr("с"); onChanged: (v) => root.ui.staleSec = v }
+                    Rectangle {
+                        Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                        Text { anchors.centerIn: parent; text: qsTr("Повернути панелі на місця"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
+                        MouseArea { anchors.fill: parent; onClicked: root.ui.resetLayout() }
+                    }
+
+                    Section { text: qsTr("Резервна копія налаштувань") }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Усі налаштування застосунку — батареї, панелі, відео, з'єднання, QGC — в один файл. Збережіть його перед видаленням застосунку і завантажте після встановлення; так само переносяться на інший планшет чи ноутбук.")
+                    }
+                    RowLayout {
+                        spacing: 10
+                        Repeater {
+                            model: [qsTr("Зберегти у файл"), qsTr("Завантажити з файлу")]
+                            Rectangle {
+                                Layout.preferredWidth: 200; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                                Text { anchors.centerIn: parent; text: modelData; color: Theme.d("#ffffff"); font.pixelSize: 14 }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        root._backupMessage = ""
+                                        if (index === 0) {
+                                            const d = saveDialogComponent.createObject(root)
+                                            d.selectedFile = d.currentFolder + "/" + root.ui.backupFileName()
+                                            d.open()
+                                        } else if (Qt.platform.os === "android") {
+                                            root._backupOk = true
+                                            root._backupMessage = qsTr("Відкриваю вибір файлу…")
+                                            root.ui.pickImportFile()
+                                        } else {
+                                            openDialogComponent.createObject(root).open()
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-                Text {
-                    visible: root._backupMessage !== ""
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 14; font.bold: true
-                    color: root._backupOk ? Theme.d("#7ee081") : Theme.d("#ff6b6b")
-                    text: root._backupMessage
-                }
-
-                Section { text: qsTr("Інтерфейс і телеметрія") }
-                ChoiceRow {
-                    label: qsTr("Хто задає частоти телеметрії")
-                    choices: [qsTr("Авто: станція лише по USB"), qsTr("Завжди станція"), qsTr("Завжди польотник")]
-                    current: root.ui ? root.ui.streamPolicy : 0
-                    onPicked: (i) => root.ui.streamPolicy = i
-                }
-                Text {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                    text: qsTr("Зараз: %1. Через ELRS частоти має задавати польотник (MAVn_*): станція перевантажить канал ~3,9 кбіт/с.")
-                          .arg(root.ui ? root.ui.streamStatus : "—")
-                }
-                Text {
-                    Layout.fillWidth: true; Layout.topMargin: 6
-                    text: qsTr("Елементи екрана польоту"); color: Theme.d("#e8e8e8"); font.pixelSize: 15
-                }
-                Repeater {
-                    model: Theme.hideable
-                    CheckRow {
-                        label: modelData[1]
-                        checked: root.ui ? root.ui.hiddenItems.indexOf(modelData[0]) < 0 : true
-                        onToggled: (on) => root.ui.setShown(modelData[0], on)
-                    }
-                }
-                Text {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                    text: qsTr("Попередження посередині екрана прибрати не можна. Без панелі Stab-K налаштування відкриває кнопка «Налаштування» праворуч угорі. Перехрестя вимикається окремо нижче.")
-                }
-                ChoiceRow {
-                    label: qsTr("Стиль кольорів")
-                    choices: Theme.names
-                    swatches: Theme.swatches
-                    columns: 3
-                    current: root.ui ? root.ui.theme : 0
-                    onPicked: (i) => root.ui.theme = i
-                }
-                ColorRow {
-                    label: qsTr("Колір фону панелей і смуг")
-                    colors: Theme.bgChoices
-                    names: Theme.bgChoiceNames
-                    current: Theme.bg
-                    onPicked: (c) => root._ownColour(c, "")
-                }
-                ColorRow {
-                    label: qsTr("Колір літер, шкал і рамок")
-                    colors: Theme.fgChoices
-                    names: Theme.fgChoiceNames
-                    current: Theme.fg
-                    onPicked: (c) => root._ownColour("", c)
-                }
-                SliderRow {
-                    label: qsTr("Прозорість фону смуг (верхньої й нижньої)")
-                    value: root.ui ? 100 - root.ui.barOpacityPct : 0
-                    min: 0; max: 80; step: 5; units: "%"
-                    onMoved: (v) => root.ui.barOpacityPct = 100 - v
-                }
-                SliderRow {
-                    label: qsTr("Прозорість фону панелей і шкал")
-                    value: root.ui ? 100 - root.ui.panelOpacityPct : 0
-                    min: 0; max: 80; step: 5; units: "%"
-                    onMoved: (v) => root.ui.panelOpacityPct = 100 - v
-                }
-                SliderRow {
-                    label: qsTr("Прозорість фону компаса")
-                    value: root.ui ? 100 - root.ui.compassOpacityPct : 65
-                    min: 0; max: 100; step: 5; units: "%"
-                    onMoved: (v) => root.ui.compassOpacityPct = 100 - v
-                }
-                SliderRow {
-                    label: qsTr("Прозорість фону панелі обертів")
-                    value: root.ui ? 100 - root.ui.motorsOpacityPct : 60
-                    min: 0; max: 100; step: 5; units: "%"
-                    onMoved: (v) => root.ui.motorsOpacityPct = 100 - v
-                }
-                SliderRow {
-                    label: qsTr("Прозорість літер, шкал і рамок")
-                    value: root.ui ? 100 - root.ui.textOpacityPct : 0
-                    min: 0; max: 70; step: 5; units: "%"
-                    onMoved: (v) => root.ui.textOpacityPct = 100 - v
-                }
-                SliderRow {
-                    label: qsTr("Насиченість кольорів стилю")
-                    value: root.ui ? root.ui.themeSaturationPct : 100
-                    min: 0; max: 200; step: 5; units: "%"
-                    onMoved: (v) => root.ui.themeSaturationPct = v
-                }
-                Text {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                    text: qsTr("Вибір кольору фону чи літер вмикає стиль «Власний». Кольори індикації й попереджень (зелений, жовтий, червоний) не змінюються. Прозорість діє лише на екрані польоту, вікна налаштувань лишаються непрозорими.")
-                }
-                ChoiceRow {
-                    label: qsTr("Перехрестя (FR-26)")
-                    choices: [qsTr("Хрест"), qsTr("Великий хрест"), qsTr("Вимкнено")]
-                    current: root.ui ? root.ui.reticleMode : 0
-                    onPicked: (i) => root.ui.reticleMode = i
-                }
-                ChoiceRow {
-                    label: qsTr("Колір перехрестя")
-                    choices: Style.reticleColorNames
-                    swatches: Style.reticleColors
-                    current: root.ui ? root.ui.reticleColor : 0
-                    onPicked: (i) => root.ui.reticleColor = i
-                }
-                NumRow { label: qsTr("Масштаб OSD"); value: root.ui ? root.ui.osdScalePct : 100; step: 10; min: 60; max: 150; units: "%"; onChanged: (v) => root.ui.osdScalePct = v }
-                NumRow { label: qsTr("Розмір авіагоризонту (окремо від OSD)"); value: root.ui ? root.ui.pfdScalePct : 100; step: 10; min: 50; max: 250; units: "%"; onChanged: (v) => root.ui.pfdScalePct = v }
-                NumRow { label: qsTr("Розмір компаса (окремо від OSD)"); value: root.ui ? root.ui.headingScalePct : 100; step: 10; min: 50; max: 200; units: "%"; onChanged: (v) => root.ui.headingScalePct = v }
-                NumRow { label: qsTr("Дані вважаються застарілими через"); value: root.ui ? root.ui.staleSec : 3; step: 1; min: 1; max: 10; units: qsTr("с"); onChanged: (v) => root.ui.staleSec = v }
-                Rectangle {
-                    Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
-                    Text { anchors.centerIn: parent; text: qsTr("Повернути панелі на місця"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
-                    MouseArea { anchors.fill: parent; onClicked: root.ui.resetLayout() }
-                }
-
-                Section {
-                    text: qsTr("Відео з USB-карти захоплення")
-                    visible: !!root.usbVideo && root.usbVideo.supported
-                }
-                NumRow {
-                    visible: !!root.usbVideo && root.usbVideo.supported
-                    label: qsTr("Брати відео з USB-карти"); isSwitch: true
-                    value: root.usbVideo && root.usbVideo.enabled ? 1 : 0
-                    onChanged: (v) => root.usbVideo.enabled = v >= 0.5
-                }
-                Text {
-                    visible: !!root.usbVideo && root.usbVideo.supported
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                    text: !root.usbVideo ? "" : qsTr("Стан: %1%2%3. У Video Source застосунку лишайте «Video Stream Disabled».")
-                          .arg(root.usbVideo.status)
-                          .arg(root.usbVideo.device ? " · " + root.usbVideo.device : "")
-                          .arg(root.usbVideo.format ? " · " + root.usbVideo.format : "")
-                }
-                RowLayout {
-                    visible: !!root.usbVideo && root.usbVideo.supported
-                    Layout.fillWidth: true
-                    spacing: 10
-                    Text { text: qsTr("Режим карти"); color: Theme.d("#e8e8e8"); font.pixelSize: 15 }
-                    QGCComboBox {
-                        Layout.fillWidth: true
-                        model: root.usbVideo ? root.usbVideo.modes : []
-                        currentIndex: root.usbVideo ? root.usbVideo.modeIndex : 0
-                        onActivated: (index) => root.usbVideo.modeIndex = index
-                    }
-                }
-                Text {
-                    visible: !!root.usbVideo && root.usbVideo.supported
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                    text: qsTr("Список — те, що віддає сама карта (з'являється, коли вона підключена). «Автоматично» бере найбільший розмір із плавною частотою (від 25 к/с) — 1080p, якщо карта його дає; без стиснення (YUYV) має перевагу над MJPEG. Чіткішим за вихід окулярів відео не стане.")
-                }
-                ChoiceRow {
-                    visible: !!root.usbVideo && root.usbVideo.supported
-                    label: qsTr("Кадр на екрані")
-                    choices: [qsTr("Вписати"), qsTr("Заповнити (обрізати)"), qsTr("Розтягнути")]
-                    current: root.usbVideo ? root.usbVideo.fillMode : 0
-                    onPicked: (i) => root.usbVideo.fillMode = i
-                }
-                NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Яскравість"); value: root.usbVideo ? root.usbVideo.brightness : 0; step: 5; min: -50; max: 50; units: "%"; onChanged: (v) => root.usbVideo.brightness = v }
-                NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Контраст"); value: root.usbVideo ? root.usbVideo.contrast : 100; step: 5; min: 50; max: 200; units: "%"; onChanged: (v) => root.usbVideo.contrast = v }
-                NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Насиченість"); value: root.usbVideo ? root.usbVideo.saturation : 100; step: 10; min: 0; max: 200; units: "%"; onChanged: (v) => root.usbVideo.saturation = v }
-                NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Гама (більше — світліші тіні)"); value: root.usbVideo ? root.usbVideo.gamma : 100; step: 5; min: 50; max: 200; units: "%"; onChanged: (v) => root.usbVideo.gamma = v }
-                NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Різкість"); value: root.usbVideo ? root.usbVideo.sharpness : 0; step: 10; min: 0; max: 200; units: "%"; onChanged: (v) => root.usbVideo.sharpness = v }
-                Rectangle {
-                    visible: !!root.usbVideo && root.usbVideo.supported
-                    Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
-                    Text { anchors.centerIn: parent; text: qsTr("Скинути обробку відео"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
-                    MouseArea { anchors.fill: parent; onClicked: root.usbVideo.resetProcessing() }
-                }
-
-                Section { text: qsTr("Камера O3 для міток на відео") }
-                NumRow { label: qsTr("Горизонтальний кут огляду"); value: root.nav.hfov; step: 1; min: 30; max: 170; units: "°"; onChanged: (v) => root.nav.hfov = v }
-                NumRow { label: qsTr("Канал серви нахилу (0 — фіксований кут)"); value: root.nav.tiltChannel; step: 1; min: 0; max: 16; onChanged: (v) => root.nav.tiltChannel = v }
-                NumRow { label: qsTr("PWM серви: камера в горизонт"); value: root.nav.tiltPwmLevel; step: 10; min: 800; max: 2200; visible: root.nav.tiltChannel > 0; onChanged: (v) => root.nav.tiltPwmLevel = v }
-                NumRow { label: qsTr("PWM серви: камера вниз −90°"); value: root.nav.tiltPwmDown; step: 10; min: 800; max: 2200; visible: root.nav.tiltChannel > 0; onChanged: (v) => root.nav.tiltPwmDown = v }
-                NumRow { label: qsTr("Фіксований нахил камери"); value: root.nav.fixedTilt; step: 1; min: -90; max: 30; units: "°"; visible: root.nav.tiltChannel === 0; onChanged: (v) => root.nav.fixedTilt = v }
-                NumRow { label: qsTr("Висота точки зльоту над рівнем моря"); value: root.nav.originAltAmsl; step: 5; min: -100; max: 3000; units: qsTr("м"); onChanged: (v) => root.nav.originAltAmsl = v }
-
-                Section { text: qsTr("Ефективність польоту (FR-22.1)") }
-                NumRow { label: qsTr("Маса дрона без батареї"); value: root.eff.massG; step: 10; min: 0; max: 20000; units: qsTr("г"); onChanged: (v) => root.eff.massG = v }
-                Text {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                    text: root.eff.totalMassG > 0
-                          ? qsTr("Злітна маса з батареєю «%1»: %2 г").arg(QGroundControl.corePlugin.batteries.activeName).arg(Math.round(root.eff.totalMassG))
-                          : qsTr("Злітна маса невідома: задайте масу дрона й оберіть батарею з вагою (меню «Батареї»)")
-                }
-                ChoiceRow {
-                    label: qsTr("Пропелер (паспорт і оберти беруться з обраного)")
-                    choices: root.eff.propNames
-                    current: root.eff.propIndex
-                    onPicked: (i) => root.eff.propIndex = i
-                }
-                Text { color: Theme.d("#e8e8e8"); font.pixelSize: 15; text: qsTr("Назва пропелера") }
-                Rectangle {
-                    Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
-                    TextInput {
-                        anchors.fill: parent; anchors.margins: 8
-                        color: Theme.d("#ffffff"); font.pixelSize: 15; clip: true
-                        text: root.eff.propName
-                        onEditingFinished: root.eff.propName = text
-                    }
-                }
-                Text { color: Theme.d("#e8e8e8"); font.pixelSize: 15; text: qsTr("Паспорт пари мотор+пропелер, на один мотор: тяга_г:г/Вт; …") }
-                Rectangle {
-                    Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
-                    TextInput {
-                        anchors.fill: parent; anchors.margins: 8
-                        color: Theme.d("#ffffff"); font.pixelSize: 15; clip: true
-                        text: root.eff.passport
-                        onEditingFinished: root.eff.passport = text
-                    }
-                }
-                Text {
-                    visible: root.eff.passport === ""
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                    text: qsTr("Паспорта немає: ефективність не показується, лише навантаження")
-                }
-                NumRow { label: qsTr("Максимальні оберти мотора (0 — за виходом)"); value: root.eff.maxRpm; step: 500; min: 0; max: 60000; onChanged: (v) => root.eff.maxRpm = v }
-                NumRow { label: qsTr("Межа зеленої зони навантаження"); value: root.eff.loadGreen; step: 5; min: 10; max: 95; units: "%"; onChanged: (v) => root.eff.loadGreen = v }
-                NumRow { label: qsTr("Межа жовтої зони навантаження"); value: root.eff.loadYellow; step: 5; min: 15; max: 100; units: "%"; onChanged: (v) => root.eff.loadYellow = v }
-                NumRow { label: qsTr("Ефективність: зелена від"); value: root.eff.effGreen; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effGreen = v }
-                NumRow { label: qsTr("Ефективність: жовта від"); value: root.eff.effYellow; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effYellow = v }
-
-                Section { text: qsTr("Круїз-контроль (скрипт cruise.lua на польотнику)") }
-                Text {
-                    visible: !root.fcFact("CRZ_EXIT")
-                    color: Theme.d("#c9ced3"); font.pixelSize: 14; wrapMode: Text.WordWrap; Layout.fillWidth: true
-                    text: qsTr("Параметрів CRZ_* немає: скрипт не встановлено або SCR_ENABLE=0")
-                }
-                Repeater {
-                    model: [
-                        { n: "CRZ_EXIT",    l: qsTr("Вихід з гальмуванням"),            st: 1,   d: 0, u: "",      sw: true },
-                        { n: "CRZ_STK_DZ",  l: qsTr("Поріг руху стіка для виходу"),      st: 1,   d: 0, u: "%",     sw: false },
-                        { n: "CRZ_BRK_ANG", l: qsTr("Кут гальмування"),                  st: 1,   d: 0, u: "°",     sw: false },
-                        { n: "CRZ_BRK_T",   l: qsTr("Тривалість гальмування"),           st: 0.1, d: 1, u: qsTr("с"), sw: false },
-                        { n: "CRZ_ANG_MAX", l: qsTr("Межа нахилу в круїзі (тангаж і крен разом)"), st: 1, d: 0, u: "°", sw: false }
-                    ]
-                    NumRow {
-                        readonly property var fact: root.fcFact(modelData.n)
-                        visible: fact !== null
-                        label: modelData.l; value: fact ? fact.rawValue : NaN; step: modelData.st
-                        decimals: modelData.d; units: modelData.u; isSwitch: modelData.sw
-                        onChanged: (v) => { if (fact) fact.rawValue = v }
+                    Text {
+                        visible: root._backupMessage !== ""
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 14; font.bold: true
+                        color: root._backupOk ? Theme.d("#7ee081") : Theme.d("#ff6b6b")
+                        text: root._backupMessage
                     }
                 }
                 Item { Layout.preferredHeight: 20 }

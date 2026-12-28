@@ -187,25 +187,11 @@ Item {
                 dot:  rssi > 60 && rssi <= 100 ? root.green : (rssi > 30 && rssi <= 100 ? root.yellow : root.red)
             }
             OsdChip { s: root.s;                                                                                   // FR-19
-                // position error from Stab-K · heading source (compass / gyro only) · EKF attitude
-                readonly property bool posOk:   root.stabK && root.stabK.sendingPosition && !isNaN(root.stabK.hAcc)
+                // heading source and EKF attitude, both from the flight controller
                 readonly property bool magOk:   root.health && root.health.magHealthy
                 readonly property bool ekfBad:  root.health && root.health.ekfKnown && !root.health.ekfAttitude
-                text: (posOk ? qsTr("НАВ ±%1 м").arg(root.stabK.hAcc.toFixed(1)) : qsTr("НАВ —"))
-                      + " · " + (root.health ? root.health.headingSource : "—")
-                dot:  ekfBad ? root.red : (posOk && magOk ? root.green : root.yellow)
-            }
-            OsdChip { s: root.s;                                                                                   // GPS on the Pi: hint only
-                visible: root.stabK && root.stabK.gpsReported
-                text: !root.stabK ? "GPS" : root.stabK.gpsState === 1 ? qsTr("GPS узгоджено")
-                      : root.stabK.gpsState === 2 ? qsTr("GPS ПІДОЗРА") : root.stabK.gpsState === 3 ? qsTr("GPS не перевірено") : qsTr("GPS немає")
-                dot:  !root.stabK ? "transparent" : root.stabK.gpsState === 1 ? root.green
-                      : root.stabK.gpsState === 2 ? root.red : root.yellow
-            }
-            OsdChip { s: root.s;                                                                                   // FR-19.1 (was ОПІР)
-                text: "STAB-K"
-                dot:  !root.stabK || !root.stabK.connected ? root.red
-                      : (root.stabK.state === 3 ? root.green : (root.stabK.state === 2 || root.stabK.state === 0 ? root.yellow : root.red))
+                text: qsTr("НАВ · %1").arg(root.health ? root.health.headingSource : "—")
+                dot:  ekfBad ? root.red : (magOk ? root.green : root.yellow)
             }
         }
 
@@ -392,7 +378,7 @@ Item {
                 label: qsTr("ДОДОМУ")
                 value: isNaN(root._homeDist) ? "—" : (root._homeDist >= 1000 ? "~" + (root._homeDist / 1000).toFixed(1) : "~" + Math.round(root._homeDist))
                 unit:  (isNaN(root._homeDist) ? "" : (root._homeDist >= 1000 ? qsTr("км") : qsTr("м")))
-                       + (root.stabK && !isNaN(root.stabK.hAcc) ? " ±" + root.stabK.hAcc.toFixed(1) + qsTr(" м") : "")
+
             }
             OsdValue { s: root.s;                                       // battery current and used capacity
                 readonly property real amps: root.power ? root.power.current : NaN

@@ -4,8 +4,15 @@ name: BigEye-GCS Windows
 # Trimmed from windows.yml: one variant, the custom executable name, and no
 # release upload; the installer is published as a workflow artifact.
 
-# Built only on request (Roman, 24.12.2026): Actions -> StabK-GCS Windows -> Run workflow.
+# GitHub only offers "Run workflow" for files that exist on the default branch, and this one
+# lives on bigeye, so the installer is built on push for now. Switch back to workflow_dispatch
+# alone once the branch is merged or the file reaches the default branch.
 on:
+  push:
+    branches:
+      - bigeye
+    paths-ignore:
+      - 'docs/**'
   workflow_dispatch:
 
 concurrency:

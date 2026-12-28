@@ -63,7 +63,7 @@ Item {
         leftEdgeTopInset:       Math.max(parentToolInsets.leftEdgeTopInset, efficiencyBar.defX + efficiencyBar.width)
         leftEdgeCenterInset:    leftEdgeTopInset
         leftEdgeBottomInset:    parentToolInsets.leftEdgeBottomInset
-        rightEdgeTopInset:      _root.width - stabKPanel.defX
+        rightEdgeTopInset:      _root.width - cameraPanel.defX
         rightEdgeCenterInset:   _root.width - cameraPanel.defX
         rightEdgeBottomInset:   _root.width - pfd.defX
         topEdgeLeftInset:       180 * s
@@ -126,34 +126,11 @@ Item {
         eff:    _root._eff
     }
 
-    StabKPanel {
-        id:                 stabKPanel
-        visible:            _root.shown("stabk")
-        width:              340
-        scale:              _root.s * 1.2
-        transformOrigin:    Item.TopLeft
-        readonly property real defX: _root.width - width * scale - 18 * _root.s
-        readonly property real defY: 76 * _root.s
-        function place() {
-            x = Qt.binding(function() { return _root.placeX("stabk", stabKPanel, defX) })
-            y = Qt.binding(function() { return _root.placeY("stabk", stabKPanel, defY) })
-        }
-        Component.onCompleted: place()
-        dragArea.ui:        _root._ui
-        dragArea.key:       "stabk"
-        collapsed:          _root._ui ? _root._ui.stabKCollapsed : false
-        onToggleCollapsed:  _root._ui.stabKCollapsed = !_root._ui.stabKCollapsed
-        stabK:              _root._stabK
-        vehicleConnected:   !!_root._vehicle
-        armed:              _root._vehicle ? _root._vehicle.armed : false
-        onOpenSettings:     settings.visible = true
-        onPickTakeoff:      mapPick.mode = "takeoff"
-        onPickDrone:        mapPick.mode = "drone"
-    }
+    // The stabilisation panel of this airframe will stand here, once its module has a protocol.
+    // The Stab-K panel that used to sit in this slot belonged to the other aircraft.
 
-    // With the Stab-K panel switched off, its settings stay reachable through this small button
+    // Settings, always reachable from the flight screen
     Rectangle {
-        visible:        !_root.shown("stabk")
         anchors.right:  parent.right
         anchors.rightMargin: 18 * _root.s
         y:              76 * _root.s
@@ -176,8 +153,7 @@ Item {
         s:                  1
         cam:                _root._cam
         readonly property real defX: _root.width - width * scale - 18 * _root.s
-        readonly property real defY: _root.docked("stabk") ? stabKPanel.y + stabKPanel.height * stabKPanel.scale + 16 * _root.s
-                                                           : 200 * _root.s
+        readonly property real defY: 126 * _root.s
         function place() {
             x = Qt.binding(function() { return _root.placeX("camera", cameraPanel, defX) })
             y = Qt.binding(function() { return _root.placeY("camera", cameraPanel, defY) })
@@ -234,28 +210,6 @@ Item {
             s:      _root.s
             health: _root._health
         }
-        ReturnBanner {
-            anchors.horizontalCenter: parent.horizontalCenter
-            s:     _root.s
-            ret:   _root._ret
-            stale: _root._health && _root._health.stale
-        }
-        StabKAlert {
-            anchors.horizontalCenter: parent.horizontalCenter
-            s:                        _root.s
-            vehicle:                  _root._vehicle
-            stabK:                    _root._stabK
-            cruise:                   _root._cruise
-        }
-    }
-
-    // Home and "what happens without the radio" (stabret.lua): under the top bar on the left
-    ReturnStatus {
-        x:     72 * _root.s
-        y:     70 * _root.s
-        s:     _root.s
-        ret:   _root._ret
-        stale: _root._health && _root._health.stale
     }
 
     // Short confirmations / errors from commands (FR-88)
@@ -274,67 +228,8 @@ Item {
         Timer { id: toastTimer; interval: 10000; onTriggered: toast.text = "" }
         function show(t, lvl) { if (t) { text = t; level = lvl === undefined ? 0 : lvl; toastTimer.interval = 10000; toastTimer.restart() } }
     }
-    Connections { target: _root._stabK;  function onLastMessageChanged() { toast.show(_root._stabK.lastMessage) } }
     Connections { target: _root._nav;    function onLastMessageChanged() { toast.show(_root._nav.lastMessage) } }
-    Connections { target: _root._cruise; function onMessage(text) { toast.show(text) } }
-    Connections { target: _root._stabLand; function onMessage(text) { toast.show(text) } }
-    Connections { target: _root._ret;      function onMessage(text, level) { toast.show(text, level) } }
     Connections { target: _root._cam;      function onLastMessageChanged() { toast.show(_root._cam.lastMessage) } }
-
-    // Return button (QGC's own RTL): stabret.lua 1.1 flies at RET_ALT and hovers over home (Roman 28.12).
-    // The confirmation says so; without the script it warns that the drone will land. With the
-    // script, RTL needs an armed drone in the air, camera position and a home, else the reason.
-    readonly property var _guided: globals.guidedControllerFlyView
-    readonly property string _rtlBlock: {
-        if (!_ret || !_ret.seen) return ""
-        if (!_vehicle || !_vehicle.armed || !_vehicle.flying) return qsTr("дрон не в повітрі")
-        if (_health && _health.ekfKnown && !_health.ekfHorizPos) return qsTr("немає позиції від камери")
-        if (_ret.home < 1) return qsTr("дому ще немає (чекаю камеру)")
-        return ""
-    }
-    function _rtlMessage() {
-        if (_rtlBlock !== "") return ""
-        if (_ret && _ret.seen && !isNaN(_ret.retAlt))
-            return qsTr("Повернутися додому? Висота %1 м, над домом зависне").arg(Math.round(_ret.retAlt))
-        return qsTr("Звичайне повернення: висота за налаштуванням політника, удома СЯДЕ")
-    }
-    Connections {
-        target: _root._guided ? _root._guided.confirmDialog : null
-        ignoreUnknownSignals: true
-        function onMessageChanged() { _root._fixRtlConfirm() }
-        function onVisibleChanged() { _root._fixRtlConfirm() }
-    }
-    function _fixRtlConfirm() {
-        const d = _guided ? _guided.confirmDialog : null
-        if (!d || !d.visible || d.action !== _guided.actionRTL) return
-        if (_rtlBlock !== "") {
-            d.visible = false
-            toast.show(qsTr("Повернення неможливе: %1").arg(_rtlBlock), 1)
-            return
-        }
-        const m = _rtlMessage()
-        if (d.message !== m) d.message = m
-        // The script steers plain RTL (altitude, hover over home); Smart RTL would bypass it
-        if (_ret && _ret.seen && d.optionText !== "") {
-            d.optionChecked = false
-            d.optionText = ""
-        }
-    }
-
-    MapPickOverlay {
-        id:             mapPick
-        anchors.fill:   parent
-        s:              _root.s
-        mapControl:     _root.mapControl
-        onPicked: (mode, coord) => {
-            if (!coord || !coord.isValid) return
-            if (mode === "takeoff") {
-                _root._nav.setTakeoffPoint(coord.latitude, coord.longitude)
-            } else if (mode === "drone") {
-                _root._stabK.setDronePosition(coord.latitude, coord.longitude)
-            }
-        }
-    }
 
     StabKSettingsDialog {
         id:             settings

@@ -140,7 +140,7 @@ Item {
                 visible: sl && root.vehicle && root.vehicle.armed
                 // separate sign that the drone is low enough to land (Roman 27.12: 3 m and lower)
                 text:    !sl ? "" : (sl.landing ? qsTr("ПОСАДКА · %1 м").arg(isNaN(sl.altitude) ? "—" : sl.altitude.toFixed(1))
-                                    : (ready ? qsTr("ПОСАДКА · ≤3 м")
+                                    : (ready ? qsTr("ПОСАДКА · ≤%1 м").arg(Math.round(sl.maxAlt * 10) / 10)
                                        : (isNaN(sl.altitude) ? qsTr("ПОСАДКА") : qsTr("ПОСАДКА · %1 м").arg(sl.altitude.toFixed(1)))))
                 dot:     !sl ? "transparent" : (sl.landing ? root.yellow : (sl.modeOk && sl.altitudeOk ? root.green : "transparent"))
                 color:   landArea.pressed ? Theme.b("#2b3035") : root.chipColor

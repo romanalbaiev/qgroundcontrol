@@ -25,6 +25,12 @@ public:
 
     /// NaN when the value is unknown
     double value(const QString &name) const;
+    /// Only what the FC said on this connection (or QGC's full list): for parameters a Lua script
+    /// creates, a copy from an earlier session says nothing about whether the script is there now
+    double liveValue(const QString &name) const;
+    /// Asked kMaxReads times without an answer on this connection: the FC does not have it
+    bool missing(const QString &name) const { return _missing.contains(name); }
+    static constexpr int kMaxReads = 3;
 
     void setVehicle(Vehicle *vehicle);
     /// Read these again from the FC now (after it changed them itself)
@@ -46,5 +52,7 @@ private:
     QHash<QString, double> _values;
     QStringList _pending;
     QSet<QString> _fresh;           ///< names with a PARAM_VALUE received on this connection
+    QHash<QString, int> _reads;     ///< PARAM_REQUEST_READ sent per name on this connection
+    QSet<QString> _missing;
     QTimer _timer;
 };

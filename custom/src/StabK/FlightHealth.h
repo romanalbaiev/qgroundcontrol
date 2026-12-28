@@ -16,6 +16,7 @@ class FcParams;
 class BatteryBook;
 class FcBatterySync;
 class CompassCal;
+class StabReturn;
 class PowerLink;
 class StabKController;
 class GcsOptions;
@@ -75,6 +76,7 @@ public:
     void setBatteryBook(BatteryBook *book) { _book = book; }
     void setBatterySync(FcBatterySync *sync) { _batterySync = sync; }
     void setCompassCal(CompassCal *cal) { _compassCal = cal; }
+    void setStabReturn(StabReturn *ret) { _ret = ret; }
     void handleMessage(Vehicle *vehicle, const mavlink_message_t &message);
 
 signals:
@@ -89,6 +91,7 @@ private:
     BatteryBook *_book = nullptr;
     FcBatterySync *_batterySync = nullptr;
     CompassCal *_compassCal = nullptr;
+    StabReturn *_ret = nullptr;
 
     PowerLink *_power;
     StabKController *_stabK;

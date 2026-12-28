@@ -25,6 +25,7 @@ Item {
     property var  _eff:       QGroundControl.corePlugin.efficiency
     property var  _cruise:    QGroundControl.corePlugin.cruise
     property var  _stabLand:  QGroundControl.corePlugin.stabLand
+    property var  _ret:       QGroundControl.corePlugin.stabReturn
     property var  _nav:       QGroundControl.corePlugin.nav
     property var  _power:     QGroundControl.corePlugin.power
     property var  _health:    QGroundControl.corePlugin.health
@@ -304,6 +305,12 @@ Item {
             s:      _root.s
             health: _root._health
         }
+        ReturnBanner {
+            anchors.horizontalCenter: parent.horizontalCenter
+            s:     _root.s
+            ret:   _root._ret
+            stale: _root._health && _root._health.stale
+        }
         StabKAlert {
             anchors.horizontalCenter: parent.horizontalCenter
             s:                        _root.s
@@ -313,23 +320,76 @@ Item {
         }
     }
 
+    // Home and "what happens without the radio" (stabret.lua): under the top bar on the left
+    ReturnStatus {
+        x:     72 * _root.s
+        y:     70 * _root.s
+        s:     _root.s
+        ret:   _root._ret
+        stale: _root._health && _root._health.stale
+    }
+
     // Short confirmations / errors from commands (FR-88)
     Rectangle {
         id: toast
         property string text: ""
+        property int    level: 0       // 0 plain, 1 yellow, 2 red (texts of stabret.lua)
         anchors.horizontalCenter: parent.horizontalCenter
         y: 330 * _root.s
         visible: text !== ""
         width: toastLbl.implicitWidth + 40 * _root.s; height: toastLbl.implicitHeight + 20 * _root.s
-        radius: 8 * _root.s; color: Theme.c("#e6191c1f"); border.color: Theme.c("#5b5f63")
+        radius: 8 * _root.s
+        color: level === 2 ? Theme.c("#e6b4232a") : level === 1 ? Theme.c("#e68a6a10") : Theme.c("#e6191c1f")
+        border.color: Theme.c("#5b5f63")
         Text { id: toastLbl; anchors.centerIn: parent; color: Theme.c("#ffffff"); font.pixelSize: 20 * _root.s; text: toast.text }
         Timer { id: toastTimer; interval: 3500; onTriggered: toast.text = "" }
-        function show(t) { if (t) { text = t; toastTimer.restart() } }
+        function show(t, lvl) { if (t) { text = t; level = lvl === undefined ? 0 : lvl; toastTimer.interval = level === 2 ? 6000 : 3500; toastTimer.restart() } }
     }
     Connections { target: _root._stabK;  function onLastMessageChanged() { toast.show(_root._stabK.lastMessage) } }
     Connections { target: _root._nav;    function onLastMessageChanged() { toast.show(_root._nav.lastMessage) } }
     Connections { target: _root._cruise; function onMessage(text) { toast.show(text) } }
     Connections { target: _root._stabLand; function onMessage(text) { toast.show(text) } }
+    Connections { target: _root._ret;      function onMessage(text, level) { toast.show(text, level) } }
+
+    // Return button (QGC's own RTL): stabret.lua 1.1 flies at RET_ALT and hovers over home (Roman 28.12).
+    // The confirmation says so; without the script it warns that the drone will land. With the
+    // script, RTL needs an armed drone in the air, camera position and a home, else the reason.
+    readonly property var _guided: globals.guidedControllerFlyView
+    readonly property string _rtlBlock: {
+        if (!_ret || !_ret.seen) return ""
+        if (!_vehicle || !_vehicle.armed || !_vehicle.flying) return qsTr("дрон не в повітрі")
+        if (_health && _health.ekfKnown && !_health.ekfHorizPos) return qsTr("немає позиції від камери")
+        if (_ret.home < 1) return qsTr("дому ще немає (чекаю камеру)")
+        return ""
+    }
+    function _rtlMessage() {
+        if (_rtlBlock !== "") return ""
+        if (_ret && _ret.seen && !isNaN(_ret.retAlt))
+            return qsTr("Повернутися додому? Висота %1 м, над домом зависне").arg(Math.round(_ret.retAlt))
+        return qsTr("Звичайне повернення: висота за налаштуванням політника, удома СЯДЕ")
+    }
+    Connections {
+        target: _root._guided ? _root._guided.confirmDialog : null
+        ignoreUnknownSignals: true
+        function onMessageChanged() { _root._fixRtlConfirm() }
+        function onVisibleChanged() { _root._fixRtlConfirm() }
+    }
+    function _fixRtlConfirm() {
+        const d = _guided ? _guided.confirmDialog : null
+        if (!d || !d.visible || d.action !== _guided.actionRTL) return
+        if (_rtlBlock !== "") {
+            d.visible = false
+            toast.show(qsTr("Повернення неможливе: %1").arg(_rtlBlock), 1)
+            return
+        }
+        const m = _rtlMessage()
+        if (d.message !== m) d.message = m
+        // The script steers plain RTL (altitude, hover over home); Smart RTL would bypass it
+        if (_ret && _ret.seen && d.optionText !== "") {
+            d.optionChecked = false
+            d.optionText = ""
+        }
+    }
 
     MapPickOverlay {
         id:             mapPick

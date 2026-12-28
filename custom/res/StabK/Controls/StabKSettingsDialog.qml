@@ -17,6 +17,60 @@ Rectangle {
     property var vehicle
     property var ui
     property var usbVideo: QGroundControl.corePlugin.usbVideo
+    readonly property var _ret: QGroundControl.corePlugin.stabReturn
+
+    // A parameter of stabret.lua / stabland.lua: the value lives on the drone. Shown as read, edited
+    // here and written only with the button (disarmed, one PARAM_SET, confirmed).
+    component RetParamRow: ColumnLayout {
+        id: rp
+        property string name
+        property string label
+        property string hint
+        property real   fcValue: NaN
+        property bool   missing: false
+        property real   min: 0
+        property real   max: 100
+        property real   step: 1
+        property int    decimals: 0
+        property real   edit: NaN
+        readonly property bool known: !isNaN(fcValue)
+        onFcValueChanged: if (known) edit = fcValue
+        Component.onCompleted: if (known) edit = fcValue
+        onVisibleChanged: if (visible && known) edit = fcValue     // reopened: start from the drone's value
+        Layout.fillWidth: true
+        spacing: 4
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            NumRow {
+                Layout.fillWidth: true
+                enabled: rp.known
+                opacity: rp.known ? 1 : 0.45
+                label: rp.label
+                value: isNaN(rp.edit) ? rp.min : rp.edit
+                step: rp.step; decimals: rp.decimals; min: rp.min; max: rp.max; units: qsTr("м")
+                onChanged: (v) => rp.edit = v
+            }
+            Rectangle {
+                readonly property bool can: rp.known && root._ret && root._ret.canWrite && Math.abs(rp.edit - rp.fcValue) > 0.01
+                Layout.preferredWidth: 130; Layout.preferredHeight: 40; radius: 6
+                opacity: can ? 1 : 0.4
+                color: wArea.pressed ? Theme.d("#1d4ed8") : Theme.d("#2563eb")
+                Text { anchors.centerIn: parent; text: qsTr("Записати"); color: Theme.d("#ffffff"); font.pixelSize: 14; font.bold: true }
+                MouseArea { id: wArea; anchors.fill: parent; enabled: parent.can; onClicked: root._ret.write(rp.name, rp.edit) }
+            }
+        }
+        Text {
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
+            readonly property bool mine: root._ret && root._ret.writeName === rp.name && root._ret.writeState > 0
+            color: mine && root._ret.writeState === 2 ? Theme.d("#ff6b6b") : (mine && root._ret.writeState === 3 ? Theme.d("#7ee081")
+                 : (!rp.known ? Theme.d("#EF9F27") : Theme.d("#b8bcc2")))
+            text: mine ? root._ret.writeText
+                 : (!rp.known ? (rp.missing ? qsTr("%1 не прочитано: скрипта на дроні немає або зв'язок слабкий").arg(rp.name)
+                                            : qsTr("%1: читаю з дрона…").arg(rp.name))
+                              : (root._ret && root._ret.armed ? qsTr("Дрон заармлено: записати можна лише на землі. ") + rp.hint : rp.hint))
+        }
+    }
     signal closed()
     signal openBatteries()
     signal openCompassCal()
@@ -172,6 +226,24 @@ Rectangle {
                     visible: root.stabK && root.stabK.connected
                     Text { anchors.centerIn: parent; text: qsTr("Перечитати з Pi"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
                     MouseArea { anchors.fill: parent; onClicked: root.stabK.requestSettings() }
+                }
+
+                Section { text: qsTr("Повернення") }
+                RetParamRow {
+                    name: "RET_ALT"
+                    label: qsTr("Висота повернення (RET_ALT)")
+                    hint: qsTr("Метри над точкою зльоту. Має бути вище за найвищу перешкоду дорогою. Якщо дрон уже вище, він лишається на своїй висоті. Кнопка Return: ця висота і зависання над домом.")
+                    fcValue: root._ret ? root._ret.retAlt : NaN
+                    missing: root._ret ? root._ret.scriptMissing : false
+                    min: 30; max: 110; step: 5
+                }
+                RetParamRow {
+                    name: "SLND_ALT_MAX"
+                    label: qsTr("Найбільша висота для посадки (SLND_ALT_MAX)")
+                    hint: qsTr("Нижче — посадка (чип «ПОСАДКА», кнопка D). Вище — D утримати 2 с: повернення додому.")
+                    fcValue: root._ret ? root._ret.slndAltMax : NaN
+                    missing: root._ret ? root._ret.slndMissing : false
+                    min: 2; max: 10; step: 0.5; decimals: 1
                 }
 
                 Section { text: qsTr("Компас") }

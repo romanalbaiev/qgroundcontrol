@@ -25,14 +25,15 @@ class StabLandControl : public QObject
     Q_PROPERTY(bool    landing        READ landing        NOTIFY changed)   ///< StabLand is bringing the drone down
     Q_PROPERTY(bool    commandPending READ commandPending NOTIFY changed)
     Q_PROPERTY(bool    canStart       READ canStart       NOTIFY changed)
-    Q_PROPERTY(bool    altitudeOk     READ altitudeOk     NOTIFY changed)   ///< at or below kMaxAltM
+    Q_PROPERTY(bool    altitudeOk     READ altitudeOk     NOTIFY changed)   ///< at or below maxAlt
+    Q_PROPERTY(double  maxAlt         READ maxAlt         NOTIFY changed)   ///< SLND_ALT_MAX from the FC, else 3 m
     Q_PROPERTY(bool    modeOk         READ modeOk         NOTIFY changed)   ///< armed, PosHold or Loiter
     Q_PROPERTY(double  altitude       READ altitude       NOTIFY changed)   ///< m from take-off, NaN unknown
     Q_PROPERTY(QString blockReason    READ blockReason    NOTIFY changed)
 
 public:
     static constexpr int    kAuxFunction = 301;     // Scripting2
-    static constexpr double kMaxAltM     = 3.0;     // Roman 27.12: landing offered at 3 m and lower
+    static constexpr double kMaxAltM     = 3.0;     // Roman 27.12: 3 m while SLND_ALT_MAX is not known (28.12: the FC's value)
     static constexpr int    kRetryMs     = 1500;
     static constexpr int    kMaxTries    = 3;
     static constexpr int    kConfirmMs   = 6000;
@@ -43,7 +44,9 @@ public:
     bool landing() const { return _landing; }
     bool commandPending() const { return _cmd != 0; }
     bool canStart() const { return blockReason().isEmpty(); }
-    bool altitudeOk() const { return !std::isnan(_alt) && _alt <= kMaxAltM; }
+    bool altitudeOk() const { return !std::isnan(_alt) && _alt <= _maxAlt; }
+    double maxAlt() const { return _maxAlt; }
+    void setMaxAlt(double m) { if (m > 0 && m != _maxAlt) { _maxAlt = m; emit changed(); } }
     bool modeOk() const { return _armed && (_mode == 5 || _mode == 16); }
     double altitude() const { return _alt; }
     QString blockReason() const;
@@ -78,4 +81,5 @@ private:
 
     QString _lastText;
     QElapsedTimer _textAge;
+    double _maxAlt = kMaxAltM;
 };

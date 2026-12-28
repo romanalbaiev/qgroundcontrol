@@ -11,6 +11,7 @@ Rectangle {
     property var health
     property var stabK
     property var ui
+    readonly property var _ret: QGroundControl.corePlugin.stabReturn
     signal closed()
 
     color: Theme.d("#99000000")
@@ -36,6 +37,9 @@ Rectangle {
         { section: qsTr("Навігація") },
         { label: qsTr("Курс"),               value: health ? health.headingSource : "—" },
         { label: qsTr("Компас: стан"),       value: health ? health.compassText : "—" },
+        { label: qsTr("Повернення"),         value: !_ret ? "—"
+                                                   : (_ret.seen ? qsTr("%1 · %2 · RET_ST %3 с тому").arg(_ret.homeText).arg(_ret.sfText).arg(_ret.ageSec)
+                                                                : (_ret.scriptMissing ? qsTr("скрипта повернення немає") : qsTr("RET_ST ще не було"))) },
         { label: qsTr("EKF: орієнтація"),    value: !health || !health.ekfKnown ? "—" : (health.ekfAttitude ? qsTr("так") : qsTr("НІ")) },
         { label: qsTr("EKF: позиція"),       value: !health || !health.ekfKnown ? "—" : (health.ekfHorizPos ? qsTr("так") : qsTr("немає")) },
         { label: qsTr("Failsafe"),           value: health ? (health.failsafe ? qsTr("АКТИВНИЙ") : qsTr("ні")) : "—" },

@@ -5,6 +5,7 @@
 #include "StabLandControl.h"
 #include "FcBatterySync.h"
 #include "CompassCal.h"
+#include "StabReturn.h"
 #include "NavOverlay.h"
 #include "PowerLink.h"
 #include "GcsOptions.h"
@@ -67,6 +68,12 @@ CustomPlugin::CustomPlugin(QObject *parent)
     _health->setBatterySync(_batterySync);
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _batterySync, &FcBatterySync::setVehicle);
+    _stabReturn = new StabReturn(_fcParams, this);
+    _health->setStabReturn(_stabReturn);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
+                   _stabReturn, &StabReturn::setVehicle);
+    // the landing chip follows SLND_ALT_MAX from the FC (3 m while unknown)
+    (void) connect(_stabReturn, &StabReturn::changed, this, [this]() { _stabLand->setMaxAlt(_stabReturn->landAltLimit()); });
     _compassCal = new CompassCal(this);
     _health->setCompassCal(_compassCal);
     (void) connect(_compassCal, &CompassCal::offsetsChanged, this, [this]() {
@@ -143,6 +150,7 @@ bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const m
     _cruise->handleMessage(vehicle, message);
     _stabLand->handleMessage(vehicle, message);
     _compassCal->handleMessage(vehicle, message);
+    _stabReturn->handleMessage(vehicle, message);
     _nav->handleMessage(vehicle, message);
     _power->handleMessage(vehicle, message);
     _health->handleMessage(vehicle, message);

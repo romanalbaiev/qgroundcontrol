@@ -40,8 +40,8 @@ QString StabLandControl::blockReason() const
     if (std::isnan(_alt)) {
         return tr("висота невідома");
     }
-    if (_alt > kMaxAltM) {
-        return tr("висота %1 м, знизьтесь до %2 м").arg(_alt, 0, 'f', 1).arg(kMaxAltM, 0, 'f', 0);
+    if (_alt > _maxAlt) {
+        return tr("висота %1 м, знизьтесь до %2 м").arg(_alt, 0, 'f', 1).arg(_maxAlt, 0, 'f', 1);
     }
     return QString();
 }

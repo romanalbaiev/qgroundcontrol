@@ -2,6 +2,7 @@
 #include "FcParams.h"
 #include "FcBatterySync.h"
 #include "CompassCal.h"
+#include "StabReturn.h"
 #include "BatteryBook.h"
 
 #include "GcsOptions.h"
@@ -377,6 +378,25 @@ void FlightHealth::_recompute()
         }
 
         _checks.append(check(tr("Компас: калібрування"), compassState() < 0 ? 2 : compassState(), compassText()));
+
+        // return on radio loss (stabret.lua, queue item 20)
+        if (_ret) {
+            const double retAlt = _ret->retAlt();
+            if (!std::isnan(retAlt)) {
+                _checks.append(check(tr("Висота повернення (RET_ALT)"), 1, tr("%1 м над точкою зльоту").arg(std::lround(retAlt))));
+            } else if (_ret->scriptMissing()) {
+                _checks.append(check(tr("Висота повернення (RET_ALT)"), 2, tr("скрипта повернення на дроні немає")));
+            } else {
+                _checks.append(check(tr("Висота повернення (RET_ALT)"), 2, tr("ще не прочитано")));
+            }
+            if (_ret->seen()) {
+                _checks.append(check(tr("Без пульта (SF)"), 1, _ret->sfText()));
+                const bool homeWait = armed && _ret->home() < 2;
+                _checks.append(check(tr("Дім"), homeWait ? 2 : 1,
+                                     homeWait ? tr("%1 — дочекайся ДІМ ЗАФІКСОВАНО, потім лети далі").arg(_ret->homeText())
+                                              : tr("після зльоту дочекайся ДІМ ЗАФІКСОВАНО, потім лети далі")));
+            }
+        }
 
         // free card space on the Pi for flight recordings (SK_DISK, minutes; Pi from the version after 0.11)
         const double diskMin = _stabK ? _stabK->diskMinutes() : qQNaN();

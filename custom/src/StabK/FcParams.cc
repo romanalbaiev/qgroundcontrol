@@ -28,7 +28,9 @@ const QStringList &FcParams::names()
                           QStringLiteral("BATT_ARM_VOLT"),
                           // compass calibration state (offsets, the FC's own limit)
                           QStringLiteral("COMPASS_OFS_X"), QStringLiteral("COMPASS_OFS_Y"),
-                          QStringLiteral("COMPASS_OFS_Z"), QStringLiteral("COMPASS_OFFS_MAX") };
+                          QStringLiteral("COMPASS_OFS_Z"), QStringLiteral("COMPASS_OFFS_MAX"),
+                          // stabret.lua / stabland.lua (queue item 20): only there when the scripts run
+                          QStringLiteral("RET_ALT"), QStringLiteral("SLND_ALT_MAX") };
         for (int ch = 1; ch <= 16; ++ch) {
             l.append(QStringLiteral("RC%1_OPTION").arg(ch));
         }
@@ -51,6 +53,18 @@ FcParams::FcParams(QObject *parent)
 
     _timer.setInterval(kRequestIntervalMs);
     (void) connect(&_timer, &QTimer::timeout, this, &FcParams::_requestNext);
+}
+
+double FcParams::liveValue(const QString &name) const
+{
+    if (_fresh.contains(name)) {
+        return _values.value(name, qQNaN());
+    }
+    ParameterManager *pm = _vehicle ? _vehicle->parameterManager() : nullptr;
+    if (pm && pm->parametersReady() && pm->parameterExists(ParameterManager::defaultComponentId, name)) {
+        return pm->getParameter(ParameterManager::defaultComponentId, name)->rawValue().toDouble();
+    }
+    return qQNaN();
 }
 
 double FcParams::value(const QString &name) const
@@ -76,6 +90,8 @@ void FcParams::setVehicle(Vehicle *vehicle)
     }
     _vehicle = vehicle;
     _fresh.clear();
+    _reads.clear();
+    _missing.clear();
     _pending.clear();
     _timer.stop();
     if (_vehicle) {
@@ -121,6 +137,7 @@ void FcParams::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
     }
     _pending.removeAll(name);
     _fresh.insert(name);
+    _missing.remove(name);
     _store(name, value);
     emit changed();
 }
@@ -130,6 +147,8 @@ void FcParams::refresh(const QStringList &names)
     // ask now and once more a little later (a lost reply over ELRS), even when QGC's list is loaded:
     // values the FC changed on its own (a compass calibration) are not in that list
     for (const QString &name : names) {
+        _missing.remove(name);
+        _reads.remove(name);
         _sendRead(name);
     }
     QTimer::singleShot(3000, this, [this, names]() {
@@ -172,9 +191,19 @@ void FcParams::_requestNext()
     if (!link) {
         return;
     }
-    // Round robin: a lost reply is asked for again after the others
+    // Round robin: a lost reply is asked for again after the others, at most kMaxReads times
+    // (a parameter of a script that is not on the FC never answers; asking forever would load ELRS)
     const QString name = _pending.takeFirst();
-    _pending.append(name);
+    if (++_reads[name] < kMaxReads) {
+        _pending.append(name);
+    } else {
+        QTimer::singleShot(kRequestIntervalMs * 3, this, [this, name]() {
+            if (!_fresh.contains(name) && _reads.value(name) >= kMaxReads && !_missing.contains(name)) {
+                _missing.insert(name);
+                emit changed();
+            }
+        });
+    }
 
     char id[MAVLINK_MSG_PARAM_REQUEST_READ_FIELD_PARAM_ID_LEN] = {};
     const QByteArray latin = name.toLatin1();

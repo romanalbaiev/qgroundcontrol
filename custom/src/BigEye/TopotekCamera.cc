@@ -54,6 +54,7 @@ TopotekCamera::TopotekCamera(QObject *parent)
     _zoomSweepSec = qBound(0.5, settings.value(QStringLiteral("zoomSweepSec"), 6.0).toDouble(), 60.0);
     _zoomMax = qBound(1.0, settings.value(QStringLiteral("zoomMax"), 10.0).toDouble(), 100.0);
     _autoVideo = settings.value(QStringLiteral("autoVideo"), true).toBool();
+    _rtspTcpOnly = settings.value(QStringLiteral("rtspTcpOnly"), true).toBool();
     _streamUrl = settings.value(QStringLiteral("streamUrl")).toString();
     _streamUrlAlt = settings.value(QStringLiteral("streamUrlAlt")).toString();
     settings.endGroup();
@@ -246,6 +247,7 @@ void TopotekCamera::_save()
     settings.setValue(QStringLiteral("zoomSweepSec"), _zoomSweepSec);
     settings.setValue(QStringLiteral("zoomMax"), _zoomMax);
     settings.setValue(QStringLiteral("autoVideo"), _autoVideo);
+    settings.setValue(QStringLiteral("rtspTcpOnly"), _rtspTcpOnly);
     settings.setValue(QStringLiteral("streamUrl"), _streamUrl);
     settings.setValue(QStringLiteral("streamUrlAlt"), _streamUrlAlt);
     settings.endGroup();
@@ -778,6 +780,16 @@ void TopotekCamera::setAutoVideo(bool on)
         return;
     }
     _autoVideo = on;
+    _save();
+    emit changed();
+}
+
+void TopotekCamera::setRtspTcpOnly(bool on)
+{
+    if (on == _rtspTcpOnly) {
+        return;
+    }
+    _rtspTcpOnly = on;
     _save();
     emit changed();
 }

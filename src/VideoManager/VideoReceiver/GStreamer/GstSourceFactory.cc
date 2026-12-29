@@ -1,6 +1,7 @@
 #include "GstSourceFactory.h"
 
 #include <QtCore/QFile>
+#include <QtCore/QSettings>
 #include <QtCore/QUrl>
 #include <gst/gst.h>
 #include <gst/rtsp/gstrtsptransport.h>
@@ -311,8 +312,23 @@ GstElement* buildRtspSource(const QString& uri, const QUrl& sourceUrl, const Con
 
     // protocols mask enables TCP-interleaved fallback when UDP is blocked; without it
     // firewalled networks hang until tcp-timeout instead of negotiating TCP.
-    constexpr GstRTSPLowerTrans kRtspProtocols =
-        static_cast<GstRTSPLowerTrans>(GST_RTSP_LOWER_TRANS_UDP | GST_RTSP_LOWER_TRANS_TCP);
+    //
+    // Some cameras answer a UDP SETUP by dropping the RTSP connection outright instead of
+    // replying with an error, and then there is nothing left to fall back on: the log shows
+    // "The server closed the connection" and the stream never starts, while VLC plays the
+    // same URL because it retries over TCP on a fresh connection. A Topotek payload did
+    // exactly this (29.12.2026). BigEye/Camera/rtspTcpOnly asks for TCP from the first SETUP.
+    QSettings rtspSettings;
+    rtspSettings.beginGroup(QStringLiteral("BigEye/Camera"));
+    const bool tcpOnly = rtspSettings.value(QStringLiteral("rtspTcpOnly"), false).toBool();
+    rtspSettings.endGroup();
+
+    const GstRTSPLowerTrans kRtspProtocols = tcpOnly
+        ? GST_RTSP_LOWER_TRANS_TCP
+        : static_cast<GstRTSPLowerTrans>(GST_RTSP_LOWER_TRANS_UDP | GST_RTSP_LOWER_TRANS_TCP);
+    if (tcpOnly) {
+        qCDebug(GstSourceFactoryLog) << "RTSP restricted to TCP by setting";
+    }
 
     // do-retransmission forwards to rtspsrc's internal rtpjitterbuffer (added 1.6);
     // drop-on-latency=TRUE unless jitterBuffer==Buffered (opt out of bounded playout).

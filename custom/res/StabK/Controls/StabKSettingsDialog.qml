@@ -735,6 +735,16 @@ Rectangle {
                         text: qsTr("Доки камера мовчить, відео лишається вимкненим. Інакше застосунок щосекунди пробує відкрити потік, якого немає, і від цього сам стає млявим.")
                     }
 
+                    NumRow {
+                        label: qsTr("Відео в тому ж з'єднанні (TCP)"); isSwitch: true
+                        value: root._cam && root._cam.rtspTcpOnly ? 1 : 0
+                        onChanged: (v) => root._cam.rtspTcpOnly = v >= 0.5
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Ця камера розриває з'єднання, коли відео просять окремим потоком UDP. Увімкнено — відео йде всередині того самого з'єднання, що й команди. Змінюється при наступному ввімкненні потоку.")
+                    }
+
                     Section { text: qsTr("Якість відео") }
                     SliderRow {
                         label: qsTr("Бітрейт")

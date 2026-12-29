@@ -1,0 +1,2 @@
+module QGroundControl.FlightMap
+FlightMapDummy 1.0 FlightMapDummy.qml

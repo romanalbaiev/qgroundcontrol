@@ -1,0 +1,5 @@
+module QGroundControl.FactControls
+FactTextField 1.0 FactTextField.qml
+FactCheckBox 1.0 FactCheckBox.qml
+FactComboBox 1.0 FactComboBox.qml
+FactPanelController 1.0 FactPanelController.qml

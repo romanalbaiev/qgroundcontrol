@@ -1,0 +1,2 @@
+module QGroundControl.FlyView
+QGCToolInsets 1.0 QGCToolInsets.qml

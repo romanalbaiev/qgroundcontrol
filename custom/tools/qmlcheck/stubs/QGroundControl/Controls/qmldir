@@ -1,0 +1,8 @@
+module QGroundControl.Controls
+QGCLabel 1.0 QGCLabel.qml
+QGCButton 1.0 QGCButton.qml
+QGCColoredImage 1.0 QGCColoredImage.qml
+QGCComboBox 1.0 QGCComboBox.qml
+QGCCheckBox 1.0 QGCCheckBox.qml
+QGCTextField 1.0 QGCTextField.qml
+QGCPopupMenu 1.0 QGCPopupMenu.qml

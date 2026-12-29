@@ -68,6 +68,7 @@ class TopotekCamera : public QObject
     Q_PROPERTY(int     gimbalSpeed   READ gimbalSpeed   NOTIFY changed)
     Q_PROPERTY(int     bitrateMbit   READ bitrateMbit   NOTIFY changed)
     Q_PROPERTY(QString videoMode     READ videoMode     NOTIFY changed)   ///< raw VID value, until its values are known
+    Q_PROPERTY(bool    autoVideo     READ autoVideo     WRITE setAutoVideo NOTIFY changed)
     Q_PROPERTY(bool    recording     READ recording     NOTIFY changed)
     Q_PROPERTY(bool    recordingKnown READ recordingKnown NOTIFY changed) ///< false: commanded, not confirmed
     Q_PROPERTY(int     sdState       READ sdState       NOTIFY changed)   ///< 0 unknown, 1 ok, 2 fault
@@ -142,6 +143,8 @@ public:
     int gimbalSpeed() const { return _gimbalSpeed; }
     int bitrateMbit() const { return _bitrate; }
     QString videoMode() const { return _videoMode; }
+    bool autoVideo() const { return _autoVideo; }
+    void setAutoVideo(bool on);
     bool recording() const { return _recording; }
     bool recordingKnown() const { return _recordingReported; }
     int sdState() const { return _sdState; }
@@ -258,6 +261,7 @@ private:
     int _gimbalSpeed = 75;      ///< what the native program's config had
     int _bitrate = 0;           ///< megabits per second, 0 until the camera says
     QString _videoMode;         ///< what VID answers, shown as-is
+    bool _autoVideo = true;     ///< start the stream only once the camera answers
     bool _recording = false;
     bool _recordingReported = false;
     int _sdState = 0;

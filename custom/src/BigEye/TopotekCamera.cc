@@ -49,6 +49,7 @@ TopotekCamera::TopotekCamera(QObject *parent)
     _degPerSec = qBound(1.0, settings.value(QStringLiteral("degPerSec"), 40.0).toDouble(), 200.0);
     _zoomSweepSec = qBound(0.5, settings.value(QStringLiteral("zoomSweepSec"), 6.0).toDouble(), 60.0);
     _zoomMax = qBound(1.0, settings.value(QStringLiteral("zoomMax"), 10.0).toDouble(), 100.0);
+    _autoVideo = settings.value(QStringLiteral("autoVideo"), true).toBool();
     _streamUrl = settings.value(QStringLiteral("streamUrl")).toString();
     _streamUrlAlt = settings.value(QStringLiteral("streamUrlAlt")).toString();
     settings.endGroup();
@@ -240,6 +241,7 @@ void TopotekCamera::_save()
     settings.setValue(QStringLiteral("degPerSec"), _degPerSec);
     settings.setValue(QStringLiteral("zoomSweepSec"), _zoomSweepSec);
     settings.setValue(QStringLiteral("zoomMax"), _zoomMax);
+    settings.setValue(QStringLiteral("autoVideo"), _autoVideo);
     settings.setValue(QStringLiteral("streamUrl"), _streamUrl);
     settings.setValue(QStringLiteral("streamUrlAlt"), _streamUrlAlt);
     settings.endGroup();
@@ -764,6 +766,16 @@ void TopotekCamera::setDigitalZoom(int level)
 void TopotekCamera::digitalZoomStep(int delta)
 {
     setDigitalZoom(_digitalZoom + (delta > 0 ? 1 : -1));
+}
+
+void TopotekCamera::setAutoVideo(bool on)
+{
+    if (on == _autoVideo) {
+        return;
+    }
+    _autoVideo = on;
+    _save();
+    emit changed();
 }
 
 void TopotekCamera::nextPalette()

@@ -804,6 +804,16 @@ Rectangle {
                         text: qsTr("Та сама швидкість, що її задає повзунок у фірмовій програмі камери: від 1 до 100. Вище — різкіші рухи підвіса. У фірмовій програмі стояло 75.")
                     }
 
+                    NumRow {
+                        label: qsTr("Вмикати відео, коли камера озветься"); isSwitch: true
+                        value: root._cam && root._cam.autoVideo ? 1 : 0
+                        onChanged: (v) => root._cam.autoVideo = v >= 0.5
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Доки камера мовчить, відео лишається вимкненим. Інакше застосунок щосекунди пробує відкрити потік, якого немає, і від цього сам стає млявим.")
+                    }
+
                     Section { text: qsTr("Якість відео") }
                     SliderRow {
                         label: qsTr("Бітрейт")

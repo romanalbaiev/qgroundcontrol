@@ -228,6 +228,33 @@ Item {
         Timer { id: toastTimer; interval: 10000; onTriggered: toast.text = "" }
         function show(t, lvl) { if (t) { text = t; level = lvl === undefined ? 0 : lvl; toastTimer.interval = 10000; toastTimer.restart() } }
     }
+    // Start the camera's stream only once the camera itself answers, and stop it when it goes
+    // quiet. Without this QGroundControl retries RTSP about once a second against a camera that
+    // is not there; GStreamer fails each time and the retries alone can stall the interface.
+    Connections {
+        target: _root._cam
+        function onChanged() {
+            if (!_root._cam || !_root._cam.autoVideo) {
+                return
+            }
+            const video = QGroundControl.settingsManager.videoSettings
+            if (!video) {
+                return
+            }
+            const wanted = _root._cam.streamUrl
+            if (_root._cam.online) {
+                if (video.videoSource.rawValue !== video.rtspVideoSource) {
+                    video.rtspUrl.rawValue = wanted
+                    video.videoSource.rawValue = video.rtspVideoSource
+                    toast.show(qsTr("Камера озвалася — вмикаю відео"))
+                }
+            } else if (video.videoSource.rawValue === video.rtspVideoSource) {
+                video.videoSource.rawValue = video.disabledVideoSource
+                toast.show(qsTr("Камера мовчить — відео вимкнено, щоб не навантажувати застосунок"), 1)
+            }
+        }
+    }
+
     Connections { target: _root._nav;    function onLastMessageChanged() { toast.show(_root._nav.lastMessage) } }
     Connections { target: _root._cam;      function onLastMessageChanged() { toast.show(_root._cam.lastMessage) } }
 

@@ -155,6 +155,7 @@ Item {
         transformOrigin:    Item.TopLeft
         s:                  1
         cam:                _root._cam
+        rtsp:               _root._rtsp
         readonly property real defX: _root.width - width * scale - 18 * _root.s
         readonly property real defY: 126 * _root.s
         function place() {
@@ -165,6 +166,13 @@ Item {
         dragArea.ui:        _root._ui
         dragArea.key:       "camera"
         onOpenMedia:        mediaDialog.visible = true
+        onRestartVideo: {
+            if (_root._rtsp && _root._cam) {
+                _root._rtsp.stop()
+                _root._rtsp.start(_root._cam.streamUrl)
+                toast.show(qsTr("Прошу камеру про відео ще раз"))
+            }
+        }
     }
 
     // The camera's own card over the network: stills and recordings, listed and fetched here
@@ -283,6 +291,28 @@ Item {
                 }
                 video.videoSource.rawValue = video.disabledVideoSource
                 toast.show(qsTr("Камера мовчить — відео вимкнено, щоб не навантажувати застосунок"), 1)
+            }
+        }
+    }
+
+    // Keep trying rather than relying on one signal: if the camera is up, our client is meant
+    // to be used, and it is sitting idle or has failed, start it again. A single missed
+    // onChanged used to mean no video at all and no sign of why (29.12.2026).
+    Timer {
+        interval: 3000
+        running: true
+        repeat: true
+        onTriggered: {
+            if (!_root._cam || !_root._rtsp || !_root._cam.autoVideo || !_root._cam.ownRtsp) {
+                return
+            }
+            if (!_root._cam.online) {
+                return
+            }
+            // 0 Idle, 4 Failed - anything else is on its way or already playing
+            const s = _root._rtsp.state
+            if ((s === 0) || (s === 4)) {
+                _root._rtsp.start(_root._cam.streamUrl)
             }
         }
     }

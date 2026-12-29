@@ -337,6 +337,7 @@ void RtspLink::_handleResponse(int code, const QByteArray &headers, const QByteA
                 qCWarning(RtspLinkLog) << "no RTP arrived on port" << _rtpPort;
                 emit noPackets(_rtpPort);
             }
+            emit statusChanged();
             // Either way the pipeline takes over: it binds this port itself, so our own hold
             // on it has to go first.
             _releaseLocalPorts();
@@ -380,9 +381,28 @@ void RtspLink::_fail(const QString &reason)
 {
     _error = reason;
     emit errorChanged();
+    emit statusChanged();
     _setState(Failed);
     qCWarning(RtspLinkLog) << "failed:" << reason;
     emit failed(reason);
+}
+
+QString RtspLink::status() const
+{
+    switch (_state) {
+    case Idle:
+        return tr("відео вимкнено");
+    case Connecting:
+        return tr("з'єднуюся з камерою");
+    case Negotiating:
+        return tr("домовляюся про потік");
+    case Playing:
+        return _sawPackets ? tr("відео йде на порт %1").arg(_rtpPort)
+                           : tr("камера погодилась, порт %1").arg(_rtpPort);
+    case Failed:
+        return _error.isEmpty() ? tr("не вдалося") : _error;
+    }
+    return QString();
 }
 
 void RtspLink::_setState(State state)
@@ -392,4 +412,5 @@ void RtspLink::_setState(State state)
     }
     _state = state;
     emit stateChanged();
+    emit statusChanged();
 }

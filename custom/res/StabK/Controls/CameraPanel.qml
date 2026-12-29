@@ -25,6 +25,7 @@ Item {
 
     readonly property bool _online: !!cam && cam.online
     readonly property bool _known:  !!cam && cam.attitudeKnown
+    property var rtsp: null                 ///< RtspLink, for the video status line
     readonly property real _pitch:  cam ? cam.pitch : 0
     readonly property real _yaw:    cam ? cam.yaw : 0
 
@@ -360,6 +361,37 @@ Item {
             }
         }
 
+        // What the video link is doing. Without this the only sign of trouble is a black
+        // picture, which says nothing about where it stopped (29.12.2026).
+        Rectangle {
+            visible: !!root.rtsp
+            width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s
+            color: Theme.c("#cc141619")
+            border.color: {
+                if (!root.rtsp) return Theme.c("#5b5f63")
+                const s = root.rtsp.status
+                if (s.indexOf("йде") >= 0) return Theme.c("#8bc34a")
+                if (s.indexOf("вимкнено") >= 0) return Theme.c("#5b5f63")
+                if (s.indexOf("домовляюся") >= 0 || s.indexOf("з'єднуюся") >= 0) return Theme.c("#8ab4f8")
+                return Theme.c("#ff8a80")
+            }
+            Text {
+                anchors.fill: parent
+                anchors.margins: 3 * root.s
+                text: root.rtsp ? root.rtsp.status : ""
+                color: Theme.c("#c9ced3")
+                font.pixelSize: 9 * root.s
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+            MouseArea {                                 // tap to ask for the stream again
+                anchors.fill: parent
+                onClicked: root.restartVideo()
+            }
+        }
+
         // Grip: moves the whole panel. It lives at the end of this column rather than at
         // fixed coordinates, where it used to come down on top of the buttons whenever the
         // column grew (29.12.2026).
@@ -528,6 +560,9 @@ Item {
     property double _recStart: 0
     /// Asks whoever owns this panel to show the camera's files.
     signal openMedia()
+
+    /// Asks for the video stream again, from the status line.
+    signal restartVideo()
 
     property string _recText: qsTr("ЗАПИС")
     Connections {

@@ -32,6 +32,9 @@ class RtspLink : public QObject
 {
     Q_OBJECT
 
+    /// One short line for the interface: what the video link is doing right now.
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+
 public:
     enum State {
         Idle,
@@ -46,6 +49,7 @@ public:
     ~RtspLink() override;
 
     State state() const { return _state; }
+    QString status() const;
     /// Why it failed, for the interface to show. Empty while things are fine.
     QString error() const { return _error; }
     /// The port the camera has been asked to send video to. Valid once playing.
@@ -60,6 +64,7 @@ public:
 
 signals:
     void stateChanged();
+    void statusChanged();
     void errorChanged();
     /// The camera has accepted PLAY and video is on its way to rtpPort().
     void playing(int rtpPort, const QString &caps);

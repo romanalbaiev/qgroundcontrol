@@ -368,7 +368,15 @@ GstElement* buildRtspSource(const QString& uri, const QUrl& sourceUrl, const Con
                  "udp-reconnect", TRUE, "drop-on-latency", dropOnLatency, "retry", kRtspRetry, "protocols",
                  kRtspProtocols, nullptr);
 
-    (void) g_signal_connect(source, "before-send", G_CALLBACK(dropEarlySessionHeader), nullptr);
+    const gulong beforeSend = g_signal_connect(source, "before-send", G_CALLBACK(dropEarlySessionHeader), nullptr);
+    if (beforeSend == 0) {
+        qCWarning(GstSourceFactoryLog) << "rtspsrc has no before-send signal; SETUP goes out unchanged";
+    }
+
+    // Identify as the client this camera is known to answer. Some cheap RTSP servers only
+    // respond to the agents they were tested against, and the capture shows VLC getting a
+    // 200 OK for a SETUP that differs from ours in little else.
+    g_object_set(source, "user-agent", "LibVLC/3.0.20 (LIVE555 Streaming Media v2016.11.28)", nullptr);
 
     const QString rtspUser = sourceUrl.userName(QUrl::FullyDecoded);
     const QString rtspPassword = sourceUrl.password(QUrl::FullyDecoded);

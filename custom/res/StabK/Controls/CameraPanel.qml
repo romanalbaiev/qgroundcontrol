@@ -140,26 +140,30 @@ Item {
         onPositionChanged: (mouse) => { if (pressed) root.aim(root.angleAt(mouse.y)) }
     }
 
-    // Rate control: holds the gimbal moving while the button is held, which is how a pilot sweeps
+    // Everything that sits beside the scale, in one column: laid out by the column itself so
+    // the blocks cannot land on top of each other the way hand-placed coordinates did.
     Column {
+        id: sideColumn
         x: root._axis + 62 * root.s
         y: root._top
-        spacing: 8 * root.s
+        spacing: 6 * root.s
+
+        // Tilt: holds the gimbal moving while the button is held, which is how a pilot sweeps
         Repeater {
             model: [{ label: "▲", rate: 18 }, { label: "▼", rate: -18 }]
             Rectangle {
-                width: 74 * root.s; height: 64 * root.s; radius: 8 * root.s
+                width: 74 * root.s; height: 52 * root.s; radius: 8 * root.s
                 opacity: root._online ? 1 : 0.45
-                color: rateMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+                color: tiltMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
                 border.color: Theme.c("#5b5f63")
                 Text {
                     anchors.centerIn: parent
                     text: modelData.label
                     color: Theme.c("#ffffff")
-                    font.pixelSize: 26 * root.s
+                    font.pixelSize: 24 * root.s
                 }
                 MouseArea {
-                    id: rateMa
+                    id: tiltMa
                     anchors.fill: parent
                     enabled: root._online
                     onPressed: { root.target = NaN; root.cam.setRates(modelData.rate, 0) }
@@ -168,113 +172,115 @@ Item {
                 }
             }
         }
-        Repeater {                                  // jump to the horizon or straight down
-            model: [{ label: qsTr("0°"), a: 0 }, { label: "−90°", a: -90 }]
-            Rectangle {
-                visible: modelData.a >= root.pitchMin && modelData.a <= root.pitchMax
-                width: 74 * root.s; height: 46 * root.s; radius: 8 * root.s
-                opacity: root._online ? 1 : 0.45
-                color: jumpMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
-                border.color: Theme.c("#5b5f63")
-                Text {
-                    anchors.centerIn: parent
-                    text: modelData.label
-                    color: Theme.c("#ffffff")
-                    font.pixelSize: 17 * root.s
-                    font.bold: true
-                }
-                MouseArea {
-                    id: jumpMa
-                    anchors.fill: parent
-                    enabled: root._online
-                    onClicked: root.aim(modelData.a)
+
+        // Turn: the gimbal follows the nose in flight, but on the bench it has to be steerable
+        Row {
+            spacing: 6 * root.s
+            Repeater {
+                model: [{ label: "◀", rate: -18 }, { label: "▶", rate: 18 }]
+                Rectangle {
+                    width: 34 * root.s; height: 44 * root.s; radius: 8 * root.s
+                    opacity: root._online ? 1 : 0.45
+                    color: panMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+                    border.color: Theme.c("#5b5f63")
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.label
+                        color: Theme.c("#ffffff")
+                        font.pixelSize: 18 * root.s
+                    }
+                    MouseArea {
+                        id: panMa
+                        anchors.fill: parent
+                        enabled: root._online
+                        onPressed: root.cam.setRates(0, modelData.rate)
+                        onReleased: root.cam.stopMotion()
+                        onCanceled: root.cam.stopMotion()
+                    }
                 }
             }
         }
-    }
 
-    // Magnification, read back from the camera
-    Column {
-        x: root._axis + 62 * root.s
-        y: root._top + 206 * root.s
-        spacing: 8 * root.s
+        // Jump to the horizon or straight down
+        Row {
+            spacing: 6 * root.s
+            Repeater {
+                model: [{ label: qsTr("0°"), a: 0 }, { label: "−90°", a: -90 }]
+                Rectangle {
+                    visible: modelData.a >= root.pitchMin && modelData.a <= root.pitchMax
+                    width: 34 * root.s; height: 38 * root.s; radius: 8 * root.s
+                    opacity: root._online ? 1 : 0.45
+                    color: jumpMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+                    border.color: Theme.c("#5b5f63")
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.label
+                        color: Theme.c("#ffffff")
+                        font.pixelSize: 13 * root.s
+                        font.bold: true
+                    }
+                    MouseArea {
+                        id: jumpMa
+                        anchors.fill: parent
+                        enabled: root._online
+                        onClicked: root.aim(modelData.a)
+                    }
+                }
+            }
+        }
+
+        // Optical zoom, with the magnification the camera reports
         Rectangle {
-            width: 74 * root.s; height: 50 * root.s; radius: 8 * root.s
+            width: 74 * root.s; height: 38 * root.s; radius: 8 * root.s
             color: Theme.c("#e6141619")
             border.color: Theme.c("#5b5f63")
             Text {
                 anchors.centerIn: parent
-                text: !root.cam ? "×?" : (root.cam.zoomKnown ? "" : "~") + "×" + root.cam.zoom.toFixed(1)
+                text: root.cam ? (root.cam.zoomKnown ? "" : "~") + "×" + root.cam.zoom.toFixed(1) : "×1.0"
                 color: Theme.c("#ffffff")
-                font.pixelSize: 21 * root.s
+                font.pixelSize: 16 * root.s
                 font.bold: true
             }
-        }
-        Repeater {
-            model: [{ label: "+", dir: 1 }, { label: "−", dir: -1 }]
-            Rectangle {
-                width: 74 * root.s; height: 56 * root.s; radius: 8 * root.s
-                opacity: root._online ? 1 : 0.45
-                color: zoomMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
-                border.color: Theme.c("#5b5f63")
-                Text {
-                    anchors.centerIn: parent
-                    text: modelData.label
-                    color: Theme.c("#ffffff")
-                    font.pixelSize: 28 * root.s
-                    font.bold: true
-                }
-                // The lens keeps moving until it is told to stop, so the stop goes out on release
-                MouseArea {
-                    id: zoomMa
-                    anchors.fill: parent
-                    enabled: root._online
-                    onPressed: root.cam.zoomStep(modelData.dir)
-                    onReleased: root.cam.zoomStep(0)
-                    onCanceled: root.cam.zoomStep(0)
-                }
-            }
-        }
-    }
-
-    // Thermal palette: the camera steps through its own list, so one button is enough
-    Rectangle {
-        x: root._axis + 62 * root.s
-        y: root._top + 206 * root.s + 196 * root.s
-        width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s
-        opacity: root._online ? 1 : 0.45
-        color: palMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
-        border.color: Theme.c("#5b5f63")
-        Text {
-            anchors.centerIn: parent
-            text: qsTr("ГАМА →")
-            color: Theme.c("#ffffff")
-            font.pixelSize: 12 * root.s
-        }
-        MouseArea {
-            id: palMa
-            anchors.fill: parent
-            enabled: root._online
-            onClicked: root.cam.nextPalette()
-        }
-    }
-
-    // Digital zoom: a separate command from the optical zoom above
-    Column {
-        x: root._axis + 62 * root.s
-        y: root._top + 206 * root.s + 126 * root.s
-        spacing: 6 * root.s
-        Text {
-            text: root.cam ? qsTr("цифр ×%1").arg(root.cam.digitalZoom) : ""
-            color: Theme.c("#c9ced3")
-            font.pixelSize: 13 * root.s
         }
         Row {
             spacing: 6 * root.s
             Repeater {
                 model: [{ label: "+", d: 1 }, { label: "−", d: -1 }]
                 Rectangle {
-                    width: 34 * root.s; height: 34 * root.s; radius: 6 * root.s
+                    width: 34 * root.s; height: 38 * root.s; radius: 8 * root.s
+                    opacity: root._online ? 1 : 0.45
+                    color: zoomMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+                    border.color: Theme.c("#5b5f63")
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.label
+                        color: Theme.c("#ffffff")
+                        font.pixelSize: 19 * root.s
+                    }
+                    MouseArea {
+                        id: zoomMa
+                        anchors.fill: parent
+                        enabled: root._online
+                        onPressed: root.cam.zoomStep(modelData.d)
+                        onReleased: root.cam.zoomStep(0)
+                        onCanceled: root.cam.zoomStep(0)
+                    }
+                }
+            }
+        }
+
+        // Digital zoom: a separate command, and on this camera a separate magnification
+        Text {
+            text: root.cam ? qsTr("цифр ×%1").arg(root.cam.digitalZoom) : ""
+            color: Theme.c("#c9ced3")
+            font.pixelSize: 12 * root.s
+        }
+        Row {
+            spacing: 6 * root.s
+            Repeater {
+                model: [{ label: "+", d: 1 }, { label: "−", d: -1 }]
+                Rectangle {
+                    width: 34 * root.s; height: 32 * root.s; radius: 6 * root.s
                     opacity: root._online ? 1 : 0.45
                     color: dzMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
                     border.color: Theme.c("#5b5f63")
@@ -282,7 +288,7 @@ Item {
                         anchors.centerIn: parent
                         text: modelData.label
                         color: Theme.c("#ffffff")
-                        font.pixelSize: 18 * root.s
+                        font.pixelSize: 16 * root.s
                     }
                     MouseArea {
                         id: dzMa
@@ -293,39 +299,49 @@ Item {
                 }
             }
         }
-    }
 
-    // Frame temperature from the camera's own telemetry stream
-    Rectangle {
-        visible: !!root.cam && root.cam.temperatureKnown
-        x: root._axis + 62 * root.s
-        y: root._top + 206 * root.s + 196 * root.s
-        width: 74 * root.s; height: 40 * root.s; radius: 8 * root.s
-        color: Theme.c("#e6141619")
-        border.color: Theme.c("#5b5f63")
-        Text {
-            anchors.centerIn: parent
-            text: root.cam ? root.cam.temperature.toFixed(1) + "°" : ""
-            color: Theme.c("#ffffff")
-            font.pixelSize: 17 * root.s
-            font.bold: true
+        // Thermal palette: the camera steps through its own list, so one button is enough
+        Rectangle {
+            width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s
+            opacity: root._online ? 1 : 0.45
+            color: palMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+            border.color: Theme.c("#5b5f63")
+            Text {
+                anchors.centerIn: parent
+                text: qsTr("ГАМА →")
+                color: Theme.c("#ffffff")
+                font.pixelSize: 12 * root.s
+            }
+            MouseArea {
+                id: palMa
+                anchors.fill: parent
+                enabled: root._online
+                onClicked: root.cam.nextPalette()
+            }
         }
-    }
 
-    // How far the camera is turned off the nose; it comes back to the nose by itself
-    Text {
-        x: 0
-        y: root.ty(root.pitchMin) + 16 * root.s
-        visible: root._known && Math.abs(root._yaw) >= 1
-        text: qsTr("ніс %1%2°").arg(root._yaw > 0 ? "→" : "←").arg(Math.round(Math.abs(root._yaw)))
-        color: Theme.c("#c9ced3")
-        font.pixelSize: 15 * root.s
+        // Frame temperature from the camera's own telemetry stream
+        Rectangle {
+            visible: !!root.cam && root.cam.temperatureKnown
+            width: 74 * root.s; height: 34 * root.s; radius: 8 * root.s
+            color: Theme.c("#e6141619")
+            border.color: Theme.c("#5b5f63")
+            Text {
+                anchors.centerIn: parent
+                text: root.cam ? root.cam.temperature.toFixed(1) + "°" : ""
+                color: Theme.c("#ffffff")
+                font.pixelSize: 15 * root.s
+                font.bold: true
+            }
+        }
     }
 
     // ------------------------------------------------------------------ photo, recording, SD, layout
     Column {
         x: 0
-        y: root._top * 2 + root._len + 26 * root.s
+        // Below both the scale and the column of buttons beside it, whichever reaches lower,
+        // so the rows never land on top of the zoom or palette buttons.
+        y: Math.max(root._top * 2 + root._len + 26 * root.s, sideColumn.y + sideColumn.height + 14 * root.s)
         spacing: 8 * root.s
 
         Row {

@@ -54,7 +54,7 @@ TopotekCamera::TopotekCamera(QObject *parent)
     _zoomSweepSec = qBound(0.5, settings.value(QStringLiteral("zoomSweepSec"), 6.0).toDouble(), 60.0);
     _zoomMax = qBound(1.0, settings.value(QStringLiteral("zoomMax"), 10.0).toDouble(), 100.0);
     _autoVideo = settings.value(QStringLiteral("autoVideo"), true).toBool();
-    _rtspTcpOnly = settings.value(QStringLiteral("rtspTcpOnly"), true).toBool();
+    _rtspTcpOnly = settings.value(QStringLiteral("rtspTcpOnly"), false).toBool();
     // Write it back straight away: the video pipeline reads this key on its own, and until the
     // user changes something there would be no key for it to find.
     settings.setValue(QStringLiteral("rtspTcpOnly"), _rtspTcpOnly);

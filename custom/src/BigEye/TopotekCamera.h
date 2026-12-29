@@ -265,7 +265,7 @@ private:
     int _bitrate = 0;           ///< megabits per second, 0 until the camera says
     QString _videoMode;         ///< what VID answers, shown as-is
     bool _autoVideo = true;     ///< start the stream only once the camera answers
-    bool _rtspTcpOnly = true;   ///< ask for the video inside the RTSP connection, not over UDP
+    bool _rtspTcpOnly = false;  ///< this camera answers a UDP SETUP and ignores a TCP one
     bool _recording = false;
     bool _recordingReported = false;
     int _sdState = 0;

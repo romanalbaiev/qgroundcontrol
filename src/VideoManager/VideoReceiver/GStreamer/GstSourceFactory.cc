@@ -313,16 +313,15 @@ GstElement* buildRtspSource(const QString& uri, const QUrl& sourceUrl, const Con
     // protocols mask enables TCP-interleaved fallback when UDP is blocked; without it
     // firewalled networks hang until tcp-timeout instead of negotiating TCP.
     //
-    // Some cameras answer a UDP SETUP by dropping the RTSP connection outright instead of
-    // replying with an error, and then there is nothing left to fall back on: the log shows
-    // "The server closed the connection" and the stream never starts, while VLC plays the
-    // same URL because it retries over TCP on a fresh connection. A Topotek payload did
-    // exactly this (29.12.2026). BigEye/Camera/rtspTcpOnly asks for TCP from the first SETUP.
+    // BigEye/Camera/rtspTcpOnly restricts the transport to TCP for cameras that refuse UDP.
+    // Off by default: the Topotek payload is the opposite case - it answers a UDP SETUP and
+    // ignores a TCP one. What kept its video away was the track address, not the transport
+    // (captures of both clients, 29.12.2026).
     QSettings rtspSettings;
     rtspSettings.beginGroup(QStringLiteral("BigEye/Camera"));
     // Default on in this build: the payload it flies with needs it, and an absent key must not
     // silently fall back to the UDP path that the camera hangs up on.
-    const bool tcpOnly = rtspSettings.value(QStringLiteral("rtspTcpOnly"), true).toBool();
+    const bool tcpOnly = rtspSettings.value(QStringLiteral("rtspTcpOnly"), false).toBool();
     rtspSettings.endGroup();
 
     const GstRTSPLowerTrans kRtspProtocols = tcpOnly

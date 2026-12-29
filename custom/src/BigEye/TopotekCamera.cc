@@ -17,7 +17,11 @@ constexpr const char *kDefaultHost = "192.168.144.108";
 constexpr int kDefaultPort = 9003;      // the camera's ControlPortConfig
 constexpr int kDefaultRxPort = 9004;    // where the camera sends, confirmed on the wire
 
-constexpr char kSrc = 'P';          // network client; 'U' is the serial port and is ignored here
+constexpr char kSrc = 'P';          // network client, what the camera's own program uses for almost everything
+// The one exception, straight out of a capture of that program: it sends the rate commands
+// GSP and GSY with 'U'. With 'P' this camera accepts the frame's CRC but does not move, which
+// is why the arrow buttons did nothing while the angle buttons worked (Roman, 29.12 on the bench).
+constexpr char kSrcRate = 'U';
 constexpr char kDstSystem = 'D';    // system and image: photo, recording, picture layout, SD card
 constexpr char kDstGimbal = 'G';    // gimbal: rates, angles, mode, version, model
 constexpr char kDstLens   = 'M';    // lens: zoom, focus, rangefinder
@@ -417,7 +421,7 @@ bool TopotekCamera::_hexValue(const QByteArray &text, int offset, int length, qu
     return ok;
 }
 
-void TopotekCamera::_send(char dst, const char *id, bool write, const QByteArray &data)
+void TopotekCamera::_send(char dst, const char *id, bool write, const QByteArray &data, char src)
 {
     if (!_socket || (data.size() > 0x0f)) {
         return;
@@ -427,7 +431,7 @@ void TopotekCamera::_send(char dst, const char *id, bool write, const QByteArray
     frame.append('#');
     frame.append('T');
     frame.append('P');
-    frame.append(kSrc);
+    frame.append(src ? src : kSrc);
     frame.append(dst);
     frame.append(_hexChar(quint8(data.size())));
     frame.append(write ? 'w' : 'r');
@@ -844,14 +848,14 @@ void TopotekCamera::_sendPitchRaw(int raw)
     const int value = qBound(-kMaxRaw, raw, kMaxRaw);
     _pitchRaw = value;
     // The protocol counts pitch positive downwards, the interface positive up
-    _sendByte(kDstGimbal, "GSP", true, quint8(qint8(-value)));
+    _sendByte(kDstGimbal, "GSP", true, quint8(qint8(-value)), kSrcRate);
 }
 
 void TopotekCamera::_sendYawRaw(int raw)
 {
     const int value = qBound(-kMaxRaw, raw, kMaxRaw);
     _yawRaw = value;
-    _sendByte(kDstGimbal, "GSY", true, quint8(qint8(value)));
+    _sendByte(kDstGimbal, "GSY", true, quint8(qint8(value)), kSrcRate);
 }
 
 void TopotekCamera::setPitch(double pitchDeg)

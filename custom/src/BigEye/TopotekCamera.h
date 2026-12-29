@@ -212,8 +212,8 @@ private:
     void _close();
     void _save();
     void _setLastMessage(const QString &text);
-    void _send(char dst, const char *id, bool write, const QByteArray &data);
-    void _sendByte(char dst, const char *id, bool write, quint8 value) { _send(dst, id, write, _hex2(value)); }
+    void _send(char dst, const char *id, bool write, const QByteArray &data, char src = 0);
+    void _sendByte(char dst, const char *id, bool write, quint8 value, char src = 0) { _send(dst, id, write, _hex2(value), src); }
     void _handleFrame(char sender, const QByteArray &id, const QByteArray &data);
     void _sendVariable(char dst, const char *id, bool write, const QByteArray &data);
     void _sendPitchRaw(int raw);

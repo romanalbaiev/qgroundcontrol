@@ -4,6 +4,7 @@
 #include <QtCore/QSettings>
 #include <QtCore/QUrl>
 #include <gst/gst.h>
+#include <gst/rtsp/gstrtspmessage.h>
 #include <gst/rtsp/gstrtsptransport.h>
 
 #include "GStreamerHelpers.h"
@@ -293,6 +294,34 @@ void linkPad(GstElement* element, GstPad* pad, gpointer data)
 // Each build* helper makes and configures the source element for one scheme family, logs the
 // specific failure, and returns the owning element (or nullptr). create() owns it from here on.
 
+/// Drops the Session header from SETUP, for cameras that hand out a session id too early.
+///
+/// A Topotek payload answers DESCRIBE with a Session header, which is unusual - the session
+/// normally begins at SETUP. rtspsrc echoes that id back in the SETUP it then sends, and the
+/// camera, not expecting its own id at that point, answers nothing and lets the connection
+/// die. VLC ignores the early id and is answered at once; captures of the two clients side by
+/// side left this as the only difference (29.12.2026).
+gboolean dropEarlySessionHeader(GstElement *src, GstRTSPMessage *message, gpointer userData)
+{
+    Q_UNUSED(src);
+    Q_UNUSED(userData);
+
+    GstRTSPMethod method = GST_RTSP_INVALID;
+    if (gst_rtsp_message_parse_request(message, &method, nullptr, nullptr) != GST_RTSP_OK) {
+        return TRUE;
+    }
+    if (method != GST_RTSP_SETUP) {
+        return TRUE;
+    }
+    gchar *session = nullptr;
+    if (gst_rtsp_message_get_header(message, GST_RTSP_HDR_SESSION, &session, 0) != GST_RTSP_OK) {
+        return TRUE;
+    }
+    (void) gst_rtsp_message_remove_header(message, GST_RTSP_HDR_SESSION, -1);
+    qCDebug(GstSourceFactoryLog) << "removed the early Session header from SETUP";
+    return TRUE;
+}
+
 GstElement* buildRtspSource(const QString& uri, const QUrl& sourceUrl, const Config& config, guint latencyMs)
 {
     if (!GStreamer::isValidRtspUri(uri.toUtf8().constData())) {
@@ -338,6 +367,8 @@ GstElement* buildRtspSource(const QString& uri, const QUrl& sourceUrl, const Con
                  "do-retransmission", config.doRetransmission ? TRUE : FALSE, "tcp-timeout", kRtspTcpTimeoutUs,
                  "udp-reconnect", TRUE, "drop-on-latency", dropOnLatency, "retry", kRtspRetry, "protocols",
                  kRtspProtocols, nullptr);
+
+    (void) g_signal_connect(source, "before-send", G_CALLBACK(dropEarlySessionHeader), nullptr);
 
     const QString rtspUser = sourceUrl.userName(QUrl::FullyDecoded);
     const QString rtspPassword = sourceUrl.password(QUrl::FullyDecoded);

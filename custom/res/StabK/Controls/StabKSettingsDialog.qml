@@ -20,7 +20,7 @@ Rectangle {
     readonly property var _ret: QGroundControl.corePlugin.stabReturn
     // Settings are split into groups by kind; one group is shown at a time
     property int tab: 0
-    readonly property var _tabs: [qsTr("Батарея, фейлсейв"), qsTr("Відеолінк, камера"), qsTr("Стабілізація, ефективність"), qsTr("Інтерфейс"), qsTr("Камера й підвіс"), qsTr("Лінк, стабілізація")]
+    readonly property var _tabs: [qsTr("Батарея, фейлсейв"), qsTr("Політ, ефективність"), qsTr("Інтерфейс"), qsTr("Камера й підвіс"), qsTr("Лінк, стабілізація")]
     readonly property var _cam: QGroundControl.corePlugin.camera
     readonly property var _video: QGroundControl.settingsManager.videoSettings
 
@@ -263,85 +263,6 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 6
 
-                    Section {
-                        text: qsTr("Відео з USB-карти захоплення")
-                        visible: !!root.usbVideo && root.usbVideo.supported
-                    }
-                    NumRow {
-                        visible: !!root.usbVideo && root.usbVideo.supported
-                        label: qsTr("Брати відео з USB-карти"); isSwitch: true
-                        value: root.usbVideo && root.usbVideo.enabled ? 1 : 0
-                        onChanged: (v) => root.usbVideo.enabled = v >= 0.5
-                    }
-                    Text {
-                        visible: !!root.usbVideo && root.usbVideo.supported
-                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                        text: !root.usbVideo ? "" : qsTr("Стан: %1%2%3. У Video Source застосунку лишайте «Video Stream Disabled».")
-                              .arg(root.usbVideo.status)
-                              .arg(root.usbVideo.device ? " · " + root.usbVideo.device : "")
-                              .arg(root.usbVideo.format ? " · " + root.usbVideo.format : "")
-                    }
-                    RowLayout {                                  // desktop: which camera of the system is the card
-                        visible: !!root.usbVideo && root.usbVideo.supported && root.usbVideo.cameras.length > 0
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text { text: qsTr("Пристрій"); color: Theme.d("#e8e8e8"); font.pixelSize: 15 }
-                        QGCComboBox {
-                            Layout.fillWidth: true
-                            model: root.usbVideo ? root.usbVideo.cameras : []
-                            currentIndex: root.usbVideo ? root.usbVideo.cameraIndex : 0
-                            onActivated: (index) => root.usbVideo.cameraIndex = index
-                        }
-                    }
-                    RowLayout {
-                        visible: !!root.usbVideo && root.usbVideo.supported
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text { text: qsTr("Режим карти"); color: Theme.d("#e8e8e8"); font.pixelSize: 15 }
-                        QGCComboBox {
-                            Layout.fillWidth: true
-                            model: root.usbVideo ? root.usbVideo.modes : []
-                            currentIndex: root.usbVideo ? root.usbVideo.modeIndex : 0
-                            onActivated: (index) => root.usbVideo.modeIndex = index
-                        }
-                    }
-                    Text {
-                        visible: !!root.usbVideo && root.usbVideo.supported
-                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
-                        text: qsTr("Список — те, що віддає сама карта (з'являється, коли вона підключена). «Автоматично» бере найбільший розмір із плавною частотою (від 25 к/с) — 1080p, якщо карта його дає; без стиснення (YUYV) має перевагу над MJPEG. Чіткішим за вихід окулярів відео не стане.") + (root.usbVideo && root.usbVideo.cameras.length > 0 ? qsTr(" На ноутбуці карту не можна одночасно відкрити тут і у Video Source QGC або іншій програмі (OBS, Камера).") : "")
-                    }
-                    ChoiceRow {
-                        visible: !!root.usbVideo && root.usbVideo.supported
-                        label: qsTr("Кадр на екрані")
-                        choices: [qsTr("Вписати"), qsTr("Заповнити (обрізати)"), qsTr("Розтягнути")]
-                        current: root.usbVideo ? root.usbVideo.fillMode : 0
-                        onPicked: (i) => root.usbVideo.fillMode = i
-                    }
-                    NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Яскравість"); value: root.usbVideo ? root.usbVideo.brightness : 0; step: 5; min: -50; max: 50; units: "%"; onChanged: (v) => root.usbVideo.brightness = v }
-                    NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Контраст"); value: root.usbVideo ? root.usbVideo.contrast : 100; step: 5; min: 50; max: 200; units: "%"; onChanged: (v) => root.usbVideo.contrast = v }
-                    NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Насиченість"); value: root.usbVideo ? root.usbVideo.saturation : 100; step: 10; min: 0; max: 200; units: "%"; onChanged: (v) => root.usbVideo.saturation = v }
-                    NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Гама (більше — світліші тіні)"); value: root.usbVideo ? root.usbVideo.gamma : 100; step: 5; min: 50; max: 200; units: "%"; onChanged: (v) => root.usbVideo.gamma = v }
-                    NumRow { visible: !!root.usbVideo && root.usbVideo.supported; label: qsTr("Різкість"); value: root.usbVideo ? root.usbVideo.sharpness : 0; step: 10; min: 0; max: 200; units: "%"; onChanged: (v) => root.usbVideo.sharpness = v }
-                    Rectangle {
-                        visible: !!root.usbVideo && root.usbVideo.supported
-                        Layout.preferredWidth: 300; Layout.preferredHeight: 36; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
-                        Text { anchors.centerIn: parent; text: qsTr("Скинути обробку відео"); color: Theme.d("#ffffff"); font.pixelSize: 14 }
-                        MouseArea { anchors.fill: parent; onClicked: root.usbVideo.resetProcessing() }
-                    }
-
-                    Section { text: qsTr("Камера O3 для міток на відео") }
-                    NumRow { label: qsTr("Горизонтальний кут огляду"); value: root.nav.hfov; step: 1; min: 30; max: 170; units: "°"; onChanged: (v) => root.nav.hfov = v }
-                    NumRow { label: qsTr("Канал серви нахилу (0 — фіксований кут)"); value: root.nav.tiltChannel; step: 1; min: 0; max: 16; onChanged: (v) => root.nav.tiltChannel = v }
-                    NumRow { label: qsTr("PWM серви: камера в горизонт"); value: root.nav.tiltPwmLevel; step: 10; min: 800; max: 2200; visible: root.nav.tiltChannel > 0; onChanged: (v) => root.nav.tiltPwmLevel = v }
-                    NumRow { label: qsTr("PWM серви: камера вниз −90°"); value: root.nav.tiltPwmDown; step: 10; min: 800; max: 2200; visible: root.nav.tiltChannel > 0; onChanged: (v) => root.nav.tiltPwmDown = v }
-                    NumRow { label: qsTr("Фіксований нахил камери"); value: root.nav.fixedTilt; step: 1; min: -90; max: 30; units: "°"; visible: root.nav.tiltChannel === 0; onChanged: (v) => root.nav.fixedTilt = v }
-                    NumRow { label: qsTr("Висота точки зльоту над рівнем моря"); value: root.nav.originAltAmsl; step: 5; min: -100; max: 3000; units: qsTr("м"); onChanged: (v) => root.nav.originAltAmsl = v }
-                }
-                ColumnLayout {
-                    visible: root.tab === 2
-                    Layout.fillWidth: true
-                    spacing: 6
-
                     Section { text: qsTr("Stab-K (параметри на Pi)") }
                     // Pi 0.13: the position goes out by itself (SK_AUTO=1); switching it off is only for checks
                     CheckRow {
@@ -451,7 +372,7 @@ Rectangle {
                     NumRow { label: qsTr("Ефективність: жовта від"); value: root.eff.effYellow; step: 5; min: 10; max: 150; units: "%"; onChanged: (v) => root.eff.effYellow = v }
                 }
                 ColumnLayout {
-                    visible: root.tab === 3
+                    visible: root.tab === 2
                     Layout.fillWidth: true
                     spacing: 6
 
@@ -608,7 +529,7 @@ Rectangle {
                     }
                 }
                 ColumnLayout {
-                    visible: root.tab === 4
+                    visible: root.tab === 3
                     Layout.fillWidth: true
                     spacing: 6
 
@@ -839,7 +760,7 @@ Rectangle {
                     }
                 }
                 ColumnLayout {
-                    visible: root.tab === 5
+                    visible: root.tab === 4
                     Layout.fillWidth: true
                     spacing: 6
 

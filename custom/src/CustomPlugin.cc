@@ -53,7 +53,9 @@ CustomPlugin::CustomPlugin(QObject *parent)
     , _power(new PowerLink(this))
     , _ui(new GcsOptions(this))
     , _health(new FlightHealth(_power, _stabK, _ui, this))
-    , _usbVideo(new UsbVideo(this))
+    // No USB capture on this airframe: video comes over the network from the Topotek camera.
+    // Left unbuilt rather than deleted, so the 10" build can keep using it.
+    , _usbVideo(nullptr)
     , _fcParams(new FcParams(this))
     , _batteries(new BatteryBook(this))
     , _camera(new TopotekCamera(this))

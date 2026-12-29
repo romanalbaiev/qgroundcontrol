@@ -360,6 +360,17 @@ Item {
             }
         }
 
+        // Grip: moves the whole panel. It lives at the end of this column rather than at
+        // fixed coordinates, where it used to come down on top of the buttons whenever the
+        // column grew (29.12.2026).
+        Rectangle {
+            width: 74 * root.s; height: 26 * root.s; radius: 8 * root.s
+            color: Theme.c("#cc141619")
+            border.color: Theme.c("#5b5f63")
+            GripDots { anchors.centerIn: parent; dot: Math.max(2, 4 * root.s) }
+            DragMove { id: grip; target: root }
+        }
+
         // Frame temperature from the camera's own telemetry stream
         Rectangle {
             visible: !!root.cam && root.cam.temperatureKnown
@@ -500,16 +511,6 @@ Item {
         }
     }
 
-    // Grip: moves the panel (the scale itself aims the camera)
-    Rectangle {
-        x: root._axis + 62 * root.s
-        y: root._top * 2 + root._len - 18 * root.s
-        width: 74 * root.s; height: 44 * root.s; radius: 8 * root.s
-        color: Theme.c("#cc141619")
-        border.color: Theme.c("#5b5f63")
-        GripDots { anchors.centerIn: parent; dot: Math.max(3, 6 * root.s) }
-        DragMove { id: grip; target: root }
-    }
 
     // ------------------------------------------------------------------ derived text
     readonly property string _lensText: {

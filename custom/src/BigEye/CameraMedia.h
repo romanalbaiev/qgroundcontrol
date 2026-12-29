@@ -116,6 +116,7 @@ private:
         QList<Entry> entries;
         bool reachable = false;
         QString error;
+        QString usedRoot;       ///< the spelling that answered, when it was not the one asked for
     };
 
     static Listing _list(const QString &root);

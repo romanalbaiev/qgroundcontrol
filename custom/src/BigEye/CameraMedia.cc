@@ -26,6 +26,32 @@ const QStringList &subFolders()
     return folders;
 }
 
+/// The host out of \\host\share\..., empty if the path is not of that shape.
+QString hostOf(const QString &root)
+{
+    QString path = root;
+    path.replace(QLatin1Char('/'), QLatin1Char('\\'));
+    if (!path.startsWith(QLatin1String("\\\\"))) {
+        return QString();
+    }
+    const QStringList parts = path.mid(2).split(QLatin1Char('\\'), Qt::SkipEmptyParts);
+    return parts.isEmpty() ? QString() : parts.first();
+}
+
+/// Where a camera of this family might be sharing its card.
+QStringList candidatesFor(const QString &host)
+{
+    const QString base = QStringLiteral("\\\\%1\\").arg(host);
+    return {
+        base + QStringLiteral("camera\\DCIM"),
+        base + QStringLiteral("DCIM"),
+        base + QStringLiteral("camera"),
+        base + QStringLiteral("sdcard\\DCIM"),
+        base + QStringLiteral("mmcblk0p1\\DCIM"),
+        base + QStringLiteral("share\\DCIM"),
+    };
+}
+
 bool looksLikeVideo(const QString &name)
 {
     const QString suffix = QFileInfo(name).suffix().toLower();
@@ -152,10 +178,34 @@ CameraMedia::Listing CameraMedia::_list(const QString &root)
     // The share itself has to answer before the folders mean anything: a camera that is off
     // gives the same empty listing as one with no files on its card, and the two need telling
     // apart in the panel.
-    const QDir rootDir(root);
+    //
+    // Which name the camera shares its card under is not documented anywhere we have, and the
+    // first guess (camera\DCIM, from ArduPilot's page) was refused by this one, so the likely
+    // spellings are tried in turn and the one that answers is reported back (29.12.2026).
+    QDir rootDir(root);
     if (!rootDir.exists()) {
-        listing.error = tr("Тека %1 недоступна").arg(root);
-        return listing;
+        const QString host = hostOf(root);
+        bool found = false;
+        if (!host.isEmpty()) {
+            for (const QString &candidate : candidatesFor(host)) {
+                if (candidate == root) {
+                    continue;
+                }
+                const QDir dir(candidate);
+                if (dir.exists()) {
+                    rootDir = dir;
+                    listing.usedRoot = candidate;
+                    found = true;
+                    break;
+                }
+            }
+        }
+        if (!found) {
+            listing.error = tr("Тека %1 недоступна. Спробувано також інші назви; "
+                               "перевірте, чи ввімкнено підтримку SMB 1.0 у Windows, "
+                               "або впишіть шлях самі.").arg(root);
+            return listing;
+        }
     }
     listing.reachable = true;
 
@@ -190,6 +240,12 @@ void CameraMedia::_listDone()
     if (listing.reachable != _reachable) {
         _reachable = listing.reachable;
         emit reachableChanged();
+    }
+    if (!listing.usedRoot.isEmpty() && (listing.usedRoot != _root)) {
+        // Remember the spelling that answered, so the next run goes straight there.
+        _root = listing.usedRoot;
+        QSettings().setValue(kSettingsRoot, _root);
+        emit rootChanged();
     }
     _setError(listing.error);
     _setBusy(false);

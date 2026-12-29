@@ -58,6 +58,7 @@ TopotekCamera::TopotekCamera(QObject *parent)
     _autoVideo = settings.value(QStringLiteral("autoVideo"), true).toBool();
     _rtspTcpOnly = settings.value(QStringLiteral("rtspTcpOnly"), false).toBool();
     _angleCommands = settings.value(QStringLiteral("angleCommands"), true).toBool();
+    _ownRtsp = settings.value(QStringLiteral("ownRtsp"), true).toBool();
     // Write it back straight away: the video pipeline reads this key on its own, and until the
     // user changes something there would be no key for it to find.
     settings.setValue(QStringLiteral("rtspTcpOnly"), _rtspTcpOnly);
@@ -171,6 +172,16 @@ void TopotekCamera::setAngleCommands(bool v)
     emit angleCommandsChanged();
 }
 
+void TopotekCamera::setOwnRtsp(bool v)
+{
+    if (v == _ownRtsp) {
+        return;
+    }
+    _ownRtsp = v;
+    _save();
+    emit ownRtspChanged();
+}
+
 void TopotekCamera::setAimSpeed(int v)
 {
     const int value = qBound(1, v, kMaxRaw);
@@ -269,6 +280,7 @@ void TopotekCamera::_save()
     settings.setValue(QStringLiteral("zoomMax"), _zoomMax);
     settings.setValue(QStringLiteral("autoVideo"), _autoVideo);
     settings.setValue(QStringLiteral("angleCommands"), _angleCommands);
+    settings.setValue(QStringLiteral("ownRtsp"), _ownRtsp);
     settings.setValue(QStringLiteral("rtspTcpOnly"), _rtspTcpOnly);
     settings.setValue(QStringLiteral("streamUrl"), _streamUrl);
     settings.setValue(QStringLiteral("streamUrlAlt"), _streamUrlAlt);
@@ -608,6 +620,7 @@ void TopotekCamera::_handleFrame(char sender, const QByteArray &id, const QByteA
             _yaw = qint16(yawRaw) / 100.0;
             _pitch = -qint16(pitchRaw) / 100.0;
             _attitudeReported = true;
+            _attitudeFrom = "GAC";
             emit attitudeChanged();
         }
         return;
@@ -632,14 +645,21 @@ void TopotekCamera::_handleFrame(char sender, const QByteArray &id, const QByteA
         return;
     }
     if (id == "GIA") {
-        // A camera that does report its angles: yaw, pitch, roll, hundredths of a degree.
-        // The protocol counts pitch positive downwards, the interface negative.
+        // Another angle report: yaw, pitch, roll, hundredths of a degree, pitch positive down.
+        //
+        // A camera that streams both GAC and GIA made the readout jump between two numbers
+        // (29.12.2026), so only one of them is believed: whichever spoke first keeps the
+        // readout, and the other is ignored while it keeps arriving.
+        if (_attitudeFrom == "GAC") {
+            return;
+        }
         quint32 yawRaw = 0;
         quint32 pitchRaw = 0;
         if (_hexValue(data, 0, 4, yawRaw) && _hexValue(data, 4, 4, pitchRaw)) {
             _yaw = qint16(yawRaw) / 100.0;
             _pitch = -qint16(pitchRaw) / 100.0;
             _attitudeReported = true;
+            _attitudeFrom = "GIA";
             emit attitudeChanged();
         }
         return;
@@ -758,7 +778,9 @@ void TopotekCamera::setRecording(bool on)
         _setLastMessage(on ? tr("Запис увімкнено (камера не підтверджує)")
                            : tr("Запис вимкнено (камера не підтверджує)"));
     }
-    _sendByte(kDstSystem, "REC", false, 0x00);
+    // No status request here. REC with 00 is "stop recording" in the manufacturer's own
+    // command list, and asking right after starting was enough to stop it again: recording
+    // began and ended at once on the bench (29.12.2026).
     emit changed();
 }
 
@@ -943,10 +965,12 @@ void TopotekCamera::setRates(double pitchRate, double yawRate)
         return qBound(-kMaxRaw, value, kMaxRaw);
     };
 
-    // A negative rate goes as its two's complement byte, which is what _hex2 produces.
+    // Both axes go out negated: on the bench, up drove down and left drove right with the
+    // sign as the driver has it (29.12.2026). The driver takes its rates from ArduPilot's
+    // mount, whose axes point the other way from the panel's.
     QByteArray data;
-    data.append(_hex2(quint8(raw(yawRate))));
-    data.append(_hex2(quint8(raw(pitchRate))));
+    data.append(_hex2(quint8(raw(-yawRate))));
+    data.append(_hex2(quint8(raw(-pitchRate))));
     data.append(_hex2(0));                      // roll is not steered from here
     _sendVariable(kDstGimbal, "YPR", true, data, kSrcRate);
 }

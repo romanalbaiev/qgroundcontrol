@@ -222,12 +222,41 @@ Rectangle {
         }
 
         // ------------------------------------------------------------------ where it comes from
-        Text {
+        RowLayout {
             Layout.fillWidth: true
-            elide: Text.ElideMiddle
-            text: root.media ? root.media.root : ""
-            color: Theme.c("#6b7075")
-            font.pixelSize: 10 * root.s
+            spacing: 6 * root.s
+
+            Text {
+                text: qsTr("Тека:")
+                color: Theme.c("#6b7075")
+                font.pixelSize: 10 * root.s
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 24 * root.s
+                radius: 4 * root.s
+                color: Theme.c("#141619")
+                border.color: rootField.activeFocus ? Theme.c("#8ab4f8") : Theme.c("#3a3f44")
+                TextInput {
+                    id: rootField
+                    anchors.fill: parent
+                    anchors.leftMargin: 6 * root.s
+                    anchors.rightMargin: 6 * root.s
+                    verticalAlignment: TextInput.AlignVCenter
+                    clip: true
+                    color: Theme.c("#c9ced3")
+                    font.pixelSize: 10 * root.s
+                    selectByMouse: true
+                    text: root.media ? root.media.root : ""
+                    onEditingFinished: {
+                        if (root.media && text !== root.media.root) {
+                            root.media.root = text
+                            root.media.refresh()
+                        }
+                    }
+                }
+            }
         }
     }
 }

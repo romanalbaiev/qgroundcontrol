@@ -14,6 +14,7 @@
 #include "FcParams.h"
 #include "BatteryBook.h"
 #include "CameraMedia.h"
+#include "RtspLink.h"
 #include "TopotekCamera.h"
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
@@ -61,6 +62,7 @@ CustomPlugin::CustomPlugin(QObject *parent)
     , _batteries(new BatteryBook(this))
     , _camera(new TopotekCamera(this))
     , _media(new CameraMedia(this))
+    , _rtsp(new RtspLink(this))
 {
     _power->setBatteryBook(_batteries);
     _efficiency->setBatteryBook(_batteries);

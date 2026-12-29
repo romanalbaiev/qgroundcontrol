@@ -100,6 +100,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/CameraMedia.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/CameraMedia.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/RtspLink.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/RtspLink.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/TopotekCamera.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/TopotekCamera.h
     CACHE INTERNAL "" FORCE

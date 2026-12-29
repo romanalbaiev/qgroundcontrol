@@ -49,6 +49,9 @@ class TopotekCamera : public QObject
     /// driver does, instead of driving at a rate until its own feedback says to stop. On by
     /// default; the rate loop is kept because that is what the bench firmware was seen to obey.
     Q_PROPERTY(bool    angleCommands READ angleCommands WRITE setAngleCommands NOTIFY angleCommandsChanged)
+    /// Hold the RTSP conversation in the application instead of leaving it to GStreamer's
+    /// rtspsrc, which this camera refuses from version 1.20 on. On by default.
+    Q_PROPERTY(bool    ownRtsp READ ownRtsp WRITE setOwnRtsp NOTIFY ownRtspChanged)
     /// Degrees per second the gimbal turns at full command; the angle is followed with it while
     /// the camera reports none. Measure once on the bench and set it here.
     Q_PROPERTY(double  degPerSec    READ degPerSec    WRITE setDegPerSec    NOTIFY settingsChanged)
@@ -116,6 +119,8 @@ public:
     double pitchMax() const { return _pitchMax; }
     int aimSpeed() const { return _aimSpeed; }
     bool angleCommands() const { return _angleCommands; }
+    bool ownRtsp() const { return _ownRtsp; }
+    void setOwnRtsp(bool v);
     void setAngleCommands(bool v);
     double degPerSec() const { return _degPerSec; }
     double zoomSweepSec() const { return _zoomSweepSec; }
@@ -217,6 +222,7 @@ signals:
     void attitudeChanged();
     void settingsChanged();
     void angleCommandsChanged();
+    void ownRtspChanged();
     void lastMessageChanged();
 
 private slots:
@@ -253,6 +259,9 @@ private:
     double _pitchMax = 45;
     int _aimSpeed = 60;
     bool _angleCommands = true;
+    bool _ownRtsp = true;
+    /// Which frame the angle readout follows, so two reports cannot fight over it.
+    QByteArray _attitudeFrom;
     double _degPerSec = 40;         ///< at full command; bench figure, corrected in settings
     double _zoomSweepSec = 6;
     double _zoomMax = 10;

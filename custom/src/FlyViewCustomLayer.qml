@@ -32,6 +32,8 @@ Item {
     property var  _ui:        QGroundControl.corePlugin.ui
     property var  _cam:       QGroundControl.corePlugin.camera
     property var  _media:     QGroundControl.corePlugin.media
+    property var  _rtsp:      QGroundControl.corePlugin.rtsp
+    property bool _videoOn:   false
     // Elements switched off in settings («Елементи екрана»)
     function shown(key) { return !_ui || _ui.hiddenItems.indexOf(key) < 0 }
     // A reading whose own message is overdue is dimmed (FlightHealth.staleItems)
@@ -260,15 +262,47 @@ Item {
             }
             const wanted = _root._cam.streamUrl
             if (_root._cam.online) {
-                if (video.videoSource.rawValue !== video.rtspVideoSource) {
-                    video.rtspUrl.rawValue = wanted
-                    video.videoSource.rawValue = video.rtspVideoSource
-                    toast.show(qsTr("Камера озвалася — вмикаю відео"))
+                if (!_root._videoOn) {
+                    _root._videoOn = true
+                    if (_root._cam.ownRtsp && _root._rtsp) {
+                        // Hold the RTSP conversation ourselves and let the pipeline take the
+                        // plain UDP stream that comes out of it. The newer GStreamer's own
+                        // rtspsrc is what this camera refuses.
+                        _root._rtsp.start(wanted)
+                        toast.show(qsTr("Камера озвалася — домовляюся про відео"))
+                    } else {
+                        video.rtspUrl.rawValue = wanted
+                        video.videoSource.rawValue = video.rtspVideoSource
+                        toast.show(qsTr("Камера озвалася — вмикаю відео"))
+                    }
                 }
-            } else if (video.videoSource.rawValue === video.rtspVideoSource) {
+            } else if (_root._videoOn) {
+                _root._videoOn = false
+                if (_root._rtsp) {
+                    _root._rtsp.stop()
+                }
                 video.videoSource.rawValue = video.disabledVideoSource
                 toast.show(qsTr("Камера мовчить — відео вимкнено, щоб не навантажувати застосунок"), 1)
             }
+        }
+    }
+
+    // Our own RTSP client has got the camera sending: point the pipeline at the port it sends
+    // to. From here on it is an ordinary UDP video stream, which any GStreamer decodes.
+    Connections {
+        target: _root._rtsp
+        function onPlaying(rtpPort, caps) {
+            const video = QGroundControl.settingsManager.videoSettings
+            if (!video) {
+                return
+            }
+            video.udpPort.rawValue = rtpPort
+            video.videoSource.rawValue = caps.indexOf("H265") >= 0 ? video.udp265VideoSource
+                                                                   : video.udp264VideoSource
+            toast.show(qsTr("Відео пішло на порт %1").arg(rtpPort))
+        }
+        function onFailed(reason) {
+            toast.show(qsTr("Відео: %1").arg(reason), 1)
         }
     }
 

@@ -227,7 +227,11 @@ std::optional<int> Platform::initialize(int argc, char* argv[],
 #endif
 
     // GStreamer's GL/DMABuf zero-copy paths both need QOpenGLContext::globalShareContext(), which this attribute enables.
-#if defined(QGC_HAS_GST_GLMEMORY_GPU_PATH) || defined(QGC_HAS_GST_DMABUF_GPU_PATH)
+    // Not on Windows: the attribute makes Qt build a global OpenGL context during startup, and when the machine's GL is
+    // broken the application dies at "Failed to initialize graphics backend for OpenGL" before any window exists - seen
+    // on an Intel Iris Xe with a current driver, 29.12.2026. Windows renders through D3D11/D3D12 and has its own
+    // zero-copy paths for video, so the GL context buys nothing there.
+#if (defined(QGC_HAS_GST_GLMEMORY_GPU_PATH) || defined(QGC_HAS_GST_DMABUF_GPU_PATH)) && !defined(Q_OS_WIN)
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 #endif
     QCoreApplication::setAttribute(Qt::AA_CompressTabletEvents);

@@ -212,9 +212,18 @@ std::optional<int> Platform::initialize(int argc, char* argv[],
 
     // --- Qt attributes ---
     if (args.useSwRast) {
+#if defined(Q_OS_WIN)
+        // Windows: use Qt Quick's own software renderer, which needs no graphics driver at all.
+        // Asking for software OpenGL here is useless on a machine whose GL is the thing that
+        // fails - the shortcut then dies at "Failed to initialize graphics backend for OpenGL"
+        // instead of rescuing the user. Seen on an Intel Iris Xe where D3D11, D3D12 and GL all
+        // refuse and only this renderer draws (29.12.2026).
+        QQuickWindow::setSceneGraphBackend(QStringLiteral("software"));
+#else
         // RHI defaults to D3D11/Metal on Win/macOS; AA_UseSoftwareOpenGL only bites once the scene graph is on GL.
         QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
         QCoreApplication::setAttribute(Qt::AA_UseSoftwareOpenGL);
+#endif
     }
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID) && \
     (defined(QGC_HAS_GST_GLMEMORY_GPU_PATH) || defined(QGC_HAS_GST_DMABUF_GPU_PATH))

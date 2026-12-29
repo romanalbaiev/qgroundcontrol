@@ -320,7 +320,9 @@ GstElement* buildRtspSource(const QString& uri, const QUrl& sourceUrl, const Con
     // exactly this (29.12.2026). BigEye/Camera/rtspTcpOnly asks for TCP from the first SETUP.
     QSettings rtspSettings;
     rtspSettings.beginGroup(QStringLiteral("BigEye/Camera"));
-    const bool tcpOnly = rtspSettings.value(QStringLiteral("rtspTcpOnly"), false).toBool();
+    // Default on in this build: the payload it flies with needs it, and an absent key must not
+    // silently fall back to the UDP path that the camera hangs up on.
+    const bool tcpOnly = rtspSettings.value(QStringLiteral("rtspTcpOnly"), true).toBool();
     rtspSettings.endGroup();
 
     const GstRTSPLowerTrans kRtspProtocols = tcpOnly

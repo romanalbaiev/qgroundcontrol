@@ -109,6 +109,13 @@ public:
     TopotekCamera *camera() const { return _camera; }
     QString demoBackground() const;
 
+    /// No first-run prompts. The stock build opens a modal Preferences dialog on a fresh
+    /// install; it is centred on the application window, and when that window is larger than
+    /// the screen the dialog lands off-screen, leaving every control dead with nothing visible
+    /// to explain why (Roman, 29.12). This build has no use for it: units are metric and the
+    /// firmware is ArduPilot already.
+    QList<int> firstRunPromptStdIds() override { return QList<int>(); }
+
     QGCOptions *options() final { return _options; }
     void adjustSettingMetaData(const QString &settingsGroup, FactMetaData &metaData, bool &userVisible) final;
     bool mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message) final;

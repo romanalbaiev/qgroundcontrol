@@ -64,6 +64,9 @@ signals:
     /// The camera has accepted PLAY and video is on its way to rtpPort().
     void playing(int rtpPort, const QString &caps);
     void failed(const QString &reason);
+    /// The camera accepted PLAY but nothing arrived on the port it was asked to send to.
+    /// On Windows this is what an inbound block on that UDP port looks like.
+    void noPackets(int rtpPort);
 
 private slots:
     void _onConnected();
@@ -108,4 +111,5 @@ private:
     int _payloadType = 96;
     QString _encoding = QStringLiteral("H264");
     State _state = Idle;
+    bool _sawPackets = false;
 };

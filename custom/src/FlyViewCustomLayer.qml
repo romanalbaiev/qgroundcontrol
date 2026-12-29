@@ -304,6 +304,11 @@ Item {
         function onFailed(reason) {
             toast.show(qsTr("Відео: %1").arg(reason), 1)
         }
+        function onNoPackets(rtpPort) {
+            // The camera said yes and sent nothing: on Windows that is an inbound block on
+            // this port. Say which port, so the fix is one command away.
+            toast.show(qsTr("Камера погодилась, але відео на порт %1 не йде. Дозвольте вхідний UDP %1 у брандмауері.").arg(rtpPort), 1)
+        }
     }
 
     Connections { target: _root._nav;    function onLastMessageChanged() { toast.show(_root._nav.lastMessage) } }

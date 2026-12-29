@@ -18,6 +18,8 @@ constexpr int kRtspPort = 554;
 constexpr int kConnectTimeoutMs = 6000;
 constexpr int kStepTimeoutMs = 6000;
 constexpr int kKeepAliveMs = 20000;
+// How long to watch our own socket for the first packets before handing the port over.
+constexpr int kFirstPacketWaitMs = 2500;
 // The RTP port to ask for. Even, with RTCP on the odd one above it, as the protocol wants.
 constexpr quint16 kFirstRtpPort = 5600;
 constexpr quint16 kLastRtpPort = 5698;
@@ -314,15 +316,33 @@ void RtspLink::_handleResponse(int code, const QByteArray &headers, const QByteA
         return;
 
     case PlaySent:
-        // Video is on its way. Hand the port to the pipeline, once.
+        // The camera has accepted. Listen on our own socket for a moment before handing the
+        // port over: if the packets never arrive, the picture stays black and nothing says
+        // why, so it is worth knowing here and saying so plainly.
         _timeout.stop();
         _step = NoStep;
         _setState(Playing);
         _keepAlive.start();
-        // The pipeline binds this port itself, so our own hold on it has to go first.
-        _releaseLocalPorts();
-        qCDebug(RtspLinkLog) << "playing on port" << _rtpPort << _caps;
-        emit playing(_rtpPort, _caps);
+        _sawPackets = false;
+        if (_rtpProbe) {
+            (void) connect(_rtpProbe, &QUdpSocket::readyRead, this, [this]() {
+                _sawPackets = true;
+            });
+        }
+        QTimer::singleShot(kFirstPacketWaitMs, this, [this]() {
+            if (_state != Playing) {
+                return;
+            }
+            if (!_sawPackets) {
+                qCWarning(RtspLinkLog) << "no RTP arrived on port" << _rtpPort;
+                emit noPackets(_rtpPort);
+            }
+            // Either way the pipeline takes over: it binds this port itself, so our own hold
+            // on it has to go first.
+            _releaseLocalPorts();
+            qCDebug(RtspLinkLog) << "handing port" << _rtpPort << "to the pipeline" << _caps;
+            emit playing(_rtpPort, _caps);
+        });
         return;
 
     case NoStep:

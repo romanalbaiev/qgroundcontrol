@@ -97,6 +97,7 @@ void RtspLink::stop()
     _releaseLocalPorts();
     _session.clear();
     _pending.clear();
+    _step = NoStep;
 
     if (_state != Failed) {
         _setState(Idle);
@@ -140,6 +141,7 @@ void RtspLink::_onConnected()
 {
     _setState(Negotiating);
     _timeout.start(kStepTimeoutMs);
+    _step = OptionsSent;
     _send("OPTIONS", _baseUri, QByteArray());
 }
 
@@ -278,46 +280,53 @@ void RtspLink::_handleResponse(int code, const QByteArray &headers, const QByteA
         _session = session.split(';').first().trimmed();
     }
 
-    switch (_state) {
-    case Negotiating:
-        if (_trackUri.isEmpty() && body.isEmpty()) {
-            // That was OPTIONS; ask what the camera has.
-            _timeout.start(kStepTimeoutMs);
-            _send("DESCRIBE", _baseUri, "Accept: application/sdp\r\n");
-            return;
-        }
-        if (_trackUri.isEmpty()) {
-            // That was DESCRIBE. The session id some cameras hand out here is exactly what
-            // must not go into SETUP, so it is dropped first.
-            _session.clear();
-            _parseSdp(body);
-            const QByteArray transport =
-                "Transport: RTP/AVP;unicast;client_port=" + QByteArray::number(_rtpPort) + "-"
-                + QByteArray::number(_rtpPort + 1) + "\r\n";
-            _timeout.start(kStepTimeoutMs);
-            _send("SETUP", _trackUri, transport);
-            return;
-        }
-        // That was SETUP: the camera has accepted the ports. Ask it to play.
+    switch (_step) {
+    case OptionsSent:
         _timeout.start(kStepTimeoutMs);
-        _send("PLAY", _baseUri, "Range: npt=0.000-\r\n");
-        _setState(Playing);
+        _step = DescribeSent;
+        _send("DESCRIBE", _baseUri, "Accept: application/sdp\r\n");
         return;
 
-    case Playing:
-        // PLAY answered, or a keep-alive did. Hand the stream over once.
-        _timeout.stop();
-        if (!_keepAlive.isActive()) {
-            _keepAlive.start();
-            // The pipeline binds this port itself, so our own hold on it has to go first.
-            _releaseLocalPorts();
-            qCDebug(RtspLinkLog) << "playing on port" << _rtpPort << _caps;
-            emit playing(_rtpPort, _caps);
+    case DescribeSent: {
+        if (body.isEmpty()) {
+            _fail(tr("Камера не описала потік"));
+            return;
         }
+        // The session id some cameras hand out with the description is exactly what must not
+        // go into SETUP - putting it there is what the newer rtspsrc does and what this
+        // camera refuses - so it is dropped before the next request.
+        _session.clear();
+        _parseSdp(body);
+        const QByteArray transport =
+            "Transport: RTP/AVP;unicast;client_port=" + QByteArray::number(_rtpPort) + "-"
+            + QByteArray::number(_rtpPort + 1) + "\r\n";
+        _timeout.start(kStepTimeoutMs);
+        _step = SetupSent;
+        _send("SETUP", _trackUri, transport);
+        return;
+    }
+
+    case SetupSent:
+        // The camera has accepted the ports. Ask it to play.
+        _timeout.start(kStepTimeoutMs);
+        _step = PlaySent;
+        _send("PLAY", _baseUri, "Range: npt=0.000-\r\n");
         return;
 
-    default:
+    case PlaySent:
+        // Video is on its way. Hand the port to the pipeline, once.
+        _timeout.stop();
+        _step = NoStep;
+        _setState(Playing);
+        _keepAlive.start();
+        // The pipeline binds this port itself, so our own hold on it has to go first.
+        _releaseLocalPorts();
+        qCDebug(RtspLinkLog) << "playing on port" << _rtpPort << _caps;
+        emit playing(_rtpPort, _caps);
         return;
+
+    case NoStep:
+        return;                 // a keep-alive answered; nothing to do
     }
 }
 

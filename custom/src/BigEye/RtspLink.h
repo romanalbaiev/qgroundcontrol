@@ -97,6 +97,12 @@ private:
     QString _caps;
     QString _error;
 
+    /// Which request is outstanding. Kept explicitly rather than guessed from what came back:
+    /// guessing from an empty body would break on the first camera that answers OPTIONS with
+    /// one.
+    enum Step { NoStep, OptionsSent, DescribeSent, SetupSent, PlaySent };
+    Step _step = NoStep;
+
     int _cseq = 1;
     int _rtpPort = 0;
     int _payloadType = 96;

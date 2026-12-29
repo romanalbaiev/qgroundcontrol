@@ -1,5 +1,7 @@
 #include "TopotekCamera.h"
 
+#include "TopotekFrame.h"
+
 #include "QGCLoggingCategory.h"
 
 #include <QtCore/QSettings>
@@ -462,24 +464,10 @@ void TopotekCamera::_send(char dst, const char *id, bool write, const QByteArray
     if (!_socket || (data.size() > 0x0f)) {
         return;
     }
-    QByteArray frame;
-    frame.reserve(kPacketMin + data.size());
-    frame.append('#');
-    frame.append('T');
-    frame.append('P');
-    frame.append(src ? src : kSrc);
-    frame.append(dst);
-    frame.append(_hexChar(quint8(data.size())));
-    frame.append(write ? 'w' : 'r');
-    frame.append(id, 3);
-    frame.append(data);
-
-    quint8 crc = 0;
-    for (const char byte : std::as_const(frame)) {
-        crc += quint8(byte);
-    }
-    frame.append(_hexChar((crc >> 4) & 0x0f));
-    frame.append(_hexChar(crc & 0x0f));
+    // Built by the same code the frame test checks against Topotek's own examples, so a
+    // change here cannot quietly stop matching what the camera accepts.
+    const QByteArray frame = QByteArray::fromStdString(
+        Topotek::frame(src ? src : kSrc, dst, write, id, data.toStdString(), false));
 
     if (_socket->writeDatagram(frame, QHostAddress(_host), quint16(_port)) < 0) {
         qCWarning(TopotekCameraLog) << "send failed" << _socket->errorString();
@@ -492,22 +480,8 @@ void TopotekCamera::_sendVariable(char dst, const char *id, bool write, const QB
     if (!_socket || (data.size() > 0x0f)) {
         return;
     }
-    QByteArray frame;
-    frame.append('#');
-    frame.append('t');
-    frame.append('p');
-    frame.append(src ? src : kSrc);
-    frame.append(dst);
-    frame.append(_hexChar(quint8(data.size())));
-    frame.append(write ? 'w' : 'r');
-    frame.append(id, 3);
-    frame.append(data);
-    quint8 crc = 0;
-    for (const char byte : std::as_const(frame)) {
-        crc += quint8(byte);
-    }
-    frame.append(_hexChar((crc >> 4) & 0x0f));
-    frame.append(_hexChar(crc & 0x0f));
+    const QByteArray frame = QByteArray::fromStdString(
+        Topotek::frame(src ? src : kSrc, dst, write, id, data.toStdString(), true));
     if (_socket->writeDatagram(frame, QHostAddress(_host), quint16(_port)) < 0) {
         qCWarning(TopotekCameraLog) << "send failed" << _socket->errorString();
     }
@@ -960,18 +934,13 @@ void TopotekCamera::setRates(double pitchRate, double yawRate)
         return;
     }
 
-    const auto raw = [](double degPerSec) {
-        const int value = int(degPerSec * kRateConversion);
-        return qBound(-kMaxRaw, value, kMaxRaw);
-    };
-
     // Both axes go out negated: on the bench, up drove down and left drove right with the
     // sign as the driver has it (29.12.2026). The driver takes its rates from ArduPilot's
     // mount, whose axes point the other way from the panel's.
-    QByteArray data;
-    data.append(_hex2(quint8(raw(-yawRate))));
-    data.append(_hex2(quint8(raw(-pitchRate))));
-    data.append(_hex2(0));                      // roll is not steered from here
+    const QByteArray data = QByteArray::fromStdString(
+        Topotek::hexByte(Topotek::rateValue(-yawRate))
+        + Topotek::hexByte(Topotek::rateValue(-pitchRate))
+        + Topotek::hexByte(0));
     _sendVariable(kDstGimbal, "YPR", true, data, kSrcRate);
 }
 
@@ -989,13 +958,9 @@ void TopotekCamera::aimYaw(double deg)
 
 void TopotekCamera::_sendAngle(const char *id, double deg)
 {
-    const int hundredths = int(deg * 100.0);
-    QByteArray data;
-    data.append(_hexChar((hundredths >> 12) & 0x0f));
-    data.append(_hexChar((hundredths >> 8) & 0x0f));
-    data.append(_hexChar((hundredths >> 4) & 0x0f));
-    data.append(_hexChar(hundredths & 0x0f));
-    data.append(_hex2(quint8(kMaxRaw)));        // travel at full speed; the camera eases itself
+    const QByteArray data = QByteArray::fromStdString(
+        Topotek::hexAngle(int(deg * 100.0))
+        + Topotek::hexByte(Topotek::RateMax));  // travel at full speed; the camera eases itself
     _sendVariable(kDstGimbal, id, true, data, kSrcRate);
 }
 

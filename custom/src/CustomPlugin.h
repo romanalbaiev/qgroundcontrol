@@ -21,6 +21,7 @@ class FlightHealth;
 class UsbVideo;
 class FcParams;
 class BatteryBook;
+class CameraMedia;
 class TopotekCamera;
 class QQmlApplicationEngine;
 
@@ -69,6 +70,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_MOC_INCLUDE("FlightHealth.h")
     Q_MOC_INCLUDE("UsbVideo.h")
     Q_MOC_INCLUDE("BatteryBook.h")
+    Q_MOC_INCLUDE("CameraMedia.h")
     Q_MOC_INCLUDE("TopotekCamera.h")
     Q_PROPERTY(StabKController  *stabK      READ stabK      CONSTANT)
     Q_PROPERTY(FlightEfficiency *efficiency READ efficiency CONSTANT)
@@ -85,6 +87,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_PROPERTY(BatteryBook      *batteries  READ batteries  CONSTANT)
     /// Big Eye: the two-band camera on its 3-axis gimbal, reached over the network
     Q_PROPERTY(TopotekCamera    *camera     READ camera     CONSTANT)
+    Q_PROPERTY(CameraMedia      *media      READ media      CONSTANT)
     /// STABK_DEMO_BACKGROUND=/path/image.png: draws the image as fake video (demos, training, screenshots)
     Q_PROPERTY(QString          demoBackground READ demoBackground CONSTANT)
 
@@ -107,6 +110,7 @@ public:
     UsbVideo *usbVideo() const { return _usbVideo; }
     BatteryBook *batteries() const { return _batteries; }
     TopotekCamera *camera() const { return _camera; }
+    CameraMedia *media() const { return _media; }
     QString demoBackground() const;
 
     /// No first-run prompts. The stock build opens a modal Preferences dialog on a fresh
@@ -140,6 +144,7 @@ private:
     FcParams *_fcParams = nullptr;
     BatteryBook *_batteries = nullptr;
     TopotekCamera *_camera = nullptr;
+    CameraMedia *_media = nullptr;
     QQmlApplicationEngine *_qmlEngine = nullptr;
     class CustomOverrideInterceptor *_urlInterceptor = nullptr;
 };

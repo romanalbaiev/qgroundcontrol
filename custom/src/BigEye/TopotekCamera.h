@@ -187,6 +187,8 @@ public:
     /// Thermal colour palette: the camera steps through its own list, so one button covers
     /// every model without us having to know the list
     Q_INVOKABLE void nextPalette();
+    /// Step the day/night mode on. This is what IRC does; the palette is IMG.
+    Q_INVOKABLE void nextDayNight();
     /// Haze reduction, 0 off .. 2 strongest
     Q_INVOKABLE void setDefog(int level);
     /// Gimbal speed as the native program's slider sets it: 1..100

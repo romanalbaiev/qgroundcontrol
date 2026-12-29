@@ -804,7 +804,16 @@ void TopotekCamera::setRtspTcpOnly(bool on)
 
 void TopotekCamera::nextPalette()
 {
-    // IRC with 0x0A steps to the next palette; the camera keeps the list, we do not need it
+    // IMG is the palette; IRC, which this used to send, switches day/night instead. The
+    // manufacturer's own command table, read out of its commandTool installer (29.12.2026),
+    // names them: IMG "Thermal Imaging Pseudo Color", IRC "Day Night Switching".
+    // 0x0A is Topotek's "step to the next one" across its commands (PIP, REC), so that is
+    // what we send; the camera keeps the list of palettes, we do not need it.
+    _sendByte(kDstSystem, "IMG", true, 0x0a);
+}
+
+void TopotekCamera::nextDayNight()
+{
     _sendByte(kDstSystem, "IRC", true, 0x0a);
 }
 

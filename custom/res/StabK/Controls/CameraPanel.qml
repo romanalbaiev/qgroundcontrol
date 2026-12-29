@@ -320,6 +320,46 @@ Item {
             }
         }
 
+        // Day/night. IRC is what switches it; the palette above is IMG - the manufacturer's own
+        // command table names them that way, and we had the two the wrong way round until
+        // 29.12.2026.
+        Rectangle {
+            width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s
+            opacity: root._online ? 1 : 0.45
+            color: dnMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+            border.color: Theme.c("#5b5f63")
+            Text {
+                anchors.centerIn: parent
+                text: qsTr("ДЕНЬ/НІЧ")
+                color: Theme.c("#ffffff")
+                font.pixelSize: 11 * root.s
+            }
+            MouseArea {
+                id: dnMa
+                anchors.fill: parent
+                enabled: root._online
+                onClicked: root.cam.nextDayNight()
+            }
+        }
+
+        // The camera's own card, over the network
+        Rectangle {
+            width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s
+            color: galMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+            border.color: Theme.c("#5b5f63")
+            Text {
+                anchors.centerIn: parent
+                text: qsTr("КАДРИ")
+                color: Theme.c("#ffffff")
+                font.pixelSize: 12 * root.s
+            }
+            MouseArea {
+                id: galMa
+                anchors.fill: parent
+                onClicked: root.openMedia()
+            }
+        }
+
         // Frame temperature from the camera's own telemetry stream
         Rectangle {
             visible: !!root.cam && root.cam.temperatureKnown
@@ -485,6 +525,9 @@ Item {
 
     // Recording time, counted from the moment the camera reported it had started
     property double _recStart: 0
+    /// Asks whoever owns this panel to show the camera's files.
+    signal openMedia()
+
     property string _recText: qsTr("ЗАПИС")
     Connections {
         target: root.cam

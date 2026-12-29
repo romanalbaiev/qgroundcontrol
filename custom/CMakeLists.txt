@@ -44,6 +44,7 @@ set(STABK_QML
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/SliderRow.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/ColorRow.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/CheckRow.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/CameraMediaDialog.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/CameraPanel.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/res/StabK/Controls/TextRow.qml
 )
@@ -97,6 +98,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/StabReturn.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/UsbVideo.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/CameraMedia.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/CameraMedia.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/TopotekCamera.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/BigEye/TopotekCamera.h
     CACHE INTERNAL "" FORCE

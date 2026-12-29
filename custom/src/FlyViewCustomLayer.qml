@@ -31,6 +31,7 @@ Item {
     property var  _health:    QGroundControl.corePlugin.health
     property var  _ui:        QGroundControl.corePlugin.ui
     property var  _cam:       QGroundControl.corePlugin.camera
+    property var  _media:     QGroundControl.corePlugin.media
     // Elements switched off in settings («Елементи екрана»)
     function shown(key) { return !_ui || _ui.hiddenItems.indexOf(key) < 0 }
     // A reading whose own message is overdue is dimmed (FlightHealth.staleItems)
@@ -161,6 +162,22 @@ Item {
         Component.onCompleted: place()
         dragArea.ui:        _root._ui
         dragArea.key:       "camera"
+        onOpenMedia:        mediaDialog.visible = true
+    }
+
+    // The camera's own card over the network: stills and recordings, listed and fetched here
+    // rather than by pulling the card. Opened from the camera panel.
+    CameraMediaDialog {
+        id:         mediaDialog
+        visible:    false
+        media:      _root._media
+        s:          _root.s
+        width:      Math.min(520 * _root.s, _root.width - 40 * _root.s)
+        height:     Math.min(470 * _root.s, _root.height - 60 * _root.s)
+        x:          (_root.width - width) / 2
+        y:          (_root.height - height) / 2
+        z:          200
+        onClosed:   visible = false
     }
 
     // Motor outputs and the attitude indicator (FR-11): separate, each dragged on its own

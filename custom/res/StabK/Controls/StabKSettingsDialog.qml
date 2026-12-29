@@ -796,8 +796,8 @@ Rectangle {
                     SliderRow {
                         label: qsTr("Швидкість")
                         value: root._cam ? root._cam.gimbalSpeed : 75
-                        step: 1; decimals: 0; min: 1; max: 100
-                        onChanged: (v) => root._cam.setGimbalSpeed(v)
+                        step: 1; min: 1; max: 100
+                        onMoved: (v) => root._cam.setGimbalSpeed(v)
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
@@ -808,8 +808,8 @@ Rectangle {
                     SliderRow {
                         label: qsTr("Бітрейт")
                         value: root._cam && root._cam.bitrateMbit ? root._cam.bitrateMbit : 4
-                        step: 1; decimals: 0; min: 1; max: 8; units: qsTr("Мбіт/с")
-                        onChanged: (v) => root._cam.setBitrate(v)
+                        step: 1; min: 1; max: 8; units: qsTr("Мбіт/с")
+                        onMoved: (v) => root._cam.setBitrate(v)
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13

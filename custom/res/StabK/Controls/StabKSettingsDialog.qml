@@ -726,6 +726,16 @@ Rectangle {
                     }
 
                     NumRow {
+                        label: qsTr("Наведення прямою командою кута"); isSwitch: true
+                        value: root._cam && root._cam.angleCommands ? 1 : 0
+                        onChanged: (v) => root._cam.angleCommands = v >= 0.5
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Так робить рідний драйвер виробника: камері надсилається кут, і вона сама туди йде. Якщо прошивка цієї камери такої команди не знає і кнопки «0°» та «−90°» перестануть працювати — вимкніть, і наведення знову піде старим способом, через швидкість зі зворотним зв'язком.")
+                    }
+
+                    NumRow {
                         label: qsTr("Вмикати відео, коли камера озветься"); isSwitch: true
                         value: root._cam && root._cam.autoVideo ? 1 : 0
                         onChanged: (v) => root._cam.autoVideo = v >= 0.5

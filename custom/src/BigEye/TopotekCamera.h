@@ -45,6 +45,10 @@ class TopotekCamera : public QObject
     Q_PROPERTY(double  pitchMin READ pitchMin WRITE setPitchMin NOTIFY settingsChanged) ///< deg, down
     Q_PROPERTY(double  pitchMax READ pitchMax WRITE setPitchMax NOTIFY settingsChanged) ///< deg, up
     Q_PROPERTY(int     aimSpeed READ aimSpeed WRITE setAimSpeed NOTIFY settingsChanged) ///< 1..99
+    /// Send an angle straight to the camera (GIP/GAY), the way the manufacturer's own ArduPilot
+    /// driver does, instead of driving at a rate until its own feedback says to stop. On by
+    /// default; the rate loop is kept because that is what the bench firmware was seen to obey.
+    Q_PROPERTY(bool    angleCommands READ angleCommands WRITE setAngleCommands NOTIFY angleCommandsChanged)
     /// Degrees per second the gimbal turns at full command; the angle is followed with it while
     /// the camera reports none. Measure once on the bench and set it here.
     Q_PROPERTY(double  degPerSec    READ degPerSec    WRITE setDegPerSec    NOTIFY settingsChanged)
@@ -111,6 +115,8 @@ public:
     double pitchMin() const { return _pitchMin; }
     double pitchMax() const { return _pitchMax; }
     int aimSpeed() const { return _aimSpeed; }
+    bool angleCommands() const { return _angleCommands; }
+    void setAngleCommands(bool v);
     double degPerSec() const { return _degPerSec; }
     double zoomSweepSec() const { return _zoomSweepSec; }
     double zoomMax() const { return _zoomMax; }
@@ -175,6 +181,10 @@ public:
     Q_INVOKABLE void setPitch(double pitchDeg);
     /// Rates in deg/s: positive pitch is up, positive yaw to the right. Zero stops.
     Q_INVOKABLE void setRates(double pitchRate, double yawRate);
+    /// Send the gimbal straight to an angle, in degrees, the way the manufacturer's own
+    /// ArduPilot driver does: one command per axis, no rate loop of ours in between.
+    Q_INVOKABLE void aimPitch(double deg);
+    Q_INVOKABLE void aimYaw(double deg);
     Q_INVOKABLE void stopMotion();
     Q_INVOKABLE void goHome();
     /// This airframe keeps the camera following the nose, so follow is set once on connect and
@@ -206,6 +216,7 @@ signals:
     void changed();
     void attitudeChanged();
     void settingsChanged();
+    void angleCommandsChanged();
     void lastMessageChanged();
 
 private slots:
@@ -220,7 +231,11 @@ private:
     void _send(char dst, const char *id, bool write, const QByteArray &data, char src = 0);
     void _sendByte(char dst, const char *id, bool write, quint8 value, char src = 0) { _send(dst, id, write, _hex2(value), src); }
     void _handleFrame(char sender, const QByteArray &id, const QByteArray &data);
-    void _sendVariable(char dst, const char *id, bool write, const QByteArray &data);
+    void _sendVariable(char dst, const char *id, bool write, const QByteArray &data,
+                       char src = '\0');
+    /// One axis to an absolute angle: id is GIP (pitch), GAY (yaw) or GIR (roll). The angle
+    /// goes as four hex characters of hundredths of a degree, followed by two of travel speed.
+    void _sendAngle(const char *id, double deg);
     void _sendPitchRaw(int raw);
     void _sendYawRaw(int raw);
     void _integrate();
@@ -237,6 +252,7 @@ private:
     double _pitchMin = -90;
     double _pitchMax = 45;
     int _aimSpeed = 60;
+    bool _angleCommands = true;
     double _degPerSec = 40;         ///< at full command; bench figure, corrected in settings
     double _zoomSweepSec = 6;
     double _zoomMax = 10;

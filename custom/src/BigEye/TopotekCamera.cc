@@ -36,6 +36,8 @@ constexpr double kAimDoneDeg = 1.0;
 constexpr int kZoomStepMax = 80;    // the range ODZ was seen to cover, ×1 .. full optical zoom
 constexpr int kDigitalZoomMax = 16;
 constexpr int kBitrateMaxMbit = 8;
+// Degrees per second to the camera's own rate unit, from Topotek's ArduPilot driver.
+constexpr double kRateConversion = 1.220740379;
 } // namespace
 
 TopotekCamera::TopotekCamera(QObject *parent)
@@ -55,6 +57,7 @@ TopotekCamera::TopotekCamera(QObject *parent)
     _zoomMax = qBound(1.0, settings.value(QStringLiteral("zoomMax"), 10.0).toDouble(), 100.0);
     _autoVideo = settings.value(QStringLiteral("autoVideo"), true).toBool();
     _rtspTcpOnly = settings.value(QStringLiteral("rtspTcpOnly"), false).toBool();
+    _angleCommands = settings.value(QStringLiteral("angleCommands"), true).toBool();
     // Write it back straight away: the video pipeline reads this key on its own, and until the
     // user changes something there would be no key for it to find.
     settings.setValue(QStringLiteral("rtspTcpOnly"), _rtspTcpOnly);
@@ -158,6 +161,16 @@ void TopotekCamera::setPitchMax(double v)
     emit settingsChanged();
 }
 
+void TopotekCamera::setAngleCommands(bool v)
+{
+    if (v == _angleCommands) {
+        return;
+    }
+    _angleCommands = v;
+    _save();
+    emit angleCommandsChanged();
+}
+
 void TopotekCamera::setAimSpeed(int v)
 {
     const int value = qBound(1, v, kMaxRaw);
@@ -255,6 +268,7 @@ void TopotekCamera::_save()
     settings.setValue(QStringLiteral("zoomSweepSec"), _zoomSweepSec);
     settings.setValue(QStringLiteral("zoomMax"), _zoomMax);
     settings.setValue(QStringLiteral("autoVideo"), _autoVideo);
+    settings.setValue(QStringLiteral("angleCommands"), _angleCommands);
     settings.setValue(QStringLiteral("rtspTcpOnly"), _rtspTcpOnly);
     settings.setValue(QStringLiteral("streamUrl"), _streamUrl);
     settings.setValue(QStringLiteral("streamUrlAlt"), _streamUrlAlt);
@@ -460,7 +474,8 @@ void TopotekCamera::_send(char dst, const char *id, bool write, const QByteArray
     }
 }
 
-void TopotekCamera::_sendVariable(char dst, const char *id, bool write, const QByteArray &data)
+void TopotekCamera::_sendVariable(char dst, const char *id, bool write, const QByteArray &data,
+                                  char src)
 {
     if (!_socket || (data.size() > 0x0f)) {
         return;
@@ -469,7 +484,7 @@ void TopotekCamera::_sendVariable(char dst, const char *id, bool write, const QB
     frame.append('#');
     frame.append('t');
     frame.append('p');
-    frame.append(kSrc);
+    frame.append(src ? src : kSrc);
     frame.append(dst);
     frame.append(_hexChar(quint8(data.size())));
     frame.append(write ? 'w' : 'r');
@@ -889,8 +904,18 @@ void TopotekCamera::_sendYawRaw(int raw)
 
 void TopotekCamera::setPitch(double pitchDeg)
 {
-    _aimTarget = qBound(_pitchMin, pitchDeg, _pitchMax);
-    // the tick drives and stops it; one rate goes out now so the gimbal starts without delay
+    const double target = qBound(_pitchMin, pitchDeg, _pitchMax);
+
+    if (_angleCommands) {
+        // One command and the camera travels there itself, the way the manufacturer's own
+        // ArduPilot driver does it.
+        aimPitch(target);
+        return;
+    }
+
+    // The older way, kept because it is what has actually been seen to work on the bench
+    // firmware (M0314): drive at a rate and stop on the camera's own angle feedback.
+    _aimTarget = target;
     const double left = _aimTarget - _pitch;
     if (std::fabs(left) <= kAimDoneDeg) {
         _aimTarget = qQNaN();
@@ -903,19 +928,51 @@ void TopotekCamera::setPitch(double pitchDeg)
 void TopotekCamera::setRates(double pitchRate, double yawRate)
 {
     _aimTarget = qQNaN();           // the pilot is steering by hand now
-    // Topotek's own sample code steers with PTZ, not with the rate commands: 01 up, 02 down,
-    // 03 left, 04 right, 00 stop. The rate commands exist, and the camera's program does use
-    // them, but PTZ is what the manufacturer documents and it is one byte with no speed to
-    // get wrong - our rate values were simply too small to move anything (29.12.2026).
-    if (!qFuzzyIsNull(pitchRate)) {
-        _sendByte(kDstGimbal, "PTZ", true, (pitchRate > 0) ? 0x01 : 0x02);
-    }
-    if (!qFuzzyIsNull(yawRate)) {
-        _sendByte(kDstGimbal, "PTZ", true, (yawRate > 0) ? 0x04 : 0x03);
-    }
+
+    // Both axes in one YPR frame, which is how Topotek's own ArduPilot driver steers
+    // (mount-topotek-driver.lua, 29.12.2026). Its numbers, not ours: degrees per second times
+    // kRateConversion, clamped to ±99, and a plain PTZ 00 to stop. Our own rate commands were
+    // well formed but their magnitude was guessed, which is why the arrows did nothing.
     if (qFuzzyIsNull(pitchRate) && qFuzzyIsNull(yawRate)) {
         _sendByte(kDstGimbal, "PTZ", true, 0x00);
+        return;
     }
+
+    const auto raw = [](double degPerSec) {
+        const int value = int(degPerSec * kRateConversion);
+        return qBound(-kMaxRaw, value, kMaxRaw);
+    };
+
+    // A negative rate goes as its two's complement byte, which is what _hex2 produces.
+    QByteArray data;
+    data.append(_hex2(quint8(raw(yawRate))));
+    data.append(_hex2(quint8(raw(pitchRate))));
+    data.append(_hex2(0));                      // roll is not steered from here
+    _sendVariable(kDstGimbal, "YPR", true, data, kSrcRate);
+}
+
+void TopotekCamera::aimPitch(double deg)
+{
+    _aimTarget = qQNaN();                       // the camera does the travelling now, not us
+    // The driver negates pitch before sending it, so down is positive on the wire.
+    _sendAngle("GIP", -qBound(_pitchMin, deg, _pitchMax));
+}
+
+void TopotekCamera::aimYaw(double deg)
+{
+    _sendAngle("GAY", deg);
+}
+
+void TopotekCamera::_sendAngle(const char *id, double deg)
+{
+    const int hundredths = int(deg * 100.0);
+    QByteArray data;
+    data.append(_hexChar((hundredths >> 12) & 0x0f));
+    data.append(_hexChar((hundredths >> 8) & 0x0f));
+    data.append(_hexChar((hundredths >> 4) & 0x0f));
+    data.append(_hexChar(hundredths & 0x0f));
+    data.append(_hex2(quint8(kMaxRaw)));        // travel at full speed; the camera eases itself
+    _sendVariable(kDstGimbal, id, true, data, kSrcRate);
 }
 
 void TopotekCamera::stopMotion()

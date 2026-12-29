@@ -35,7 +35,8 @@ constexpr int kMaxRaw = 99;         // the speed commands take -99..99
 constexpr double kAimDoneDeg = 1.0;
 constexpr int kZoomStepMax = 80;    // the range ODZ was seen to cover, ×1 .. full optical zoom
 constexpr int kDigitalZoomMax = 16;
-constexpr int kBitrateMaxMbit = 8;      // the range the camera's own program offers
+constexpr int kBitrateMaxMbit = 8;
+constexpr int kSweepRaw = 0x55;         // what the camera's own program sends for a held arrow      // the range the camera's own program offers
 } // namespace
 
 TopotekCamera::TopotekCamera(QObject *parent)
@@ -894,8 +895,16 @@ void TopotekCamera::setPitch(double pitchDeg)
 void TopotekCamera::setRates(double pitchRate, double yawRate)
 {
     _aimTarget = qQNaN();           // the pilot is steering by hand now
-    const auto raw = [this](double rate) {
-        return int(std::lround(qBound(-1.0, rate / qMax(1.0, _degPerSec), 1.0) * kMaxRaw));
+    // The camera ignores small values. Its own program sends 0x55 and 0xAB - that is ±85 as a
+    // signed byte - for a steady sweep, whatever speed its slider shows, and the gimbal moves.
+    // A quarter of that did nothing on the bench (29.12.2026), so a held button sends the same
+    // magnitude the native program does and the speed slider stays where it belongs: in the
+    // camera's own speed setting.
+    const auto raw = [](double rate) {
+        if (qFuzzyIsNull(rate)) {
+            return 0;
+        }
+        return (rate > 0) ? int(kSweepRaw) : -int(kSweepRaw);
     };
     _sendPitchRaw(raw(pitchRate));
     _sendYawRaw(raw(yawRate));
@@ -904,6 +913,9 @@ void TopotekCamera::setRates(double pitchRate, double yawRate)
 void TopotekCamera::stopMotion()
 {
     _aimTarget = qQNaN();
+    // PTZ 00 is what stops it: in the capture the native program sends no zero rate at all,
+    // only this (29.12.2026). The zero rates go out first anyway, harmlessly, for cameras
+    // that expect them instead.
     _sendPitchRaw(0);
     _sendYawRaw(0);
     _sendByte(kDstGimbal, "PTZ", true, 0x00);

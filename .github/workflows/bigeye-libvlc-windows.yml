@@ -62,31 +62,38 @@ jobs:
           Expand-Archive -Path $zip -DestinationPath $dest -Force
           $root = Get-ChildItem -Path $dest -Directory | Select-Object -First 1
           if (-not $root) { Write-Error "VLC package layout unexpected"; exit 1 }
-          # The Windows runtime zip has no SDK. Build one: headers from the VLC 3.0.20 source tag,
-          # and an import library generated from libvlc.dll's own exports.
-          $sdk = Join-Path $root.FullName "sdk"
-          $inc = Join-Path $sdk "include\vlc"
-          $lib = Join-Path $sdk "lib"
-          New-Item -ItemType Directory -Force -Path $inc, $lib | Out-Null
-          # Explicit list from the raw file host (the GitHub API is rate-limited on shared runners).
-          $headers = @("vlc.h","libvlc.h","libvlc_events.h","libvlc_media.h","libvlc_media_discoverer.h","libvlc_media_library.h","libvlc_media_list.h","libvlc_media_list_player.h","libvlc_media_player.h","libvlc_renderer_discoverer.h","libvlc_vlm.h","libvlc_dialog.h")
-          foreach ($h in $headers) {
-            Invoke-WebRequest -Uri "https://raw.githubusercontent.com/videolan/vlc/$env:VLC_VERSION/include/vlc/$h" -OutFile (Join-Path $inc $h)
-          }
-          if (-not (Test-Path (Join-Path $inc "vlc.h"))) { Write-Error "vlc.h could not be fetched from the VLC source tag"; exit 1 }
+          try {
+            $ErrorActionPreference = "Stop"
+            # The Windows runtime zip has no SDK. Build one: headers from the VLC 3.0.20 source tag,
+            # and an import library generated from libvlc.dll's own exports.
+            $sdk = Join-Path $root.FullName "sdk"
+            $inc = Join-Path $sdk "include\vlc"
+            $lib = Join-Path $sdk "lib"
+            New-Item -ItemType Directory -Force -Path $inc, $lib | Out-Null
+            # Explicit list from the raw file host (the GitHub API is rate-limited on shared runners).
+            $headers = @("vlc.h","libvlc.h","libvlc_events.h","libvlc_media.h","libvlc_media_discoverer.h","libvlc_media_library.h","libvlc_media_list.h","libvlc_media_list_player.h","libvlc_media_player.h","libvlc_renderer_discoverer.h","libvlc_vlm.h","libvlc_dialog.h")
+            foreach ($h in $headers) {
+              Invoke-WebRequest -Uri "https://raw.githubusercontent.com/videolan/vlc/$env:VLC_VERSION/include/vlc/$h" -OutFile (Join-Path $inc $h)
+            }
+            if (-not (Test-Path (Join-Path $inc "vlc.h"))) { Write-Error "vlc.h could not be fetched from the VLC source tag"; exit 1 }
 
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-          $vcbin = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "VC\Tools\MSVC\*\bin\Hostx64\x64" | Select-Object -First 1
-          if (-not $vcbin) { Write-Error "MSVC tools not found (vswhere)"; exit 1 }
-          $env:Path = "$vcbin;$env:Path"
-          $exports = (& dumpbin /exports (Join-Path $root.FullName "libvlc.dll")) | ForEach-Object {
-            if ($_ -match '^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)\s*$') { $Matches[1] }
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+            $vcbin = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "VC\Tools\MSVC\*\bin\Hostx64\x64" | Select-Object -First 1
+            if (-not $vcbin) { Write-Error "MSVC tools not found (vswhere)"; exit 1 }
+            $env:Path = "$vcbin;$env:Path"
+            $exports = (& dumpbin /exports (Join-Path $root.FullName "libvlc.dll")) | ForEach-Object {
+              if ($_ -match '^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)\s*$') { $Matches[1] }
+            }
+            if (-not $exports) { Write-Error "no exports read from libvlc.dll"; exit 1 }
+            $def = Join-Path $lib "libvlc.def"
+            @("LIBRARY libvlc", "EXPORTS") + $exports | Out-File -FilePath $def -Encoding ascii
+            & lib /def:$def /out:(Join-Path $lib "libvlc.lib") /machine:x64 | Out-Null
+            if (-not (Test-Path (Join-Path $lib "libvlc.lib"))) { Write-Error "libvlc.lib was not created"; exit 1 }
+          } catch {
+            Write-Host ("::error::SDK step failed: " + $_.Exception.Message)
+            Write-Host ("::error::at: " + $_.InvocationInfo.ScriptLineNumber)
+            exit 1
           }
-          if (-not $exports) { Write-Error "no exports read from libvlc.dll"; exit 1 }
-          $def = Join-Path $lib "libvlc.def"
-          @("LIBRARY libvlc", "EXPORTS") + $exports | Out-File -FilePath $def -Encoding ascii
-          & lib /def:$def /out:(Join-Path $lib "libvlc.lib") /machine:x64 | Out-Null
-          if (-not (Test-Path (Join-Path $lib "libvlc.lib"))) { Write-Error "libvlc.lib was not created"; exit 1 }
           "VLC_ROOT=$($root.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Configure

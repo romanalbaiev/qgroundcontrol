@@ -1,0 +1,111 @@
+name: BigEye-GCS Windows (libVLC)
+
+# BigEye-GCS on the libVLC video backend (branch bigeye-libvlc). Same app as bigeye-windows.yml,
+# but GStreamer is off and video goes through libVLC, the same RTSP stack VLC uses.
+# The libVLC SDK comes from the official VLC 3.0.20 Windows package.
+
+on:
+  push:
+    branches:
+      - bigeye-libvlc
+    paths-ignore:
+      - 'docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  AQT_SOURCE: 'git+https://github.com/miurahr/aqtinstall.git@8d961e61720b3c06583517fbc68d57ec0a4e9f95'
+  APP_NAME: BigEye-GCS
+  BUILD_TYPE: Release
+  VLC_VERSION: '3.0.20'
+
+jobs:
+  build:
+    name: Build BigEye-GCS x64 (libVLC)
+    runs-on: windows-2022
+    timeout-minutes: 150
+
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build Setup
+        id: build-setup
+        uses: ./.github/actions/build-setup
+        with:
+          qt-host: windows
+          qt-arch: win64_msvc2022_64
+          aqt-source: ${{ env.AQT_SOURCE }}
+          build-type: ${{ env.BUILD_TYPE }}
+
+      - name: Fetch libVLC SDK and runtime
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "vlc.zip"
+          $url = "https://get.videolan.org/vlc/$env:VLC_VERSION/win64/vlc-$env:VLC_VERSION-win64.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $dest = Join-Path $env:RUNNER_TEMP "vlc"
+          Expand-Archive -Path $zip -DestinationPath $dest -Force
+          $root = Get-ChildItem -Path $dest -Directory | Select-Object -First 1
+          if (-not $root) { Write-Error "VLC package layout unexpected"; exit 1 }
+          if (-not (Test-Path (Join-Path $root.FullName "sdk\include\vlc\vlc.h"))) { Write-Error "vlc.h not found in the VLC package"; exit 1 }
+          "VLC_ROOT=$($root.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure
+        uses: ./.github/actions/cmake-configure
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: ${{ env.BUILD_TYPE }}
+          extra-args: -DQGC_ENABLE_GST_VIDEOSTREAMING=OFF -DQGC_ENABLE_LIBVLC_VIDEOSTREAMING=ON -DLIBVLC_ROOT=${{ env.VLC_ROOT }}\sdk
+
+      - name: Build
+        uses: ./.github/actions/cmake-build
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: ${{ env.BUILD_TYPE }}
+
+      - name: Copy libVLC runtime next to the executable
+        shell: pwsh
+        run: |
+          $exeDir = Join-Path $env:RUNNER_TEMP "build\$env:BUILD_TYPE"
+          if (-not (Test-Path $exeDir)) { Write-Error "build output not found: $exeDir"; exit 1 }
+          Copy-Item -Path (Join-Path $env:VLC_ROOT "libvlc.dll") -Destination $exeDir -Force
+          Copy-Item -Path (Join-Path $env:VLC_ROOT "libvlccore.dll") -Destination $exeDir -Force
+          Copy-Item -Path (Join-Path $env:VLC_ROOT "plugins") -Destination $exeDir -Recurse -Force
+
+      - name: Create Installer
+        uses: ./.github/actions/cmake-install
+        with:
+          build-dir: ${{ runner.temp }}\build
+          build-type: ${{ env.BUILD_TYPE }}
+
+      - name: Locate installer
+        id: installer
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "${{ runner.temp }}\build" -Filter "*installer*.exe" | Select-Object -First 1
+          if (-not $exe) { Write-Error "Installer .exe not found"; exit 1 }
+          "path=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Installer: $($exe.Name) ($([math]::Round($exe.Length / 1MB)) MB)"
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: BigEye-GCS-libvlc-installer-x64
+          path: ${{ steps.installer.outputs.path }}
+          retention-days: 30
+          compression-level: 0

@@ -22,6 +22,7 @@ Rectangle {
     property int tab: 0
     readonly property var _tabs: [qsTr("Батарея, фейлсейв"), qsTr("Політ, ефективність"), qsTr("Інтерфейс"), qsTr("Камера й підвіс"), qsTr("Лінк, стабілізація")]
     readonly property var _cam: QGroundControl.corePlugin.camera
+    readonly property var _rtsp: QGroundControl.corePlugin.rtsp
     readonly property var _video: QGroundControl.settingsManager.videoSettings
 
     // A parameter of stabret.lua / stabland.lua: the value lives on the drone. Shown as read, edited
@@ -600,10 +601,20 @@ Rectangle {
                                     id: streamMa
                                     anchors.fill: parent
                                     onClicked: {
-                                        if (!root._cam || !root._video) return
-                                        root._video.rtspUrl.rawValue = index === 0 ? root._cam.streamUrl : root._cam.streamUrlAlt
-                                        root._video.videoSource.rawValue = root._video.rtspVideoSource
-                                        root._video.streamEnabled.rawValue = 1
+                                        // Through our own RTSP client, not GStreamer's rtspsrc:
+                                        // this camera drops rtspsrc from GStreamer 1.20 on. The
+                                        // client asks the camera to send, then points the pipeline
+                                        // at that UDP port.
+                                        if (!root._cam) return
+                                        const u = index === 0 ? root._cam.streamUrl : root._cam.streamUrlAlt
+                                        if (root._cam.ownRtsp && root._rtsp) {
+                                            root._rtsp.stop()
+                                            root._rtsp.start(u)
+                                        } else if (root._video) {
+                                            root._video.rtspUrl.rawValue = u
+                                            root._video.videoSource.rawValue = root._video.rtspVideoSource
+                                            root._video.streamEnabled.rawValue = 1
+                                        }
                                     }
                                 }
                             }

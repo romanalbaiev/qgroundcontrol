@@ -169,6 +169,17 @@ if(ANDROID)
     target_compile_definitions(StabKUsbVideo INTERFACE STABK_USB_VIDEO)
 
     list(APPEND _stabk_libraries StabKUsbVideo)
+
+    # DJI Goggles 2 on the tablet's USB-C (the tablet as DJI Fly's "phone"): protocol + hardware H.264 decoding
+    add_library(StabKGoggles STATIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/GogglesLink.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/GogglesLink.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/GogglesStream.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK/GogglesStream.h
+    )
+    target_include_directories(StabKGoggles PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/StabK)
+    target_link_libraries(StabKGoggles PUBLIC mediandk android log)
+    list(APPEND _stabk_libraries StabKGoggles)
 endif()
 
 set(CUSTOM_LIBRARIES ${_stabk_libraries} CACHE INTERNAL "" FORCE)

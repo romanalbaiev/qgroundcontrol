@@ -23,6 +23,11 @@ class QMediaDevices;
 
 #ifdef STABK_USB_VIDEO
 #include <QtCore/QJniObject>
+#include <memory>
+namespace StabKGoggles {
+class Stream;
+struct Picture;
+}
 struct uvc_context;
 struct uvc_device_handle;
 struct uvc_frame;
@@ -42,6 +47,9 @@ class UsbVideo : public QObject
     QML_UNCREATABLE("Created by CustomPlugin")
     Q_PROPERTY(bool        supported READ supported CONSTANT)
     Q_PROPERTY(bool        enabled   READ enabled   WRITE setEnabled NOTIFY enabledChanged)
+    /// 0: HDMI→USB capture card; 1: DJI Goggles 2 on the tablet's USB-C, as DJI Fly takes their video
+    Q_PROPERTY(int         source    READ source    WRITE setSource  NOTIFY sourceChanged)
+    Q_PROPERTY(bool        gogglesSupported READ gogglesSupported CONSTANT)
     Q_PROPERTY(bool        active    READ active    NOTIFY stateChanged)
     Q_PROPERTY(QString     status    READ status    NOTIFY stateChanged)
     Q_PROPERTY(QString     device    READ device    NOTIFY stateChanged)
@@ -69,6 +77,8 @@ public:
 
     bool supported() const;
     bool enabled() const { return _enabled; }
+    int source() const { return _source; }
+    bool gogglesSupported() const;
     bool active() const { return _active; }
     QString status() const { return _status; }
     QString device() const { return _device; }
@@ -88,6 +98,7 @@ public:
     bool processed() const;
 
     void setEnabled(bool enabled);
+    void setSource(int source);
     void setVideoSink(QVideoSink *sink);
     void setModeIndex(int index);
     void setCameraIndex(int index);
@@ -101,6 +112,7 @@ public:
 
 signals:
     void enabledChanged();
+    void sourceChanged();
     void stateChanged();
     void fpsChanged();
     void videoSinkChanged();
@@ -140,6 +152,7 @@ private:
     QPointer<QVideoSink> _sink;
     QTimer _timer;
     bool _enabled = true;
+    int _source = 0;
     bool _active = false;
     QString _status;
     QString _device;
@@ -178,5 +191,16 @@ private:
     bool _mjpeg = false;
     std::atomic<bool> _framePending { false };
     std::atomic<int> _decodeErrors { 0 };
+
+    // DJI goggles as a USB accessory (the tablet is the "phone")
+    void _tickGoggles();
+    bool _openGoggles();
+    void _closeGoggles();
+    void _onGogglesPicture(const StabKGoggles::Picture &picture);
+    std::shared_ptr<StabKGoggles::Stream> _goggles;
+    QJniObject _accessoryFile;      ///< ParcelFileDescriptor from openAccessory
+    bool _accessoryAsked = false;
+    QElapsedTimer _gogglesQuiet;    ///< since the last byte from the goggles
+    quint64 _gogglesBytes = 0;
 #endif
 };

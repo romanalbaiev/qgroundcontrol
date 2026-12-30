@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- StabK: any accessory host; the goggles' own strings are not documented, the app checks the protocol -->
+    <usb-accessory />
+</resources>

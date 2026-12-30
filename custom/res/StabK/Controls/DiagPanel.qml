@@ -53,7 +53,7 @@ Rectangle {
                                                     : Math.round(stabK.diskMinutes) + qsTr(" хв") + (stabK.diskMinutes < 30 ? qsTr(" — МАЛО") : (stabK.diskMinutes < 60 ? qsTr(" — закінчується") : "")) },
         { section: qsTr("Відео") },
         { label: qsTr("Потік"),              value: QGroundControl.videoManager.hasVideo ? qsTr("є") : qsTr("немає") },
-        { label: qsTr("USB-карта"),          value: !_usb || !_usb.supported ? qsTr("лише на Android")
+        { label: _usb && _usb.source === 1 ? qsTr("Окуляри USB") : qsTr("USB-карта"), value: !_usb || !_usb.supported ? qsTr("лише на Android")
                                                     : _usb.status + (_usb.format ? " · " + _usb.format : "") + (_usb.active ? " · " + _usb.fps.toFixed(0) + qsTr(" к/с") : "") }
     ]
     readonly property var _usb: QGroundControl.corePlugin.usbVideo

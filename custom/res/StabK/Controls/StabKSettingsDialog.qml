@@ -263,14 +263,21 @@ Rectangle {
                     spacing: 6
 
                     Section {
-                        text: qsTr("Відео з USB-карти захоплення")
+                        text: qsTr("Відео з USB")
                         visible: !!root.usbVideo && root.usbVideo.supported
                     }
                     NumRow {
                         visible: !!root.usbVideo && root.usbVideo.supported
-                        label: qsTr("Брати відео з USB-карти"); isSwitch: true
+                        label: qsTr("Брати відео з USB"); isSwitch: true
                         value: root.usbVideo && root.usbVideo.enabled ? 1 : 0
                         onChanged: (v) => root.usbVideo.enabled = v >= 0.5
+                    }
+                    ChoiceRow {
+                        visible: !!root.usbVideo && root.usbVideo.supported
+                        label: qsTr("Джерело")
+                        choices: [qsTr("Карта захоплення (HDMI)"), qsTr("Окуляри DJI (USB-C)")]
+                        current: root.usbVideo ? root.usbVideo.source : 0
+                        onPicked: (i) => root.usbVideo.source = i
                     }
                     Text {
                         visible: !!root.usbVideo && root.usbVideo.supported
@@ -280,8 +287,13 @@ Rectangle {
                               .arg(root.usbVideo.device ? " · " + root.usbVideo.device : "")
                               .arg(root.usbVideo.format ? " · " + root.usbVideo.format : "")
                     }
+                    Text {
+                        visible: !!root.usbVideo && root.usbVideo.supported && root.usbVideo.source === 1 && root.usbVideo.gogglesSupported
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
+                        text: qsTr("Кабель USB-C від окулярів DJI Goggles 2 — у планшет; карта захоплення й пульт RC Pro не потрібні. Застосунок назветься окулярам «DJI Fly» і бере їхнє відео (H.264) напряму. DJI Fly при цьому закрийте: окуляри обслуговують лише один застосунок. Якщо Android спитає, чим відкрити підключений пристрій, — оберіть StabK-GCS. Перевірено лише на імітації окулярів; на справжніх — ще ні.")
+                    }
                     RowLayout {                                  // desktop: which camera of the system is the card
-                        visible: !!root.usbVideo && root.usbVideo.supported && root.usbVideo.cameras.length > 0
+                        visible: !!root.usbVideo && root.usbVideo.supported && root.usbVideo.source === 0 && root.usbVideo.cameras.length > 0
                         Layout.fillWidth: true
                         spacing: 10
                         Text { text: qsTr("Пристрій"); color: Theme.d("#e8e8e8"); font.pixelSize: 15 }
@@ -293,7 +305,7 @@ Rectangle {
                         }
                     }
                     RowLayout {
-                        visible: !!root.usbVideo && root.usbVideo.supported
+                        visible: !!root.usbVideo && root.usbVideo.supported && root.usbVideo.source === 0
                         Layout.fillWidth: true
                         spacing: 10
                         Text { text: qsTr("Режим карти"); color: Theme.d("#e8e8e8"); font.pixelSize: 15 }
@@ -305,7 +317,7 @@ Rectangle {
                         }
                     }
                     Text {
-                        visible: !!root.usbVideo && root.usbVideo.supported
+                        visible: !!root.usbVideo && root.usbVideo.supported && root.usbVideo.source === 0
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.d("#c9ced3"); font.pixelSize: 13
                         text: qsTr("Список — те, що віддає сама карта (з'являється, коли вона підключена). «Автоматично» бере найбільший розмір із плавною частотою (від 25 к/с) — 1080p, якщо карта його дає; без стиснення (YUYV) має перевагу над MJPEG. Чіткішим за вихід окулярів відео не стане.") + (root.usbVideo && root.usbVideo.cameras.length > 0 ? qsTr(" На ноутбуці карту не можна одночасно відкрити тут і у Video Source QGC або іншій програмі (OBS, Камера).") : "")
                     }

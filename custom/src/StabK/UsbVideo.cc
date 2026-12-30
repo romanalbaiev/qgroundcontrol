@@ -24,6 +24,8 @@
 #include <libusb.h>
 #include <libuvc/libuvc.h>
 
+#include "GogglesStream.h"
+
 #include <cstring>
 #endif
 
@@ -116,6 +118,45 @@ void requestPermission(const QJniObject &manager, const QJniObject &device)
                              device.object(), pending.object());
 }
 
+QJniObject findAccessory(const QJniObject &manager)
+{
+    const QJniObject list = manager.callObjectMethod("getAccessoryList", "()[Landroid/hardware/usb/UsbAccessory;");
+    if (!list.isValid()) {
+        return {};
+    }
+    QJniEnvironment env;
+    const auto items = list.object<jobjectArray>();
+    if (env->GetArrayLength(items) < 1) {
+        return {};
+    }
+    return QJniObject::fromLocalRef(env->GetObjectArrayElement(items, 0));
+}
+
+QString accessoryName(const QJniObject &accessory)
+{
+    const QString maker = accessory.callObjectMethod("getManufacturer", "()Ljava/lang/String;").toString();
+    const QString model = accessory.callObjectMethod("getModel", "()Ljava/lang/String;").toString();
+    return QStringList { maker, model }.join(QLatin1Char(' ')).trimmed();
+}
+
+void requestAccessoryPermission(const QJniObject &manager, const QJniObject &accessory)
+{
+    const QJniObject context = QNativeInterface::QAndroidApplication::context();
+    QJniObject intent("android/content/Intent", "(Ljava/lang/String;)V",
+                      QJniObject::fromString(QStringLiteral("org.stabk.gcs.USB_GOGGLES_PERMISSION")).object<jstring>());
+    const QJniObject package = context.callObjectMethod("getPackageName", "()Ljava/lang/String;");
+    (void) intent.callObjectMethod("setPackage", "(Ljava/lang/String;)Landroid/content/Intent;", package.object<jstring>());
+    const QJniObject pending = QJniObject::callStaticObjectMethod(
+        "android/app/PendingIntent", "getBroadcast",
+        "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;",
+        context.object(), jint(1), intent.object(), kFlagMutable);
+    if (!pending.isValid()) {
+        return;
+    }
+    manager.callMethod<void>("requestPermission", "(Landroid/hardware/usb/UsbAccessory;Landroid/app/PendingIntent;)V",
+                             accessory.object(), pending.object());
+}
+
 } // namespace
 #endif
 
@@ -131,6 +172,7 @@ UsbVideo::UsbVideo(QObject *parent)
     QSettings settings;
     settings.beginGroup(kGroup);
     _enabled = settings.value("enabled", true).toBool();
+    _source = std::clamp(settings.value("source", 0).toInt(), 0, 1);
     _modeKey = settings.value("mode").toString();
     _brightness = std::clamp(settings.value("brightness", 0).toInt(), -50, 50);
     _contrast = std::clamp(settings.value("contrast", 100).toInt(), 50, 200);
@@ -141,7 +183,7 @@ UsbVideo::UsbVideo(QObject *parent)
     settings.endGroup();
 
     _cameraId = settings.value("camera").toString();
-    _status = supported() ? tr("шукаю карту") : tr("лише на Android");
+    _status = !supported() ? tr("лише на Android") : (_source == 1 ? tr("шукаю окуляри") : tr("шукаю карту"));
 #ifdef STABK_DESKTOP_CAMERA
     _mediaDevices = new QMediaDevices(this);
     _session = new QMediaCaptureSession(this);
@@ -169,6 +211,7 @@ UsbVideo::UsbVideo(QObject *parent)
 UsbVideo::~UsbVideo()
 {
 #ifdef STABK_USB_VIDEO
+    _closeGoggles();
     _close();
 #endif
 #ifdef STABK_DESKTOP_CAMERA
@@ -185,6 +228,46 @@ bool UsbVideo::supported() const
 #endif
 }
 
+bool UsbVideo::gogglesSupported() const
+{
+#ifdef STABK_USB_VIDEO
+    return true;
+#else
+    return false;
+#endif
+}
+
+void UsbVideo::setSource(int source)
+{
+    source = std::clamp(source, 0, 1);
+    if (source == _source) {
+        return;
+    }
+    _source = source;
+    QSettings settings;
+    settings.beginGroup(kGroup);
+    settings.setValue("source", _source);
+    settings.endGroup();
+#ifdef STABK_USB_VIDEO
+    _closeGoggles();
+    _close();
+    _permissionAsked = false;
+    _accessoryAsked = false;
+#endif
+#ifdef STABK_DESKTOP_CAMERA
+    _closeCamera();
+    _sinceFail.invalidate();
+#endif
+    if (!_device.isEmpty() || !_format.isEmpty()) {
+        _device.clear();
+        _format.clear();
+    }
+    _setState(false, _source == 1 ? tr("шукаю окуляри") : tr("шукаю карту"));
+    emit sourceChanged();
+    emit stateChanged();
+    QTimer::singleShot(0, this, &UsbVideo::_tick);
+}
+
 void UsbVideo::setEnabled(bool enabled)
 {
     if (enabled == _enabled) {
@@ -198,6 +281,7 @@ void UsbVideo::setEnabled(bool enabled)
     emit enabledChanged();
 #ifdef STABK_USB_VIDEO
     if (!_enabled) {
+        _closeGoggles();
         _close();
         _setState(false, tr("вимкнено"));
     }
@@ -433,6 +517,10 @@ void UsbVideo::_tick()
     if (!_enabled) {
         return;
     }
+    if (_source == 1) {
+        _tickGoggles();
+        return;
+    }
     if (_streaming) {
         if (_sinceFrame.isValid() && _sinceFrame.elapsed() > kFrameTimeoutMs) {
             // Unplugged, goggles switched off or the card stalled: start over
@@ -447,6 +535,10 @@ void UsbVideo::_tick()
 
 #ifdef STABK_DESKTOP_CAMERA
     if (!_enabled) {
+        return;
+    }
+    if (_source == 1) {
+        _setState(false, tr("окуляри DJI по USB — лише на Android-планшеті"));
         return;
     }
     if (_camera) {
@@ -867,6 +959,210 @@ void UsbVideo::_onFrame(const uvc_frame *frame)
         _framePending = false;
         if (_streaming) {
             _deliver(videoFrame);
+        }
+    }, Qt::QueuedConnection);
+}
+
+// ---- DJI goggles as a USB accessory ----------------------------------------------------------------
+// The goggles are the USB host and switch the tablet into accessory mode; our app then takes the role
+// of DJI Fly (StabKGoggles::Link) and receives their live H.264, decoded by the tablet's hardware.
+
+bool UsbVideo::_openGoggles()
+{
+    const QJniObject manager = usbManager();
+    if (!manager.isValid()) {
+        _setState(false, tr("USB недоступний"));
+        return false;
+    }
+    const QJniObject accessory = findAccessory(manager);
+    if (!accessory.isValid()) {
+        _accessoryAsked = false;
+        if (!_device.isEmpty() || !_format.isEmpty()) {
+            _device.clear();
+            _format.clear();
+            emit stateChanged();
+        }
+        _setState(false, tr("окуляри не підключено: кабель USB-C від окулярів до планшета, DJI Fly закрити"));
+        return false;
+    }
+    const QString name = accessoryName(accessory);
+    if (name != _device) {
+        _device = name;
+        emit stateChanged();
+    }
+    const bool permitted = manager.callMethod<jboolean>("hasPermission", "(Landroid/hardware/usb/UsbAccessory;)Z", accessory.object());
+    if (!permitted) {
+        if (!_accessoryAsked) {
+            _accessoryAsked = true;
+            requestAccessoryPermission(manager, accessory);
+        }
+        _setState(false, tr("дозвольте доступ до окулярів (або від'єднайте й під'єднайте кабель)"));
+        return false;
+    }
+    QJniObject file = manager.callObjectMethod("openAccessory",
+                                               "(Landroid/hardware/usb/UsbAccessory;)Landroid/os/ParcelFileDescriptor;",
+                                               accessory.object());
+    if (!file.isValid()) {
+        _setState(false, tr("окуляри не відкриваються: їх тримає інший застосунок (DJI Fly?) — закрийте його й перепідключіть кабель"));
+        return false;
+    }
+    const jint fd = file.callMethod<jint>("getFd");
+    _goggles = fd >= 0 ? StabKGoggles::Stream::start(fd) : nullptr;
+    if (!_goggles) {
+        file.callMethod<void>("close");
+        _setState(false, tr("окуляри не відкриваються"));
+        return false;
+    }
+    _accessoryFile = file;
+    _goggles->setPictureHandler([this](const StabKGoggles::Picture &picture) { _onGogglesPicture(picture); });
+    _gogglesBytes = 0;
+    _gogglesQuiet.restart();
+    qCInfo(UsbVideoLog) << "goggles opened:" << name;
+    _setState(false, tr("окуляри відкрито, реєструюсь як DJI Fly"));
+    return true;
+}
+
+void UsbVideo::_closeGoggles()
+{
+    if (_goggles) {
+        _goggles->stop(); // no more pictures to this object after this
+        _goggles.reset();
+    }
+    if (_accessoryFile.isValid()) {
+        _accessoryFile.callMethod<void>("close");
+        _accessoryFile = QJniObject();
+    }
+    _sinceFrame.invalidate();
+    if (_fps != 0) {
+        _fps = 0;
+        emit fpsChanged();
+    }
+}
+
+void UsbVideo::_tickGoggles()
+{
+    if (!_goggles) {
+        (void) _openGoggles();
+        return;
+    }
+    _goggles->tick();
+    const StabKGoggles::Link &link = _goggles->link();
+    const quint64 bytes = _goggles->bytesIn();
+    if (bytes != _gogglesBytes) {
+        _gogglesBytes = bytes;
+        _gogglesQuiet.restart();
+    }
+    if (_goggles->failed()) {
+        const QString error = QString::fromStdString(_goggles->error());
+        qCWarning(UsbVideoLog) << "goggles link ended:" << error;
+        _closeGoggles();
+        _setState(false, tr("окуляри від'єднано (%1)").arg(error));
+        return;
+    }
+    if (_gogglesQuiet.elapsed() > 10000) {
+        // A new session: the goggles talk again after the accessory is reopened
+        qCWarning(UsbVideoLog) << "goggles silent for 10 s, reopening";
+        _closeGoggles();
+        _setState(false, tr("окуляри мовчать 10 с, перепідключаю"));
+        return;
+    }
+
+    QStringList parts;
+    if (_goggles->width() > 0) {
+        parts << QStringLiteral("%1×%2 · H.264").arg(_goggles->width()).arg(_goggles->height());
+    }
+    if (link.linkQuality >= 0) {
+        parts << tr("сигнал %1%").arg(int(link.linkQuality));
+    }
+    if (link.gogglesBattery >= 0) {
+        parts << tr("АКБ окулярів %1%").arg(int(link.gogglesBattery));
+    }
+    const QString format = parts.join(QStringLiteral(" · "));
+    const QString products = QString::fromStdString(link.products());
+    QString device = _accessoryFile.isValid() ? _device.section(QStringLiteral(" ("), 0, 0) : _device;
+    if (!products.isEmpty()) {
+        device += QStringLiteral(" (%1)").arg(products);
+    }
+    if (format != _format || device != _device) {
+        _format = format;
+        _device = device;
+        emit stateChanged();
+    }
+
+    if (_sinceFrame.isValid() && _sinceFrame.elapsed() < kFrameTimeoutMs) {
+        return; // _deliver keeps the state "video"
+    }
+    QString status;
+    if (_goggles->hevc()) {
+        status = tr("окуляри шлють H.265 — цей формат ще не підтримано");
+    } else if (link.videoBytes > 0 && _goggles->pictures() == 0 && !_goggles->error().empty()) {
+        status = tr("відео йде, але не декодується: %1").arg(QString::fromStdString(_goggles->error()));
+    } else if (link.videoBytes > 0) {
+        status = tr("приймаю відео з окулярів, чекаю першого кадру");
+    } else if (link.heartbeats > 0) {
+        status = tr("окуляри прийняли застосунок як DJI Fly; відео ще нема — дрон увімкнено й зв'язано з окулярами?");
+    } else if (bytes > 0) {
+        status = tr("окуляри відповідають, реєструюсь як DJI Fly");
+    } else {
+        status = tr("окуляри відкрито, чекаю від них даних");
+    }
+    _setState(false, status);
+}
+
+// An image-reader thread. A picture still waiting for the GUI thread means the screen is behind: drop this one.
+void UsbVideo::_onGogglesPicture(const StabKGoggles::Picture &p)
+{
+    if (_framePending.load() || !p.y || !p.u || !p.v) {
+        return;
+    }
+    const int w = p.width & ~1;
+    const int h = p.height & ~1;
+    if (w <= 0 || h <= 0) {
+        return;
+    }
+    const bool nv12 = p.uvPixelStride == 2 && p.v == p.u + 1;
+    const bool nv21 = p.uvPixelStride == 2 && p.u == p.v + 1;
+    const auto pixelFormat = nv12 ? QVideoFrameFormat::Format_NV12
+                           : nv21 ? QVideoFrameFormat::Format_NV21
+                                  : QVideoFrameFormat::Format_YUV420P;
+    QVideoFrame frame(QVideoFrameFormat(QSize(w, h), pixelFormat));
+    if (!frame.map(QVideoFrame::WriteOnly)) {
+        return;
+    }
+    for (int y = 0; y < h; ++y) {
+        std::memcpy(frame.bits(0) + y * frame.bytesPerLine(0), p.y + qsizetype(y) * p.yStride, size_t(w));
+    }
+    const int ch = h / 2;
+    const int cw = w / 2;
+    if (nv12 || nv21) {
+        const uint8_t *uv = nv12 ? p.u : p.v;
+        for (int y = 0; y < ch; ++y) {
+            std::memcpy(frame.bits(1) + y * frame.bytesPerLine(1), uv + qsizetype(y) * p.uvStride, size_t(w));
+        }
+    } else {
+        const uint8_t *src[2] = { p.u, p.v };
+        for (int plane = 0; plane < 2; ++plane) {
+            uchar *dst = frame.bits(plane + 1);
+            const int dstStride = frame.bytesPerLine(plane + 1);
+            for (int y = 0; y < ch; ++y) {
+                const uint8_t *row = src[plane] + qsizetype(y) * p.uvStride;
+                if (p.uvPixelStride == 1) {
+                    std::memcpy(dst + y * dstStride, row, size_t(cw));
+                } else {
+                    for (int x = 0; x < cw; ++x) {
+                        dst[y * dstStride + x] = row[x * p.uvPixelStride];
+                    }
+                }
+            }
+        }
+    }
+    frame.unmap();
+
+    _framePending = true;
+    QMetaObject::invokeMethod(this, [this, frame]() {
+        _framePending = false;
+        if (_goggles && _source == 1) {
+            _deliver(frame);
         }
     }, Qt::QueuedConnection);
 }

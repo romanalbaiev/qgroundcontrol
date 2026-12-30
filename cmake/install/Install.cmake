@@ -208,6 +208,19 @@ elseif(LINUX)
 # ----------------------------------------------------------------------------
 elseif(WIN32)
     # Pass variables to Windows installer creation script
+    # libVLC video backend: the runtime (libvlc.dll, libvlccore.dll, plugins/) sits one level above the SDK root.
+    if(QGC_ENABLE_LIBVLC_VIDEOSTREAMING AND LIBVLC_ROOT)
+        get_filename_component(_qgc_vlc_runtime "${LIBVLC_ROOT}" DIRECTORY)
+        foreach(_qgc_vlc_dll IN ITEMS libvlc.dll libvlccore.dll)
+            if(NOT EXISTS "${_qgc_vlc_runtime}/${_qgc_vlc_dll}")
+                message(FATAL_ERROR "QGC: libVLC runtime missing: ${_qgc_vlc_runtime}/${_qgc_vlc_dll}")
+            endif()
+        endforeach()
+        install(FILES "${_qgc_vlc_runtime}/libvlc.dll" "${_qgc_vlc_runtime}/libvlccore.dll"
+            DESTINATION "${CMAKE_INSTALL_BINDIR}")
+        install(DIRECTORY "${_qgc_vlc_runtime}/plugins"
+            DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    endif()
     if(CMAKE_CROSSCOMPILING)
         set(_win_installer_out "${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}-installer-${CMAKE_HOST_SYSTEM_PROCESSOR}-${CMAKE_SYSTEM_PROCESSOR}.exe")
     else()

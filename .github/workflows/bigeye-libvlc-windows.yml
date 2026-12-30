@@ -57,7 +57,8 @@ jobs:
         run: |
           $zip = Join-Path $env:RUNNER_TEMP "vlc.zip"
           $url = "https://get.videolan.org/vlc/$env:VLC_VERSION/win64/vlc-$env:VLC_VERSION-win64.zip"
-          Invoke-WebRequest -Uri $url -OutFile $zip
+          curl.exe --fail --location --retry 5 --retry-delay 5 --retry-all-errors -o $zip $url
+          if ($LASTEXITCODE -ne 0) { Write-Error "VLC download failed"; exit 1 }
           $dest = Join-Path $env:RUNNER_TEMP "vlc"
           Expand-Archive -Path $zip -DestinationPath $dest -Force
           $root = Get-ChildItem -Path $dest -Directory | Select-Object -First 1
@@ -73,7 +74,8 @@ jobs:
             # Explicit list from the raw file host (the GitHub API is rate-limited on shared runners).
             $headers = @("vlc.h","libvlc.h","libvlc_events.h","libvlc_media.h","libvlc_media_discoverer.h","libvlc_media_library.h","libvlc_media_list.h","libvlc_media_list_player.h","libvlc_media_player.h","libvlc_renderer_discoverer.h","libvlc_vlm.h","libvlc_dialog.h")
             foreach ($h in $headers) {
-              Invoke-WebRequest -Uri "https://raw.githubusercontent.com/videolan/vlc/$env:VLC_VERSION/include/vlc/$h" -OutFile (Join-Path $inc $h)
+              curl.exe --fail --location --retry 5 --retry-delay 5 --retry-all-errors -o (Join-Path $inc $h) "https://raw.githubusercontent.com/videolan/vlc/$env:VLC_VERSION/include/vlc/$h"
+            if ($LASTEXITCODE -ne 0) { throw "download failed: $h" }
             }
             if (-not (Test-Path (Join-Path $inc "vlc.h"))) { Write-Error "vlc.h could not be fetched from the VLC source tag"; exit 1 }
 

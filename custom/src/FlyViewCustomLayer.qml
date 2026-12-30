@@ -289,9 +289,20 @@ Item {
             if (!video) {
                 return
             }
-            video.udpPort.rawValue = rtpPort
-            video.videoSource.rawValue = caps.indexOf("H265") >= 0 ? video.udp265VideoSource
-                                                                   : video.udp264VideoSource
+            // The whole display chain, traced in VideoManager.cc / VideoSettings.cc (30.12.2026):
+            //  - the UDP source reads udpUrl ("0.0.0.0:port"), NOT a udpPort fact (there is none);
+            //  - streamConfigured() needs udpUrl non-empty; hasVideo = streamEnabled && configured;
+            //  - the pipeline restarts on a rawValueChanged of videoSource / udpUrl, not of
+            //    streamEnabled. So enable the display first, set the address, then force a
+            //    videoSource change (disabled -> target) so the restart fires with everything set.
+            video.streamEnabled.rawValue = 1
+            video.udpUrl.rawValue = "0.0.0.0:" + rtpPort
+            const target = caps.indexOf("H265") >= 0 ? video.udp265VideoSource
+                                                      : video.udp264VideoSource
+            if (video.videoSource.rawValue === target) {
+                video.videoSource.rawValue = video.disabledVideoSource
+            }
+            video.videoSource.rawValue = target
             toast.show(qsTr("Відео пішло на порт %1").arg(rtpPort))
         }
         function onFailed(reason) {

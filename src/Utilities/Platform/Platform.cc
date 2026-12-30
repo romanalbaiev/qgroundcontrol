@@ -195,10 +195,6 @@ std::optional<int> Platform::initialize(int argc, char* argv[],
         // explicit before the scene graph is initialized; the default path remains Qt's D3D11 backend.
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D12);
     }
-    // Hardware Qt Quick rendering freezes the UI on the target laptop (Intel Iris Xe); software RHI is the mode that works.
-    if (!qEnvironmentVariableIsSet("QT_QUICK_BACKEND")) {
-        (void) qputenv("QT_QUICK_BACKEND", "software");
-    }
     setWindowsErrorModes(args.quietWindowsAsserts);
 #endif
 

@@ -6,6 +6,7 @@
 #include <QtCore/QSize>
 #include <QtCore/QString>
 #include <QtCore/QVector>
+#include <QtGui/QImage>
 
 #include "VideoReceiver.h"
 
@@ -61,4 +62,8 @@ private:
     unsigned _pitch = 0;
     QSize _lastSize;
     std::atomic<int> _frames{0};
+
+    QMutex _pendingMutex;
+    QImage _pendingFrame;
+    bool _framePosted = false;
 };

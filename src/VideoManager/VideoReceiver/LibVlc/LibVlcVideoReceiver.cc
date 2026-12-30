@@ -90,6 +90,12 @@ void LibVlcVideoReceiver::start(uint32_t timeout)
         emit onStartComplete(STATUS_INVALID_URL);
         return;
     }
+    // Low latency: libVLC buffers about 1 s of network input by default before showing anything.
+    libvlc_media_add_option(media, ":network-caching=150");
+    libvlc_media_add_option(media, ":clock-jitter=0");
+    libvlc_media_add_option(media, ":clock-synchro=0");
+    libvlc_media_add_option(media, ":avcodec-hw=any");
+
     _player = libvlc_media_player_new_from_media(media);
     libvlc_media_release(media);
     if (!_player) {
@@ -287,12 +293,28 @@ void LibVlcVideoReceiver::onVlcEvent(const struct libvlc_event_t *event, void *o
 
 void LibVlcVideoReceiver::_deliverFrame(const QImage &frame)
 {
-    // Back to the GUI thread, where the video sink lives.
+    // Only the newest frame goes to the GUI thread. If the previous one has not been shown yet it
+    // is replaced, not queued behind: a queue of stale frames is what turns into growing latency.
+    {
+        QMutexLocker lock(&_pendingMutex);
+        _pendingFrame = frame;
+        if (_framePosted) {
+            return;
+        }
+        _framePosted = true;
+    }
     QMetaObject::invokeMethod(
         this,
-        [this, frame]() {
-            if (_videoSink) {
-                _videoSink->setVideoFrame(QVideoFrame(frame));
+        [this]() {
+            QImage latest;
+            {
+                QMutexLocker lock(&_pendingMutex);
+                latest = std::move(_pendingFrame);
+                _pendingFrame = QImage();
+                _framePosted = false;
+            }
+            if (_videoSink && !latest.isNull()) {
+                _videoSink->setVideoFrame(QVideoFrame(latest));
             }
         },
         Qt::QueuedConnection);

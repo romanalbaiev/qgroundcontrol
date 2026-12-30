@@ -90,8 +90,8 @@ jobs:
             $def = Join-Path $lib "libvlc.def"
             @("LIBRARY libvlc", "EXPORTS") + $exports | Out-File -FilePath $def -Encoding ascii
             $libOut = Join-Path $lib "libvlc.lib"
-  & lib "/def:$def" "/out:$libOut" /machine:x64
-  if ($LASTEXITCODE -ne 0) { throw "lib.exe failed with exit code $LASTEXITCODE" }
+            & lib "/def:$def" "/out:$libOut" /machine:x64
+            if ($LASTEXITCODE -ne 0) { throw "lib.exe failed with exit code $LASTEXITCODE" }
             if (-not (Test-Path (Join-Path $lib "libvlc.lib"))) { Write-Error "libvlc.lib was not created"; exit 1 }
           } catch {
             Write-Host ("::error::SDK step failed: " + $_.Exception.Message)

@@ -23,6 +23,7 @@
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
 #include "UnitsSettings.h"
+#include "VideoSettings.h"
 
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QFile>
@@ -136,6 +137,20 @@ void CustomPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaD
         // Stream requests are made by GcsOptions, per link (not over ELRS)
         metaData.setRawDefaultValue(false);
         userVisible = false;
+    }
+    if (settingsGroup == VideoSettings::settingsGroup) {
+        // Topotek camera video, as measured on the target PC (30.12.2026, glass-to-glass):
+        // GStreamer + Low Latency Mode + software decoder ~95 ms, the maker's TOPOTEK V41 ~130 ms;
+        // the hardware d3d11h264dec added ~95 ms and the default jitter buffer/clock sync ~80 ms.
+        if (metaData.name() == VideoSettings::videoSourceName) {
+            metaData.setRawDefaultValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
+        } else if (metaData.name() == VideoSettings::rtspUrlName) {
+            metaData.setRawDefaultValue(QStringLiteral("rtsp://192.168.144.108:554/stream=0"));
+        } else if (metaData.name() == VideoSettings::lowLatencyModeName) {
+            metaData.setRawDefaultValue(true);
+        } else if (metaData.name() == VideoSettings::forceVideoDecoderName) {
+            metaData.setRawDefaultValue(1);     // 1 = "Force software decoder" (Video.SettingsGroup.json)
+        }
     }
     if (settingsGroup == UnitsSettings::settingsGroup) {
         // GUI requirements: speed in m/s, distances and altitude in metres

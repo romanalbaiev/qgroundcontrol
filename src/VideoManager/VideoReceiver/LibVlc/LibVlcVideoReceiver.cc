@@ -10,6 +10,11 @@
 
 #include <cstring>
 
+// The libVLC headers use POSIX ssize_t, which MSVC does not define.
+#ifdef _MSC_VER
+#include <BaseTsd.h>
+typedef SSIZE_T ssize_t;
+#endif
 #include <vlc/vlc.h>
 
 QGC_LOGGING_CATEGORY(LibVlcVideoReceiverLog, "VideoReceiver.LibVlc")

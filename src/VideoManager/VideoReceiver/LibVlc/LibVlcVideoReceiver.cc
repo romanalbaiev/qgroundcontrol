@@ -75,7 +75,17 @@ void LibVlcVideoReceiver::start(uint32_t timeout)
         return;
     }
 
-    libvlc_media_t *media = libvlc_media_new_location(vlc, _uri.toUtf8().constData());
+    // libVLC 3.0.20 cannot open this camera's RTSP URL with a trailing slash ("stream=0/"):
+    // checked in VLC on the target PC, 30.12.2026 - "stream=0" plays, "stream=0/" fails to open.
+    QString uri = _uri;
+    if (uri.startsWith(QLatin1String("rtsp://"), Qt::CaseInsensitive)) {
+        while (uri.endsWith(QLatin1Char('/'))) {
+            uri.chop(1);
+        }
+    }
+    qCDebug(LibVlcVideoReceiverLog) << "opening" << uri;
+
+    libvlc_media_t *media = libvlc_media_new_location(vlc, uri.toUtf8().constData());
     if (!media) {
         emit onStartComplete(STATUS_INVALID_URL);
         return;

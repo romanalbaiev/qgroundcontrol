@@ -33,7 +33,6 @@ Item {
     property var  _cam:       QGroundControl.corePlugin.camera
     property var  _media:     QGroundControl.corePlugin.media
     property var  _rtsp:      QGroundControl.corePlugin.rtsp
-    property bool _videoOn:   false
     // Elements switched off in settings («Елементи екрана»)
     function shown(key) { return !_ui || _ui.hiddenItems.indexOf(key) < 0 }
     // A reading whose own message is overdue is dimmed (FlightHealth.staleItems)
@@ -255,49 +254,11 @@ Item {
         Timer { id: toastTimer; interval: 10000; onTriggered: toast.text = "" }
         function show(t, lvl) { if (t) { text = t; level = lvl === undefined ? 0 : lvl; toastTimer.interval = 10000; toastTimer.restart() } }
     }
-    // Start the camera's stream only once the camera itself answers, and stop it when it goes
-    // quiet. Without this QGroundControl retries RTSP about once a second against a camera that
-    // is not there; GStreamer fails each time and the retries alone can stall the interface.
-    Connections {
-        target: _root._cam
-        function onChanged() {
-            if (!_root._cam || !_root._cam.autoVideo) {
-                return
-            }
-            const video = QGroundControl.settingsManager.videoSettings
-            if (!video) {
-                return
-            }
-            const wanted = _root._cam.streamUrl
-            if (_root._cam.online) {
-                if (!_root._videoOn) {
-                    _root._videoOn = true
-                    if (_root._cam.ownRtsp && _root._rtsp) {
-                        // Hold the RTSP conversation ourselves and let the pipeline take the
-                        // plain UDP stream that comes out of it. The newer GStreamer's own
-                        // rtspsrc is what this camera refuses.
-                        _root._rtsp.start(wanted)
-                        toast.show(qsTr("Камера озвалася — домовляюся про відео"))
-                    } else {
-                        video.rtspUrl.rawValue = wanted
-                        video.videoSource.rawValue = video.rtspVideoSource
-                        toast.show(qsTr("Камера озвалася — вмикаю відео"))
-                    }
-                }
-            } else if (_root._videoOn) {
-                _root._videoOn = false
-                if (_root._rtsp) {
-                    _root._rtsp.stop()
-                }
-                video.videoSource.rawValue = video.disabledVideoSource
-                toast.show(qsTr("Камера мовчить — відео вимкнено, щоб не навантажувати застосунок"), 1)
-            }
-        }
-    }
-
-    // Keep trying rather than relying on one signal: if the camera is up, our client is meant
-    // to be used, and it is sitting idle or has failed, start it again. A single missed
-    // onChanged used to mean no video at all and no sign of why (29.12.2026).
+    // One owner for video: this timer. The stream does not depend on gimbal telemetry (proved
+    // on hardware, 29-30.12.2026), so it is not tied to the camera being 'online' - an earlier
+    // handler stopped video the moment telemetry stuttered and fought this timer. If the own-
+    // RTSP client is chosen and sitting idle or failed, (re)start it; RtspLink's own keep-alive
+    // holds the session once it plays, and onPlaying below hands the port to the pipeline.
     Timer {
         interval: 2000
         running: true

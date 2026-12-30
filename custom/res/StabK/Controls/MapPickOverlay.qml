@@ -5,7 +5,7 @@ Item {
     id: root
     property real   s: 1
     property var    mapControl
-    property string mode: ""          // "" | "takeoff" | "drone"
+    property string mode: ""          // "" | "takeoff" | "drone" | "mark"
     property rect   mapRect: Qt.rect(0, 0, 0, 0)
     signal picked(string mode, var coordinate)
 
@@ -47,6 +47,7 @@ Item {
             id: hint; anchors.centerIn: parent
             color: Theme.c("#ffffff"); font.pixelSize: 22 * root.s; font.bold: true
             text: root.mode === "takeoff" ? qsTr("Торкніться мапи: точка зльоту · Esc — скасувати")
+                : root.mode === "mark"    ? qsTr("Торкніться мапи: нова мітка · Esc — скасувати")
                                           : qsTr("Торкніться мапи там, де зараз дрон · Esc — скасувати")
         }
         MouseArea { anchors.fill: parent; onClicked: root.mode = "" }

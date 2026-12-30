@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QGroundControl
 
 import "StabKStyle.js" as Style
 
@@ -15,6 +16,7 @@ Rectangle {
     signal openSettings()
     signal pickTakeoff()
     signal pickDrone()
+    signal openMarks()
 
     readonly property bool _link: stabK && stabK.connected
     readonly property real _qmin: {
@@ -173,6 +175,15 @@ Rectangle {
                                 ? qsTr("GPS → «Дрон тут» (узгоджено %1 с)").arg(root.stabK.gpsOkSeconds)
                                 : qsTr("GPS → «Дрон тут» недоступно")
             onActivated:        root.stabK.useGpsAsPosition()
+        }
+
+        HoldButton {    // the pilot's own points on the map and the video (Roman 30.12)
+            Layout.fillWidth:   true
+            visible:            !root.collapsed
+            holdRequired:       false
+            text:               QGroundControl.corePlugin.marks && QGroundControl.corePlugin.marks.count > 0
+                                ? qsTr("Мітки (%1)").arg(QGroundControl.corePlugin.marks.count) : qsTr("Мітки")
+            onActivated:        root.openMarks()
         }
 
         HoldButton {

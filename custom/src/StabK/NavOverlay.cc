@@ -1,4 +1,5 @@
 #include "NavOverlay.h"
+#include "MarkBook.h"
 
 #include "MAVLinkProtocol.h"
 #include "MissionManager.h"
@@ -406,6 +407,15 @@ void NavOverlay::_recompute()
             m[QStringLiteral("label")] = QString::number(item->sequenceNumber());
             m[QStringLiteral("current")] = item->isCurrentItem();
             pts.append(m);
+        }
+        if (_marks) {
+            for (const QVariant &v : _marks->marks()) {
+                const QVariantMap mk = v.toMap();
+                QVariantMap m = project(mk.value("lat").toDouble(), mk.value("lon").toDouble(), 0);
+                m[QStringLiteral("kind")] = QStringLiteral("mark");
+                m[QStringLiteral("label")] = mk.value("name").toString();
+                pts.append(m);
+            }
         }
     }
     _points = pts;

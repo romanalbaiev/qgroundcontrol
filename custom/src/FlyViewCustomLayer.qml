@@ -148,6 +148,7 @@ Item {
         onOpenSettings:     settings.visible = true
         onPickTakeoff:      mapPick.mode = "takeoff"
         onPickDrone:        mapPick.mode = "drone"
+        onOpenMarks:        marksDialog.visible = true
     }
 
     // With the Stab-K panel switched off, its settings stay reachable through this small button
@@ -402,6 +403,10 @@ Item {
                 _root._nav.setTakeoffPoint(coord.latitude, coord.longitude)
             } else if (mode === "drone") {
                 _root._stabK.setDronePosition(coord.latitude, coord.longitude)
+            } else if (mode === "mark") {
+                const i = QGroundControl.corePlugin.marks.add(coord.latitude, coord.longitude, "")
+                marksDialog.visible = true
+                if (i >= 0) toast.show(qsTr("Мітку %1 додано").arg(QGroundControl.corePlugin.marks.marks[i].name), 0)
             }
         }
     }
@@ -417,6 +422,7 @@ Item {
         ui:             _root._ui
         onClosed:       visible = false
         onOpenBatteries: { visible = false; batteryDialog.visible = true }
+        onOpenMarks:    { visible = false; marksDialog.visible = true }
         onOpenCompassCal: { visible = false; compassCal.visible = true }
     }
 
@@ -428,6 +434,21 @@ Item {
         health:         _root._health
         vehicle:        _root._vehicle
         onClosed:       visible = false
+    }
+
+    MarksMapLayer {
+        mapControl:     _root.mapControl
+        book:           QGroundControl.corePlugin.marks
+    }
+
+    MarksDialog {
+        id:             marksDialog
+        anchors.fill:   parent
+        visible:        false
+        book:           QGroundControl.corePlugin.marks
+        vehicle:        _root._vehicle
+        onClosed:       visible = false
+        onPickOnMap:    { visible = false; mapPick.mode = "mark" }
     }
 
     BatteryDialog {

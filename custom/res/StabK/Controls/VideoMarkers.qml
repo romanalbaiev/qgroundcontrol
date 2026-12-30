@@ -1,6 +1,6 @@
 import QtQuick
 
-// «ДІМ» and route waypoints drawn over the video. Points outside the frame are shown as arrows at the edge.
+// «ДІМ», route waypoints and the pilot's own marks drawn over the video. Points outside the frame are shown as arrows at the edge.
 Item {
     id: root
     property real s: 1
@@ -14,21 +14,28 @@ Item {
         model: root.nav ? root.nav.points : []
         Item {
             readonly property bool home: modelData.kind === "home"
-            readonly property color col: home ? "#f4c430" : (modelData.current ? "#ff8a3d" : "#4cc3ff")
+            readonly property bool mark: modelData.kind === "mark"
+            readonly property color col: home ? "#f4c430" : (mark ? "#ff5ce1" : (modelData.current ? "#ff8a3d" : "#4cc3ff"))
             x: (modelData.inFrame ? modelData.x : modelData.edgeX) * root.width
             y: modelData.inFrame ? modelData.y * root.height
                                  : Math.max(root.topLimit + 20 * root.s, Math.min(root.bottomLimit - 30 * root.s, modelData.edgeY * root.height))
 
-            // in frame: home = diamond, waypoint = numbered circle
+            // in frame: home = diamond, waypoint = numbered circle, mark = square with a dot
             Rectangle {
                 visible: modelData.inFrame
-                width: (parent.home ? 26 : 34) * root.s; height: width
+                width: (parent.home || parent.mark ? 26 : 34) * root.s; height: width
                 x: -width / 2; y: -height / 2
-                radius: parent.home ? 0 : width / 2
+                radius: parent.home || parent.mark ? 0 : width / 2
                 rotation: parent.home ? 45 : 0
                 color: "transparent"; border.color: parent.col; border.width: 3 * root.s
+                Rectangle {
+                    visible: parent.parent.mark
+                    anchors.centerIn: parent
+                    width: 6 * root.s; height: width; radius: width / 2
+                    color: parent.parent.col
+                }
                 Text {
-                    visible: !parent.parent.home
+                    visible: !parent.parent.home && !parent.parent.mark
                     anchors.centerIn: parent
                     text: modelData.label; color: parent.parent.col
                     font.pixelSize: 17 * root.s; font.bold: true
@@ -50,7 +57,7 @@ Item {
                 Text {
                     id: lbl; anchors.centerIn: parent
                     color: parent.parent.col; font.pixelSize: 17 * root.s; font.bold: true
-                    text: (parent.parent.home ? modelData.label : qsTr("Т%1").arg(modelData.label)) + " · " + root.fmtDist(modelData.dist)
+                    text: (parent.parent.home || parent.parent.mark ? modelData.label : qsTr("Т%1").arg(modelData.label)) + " · " + root.fmtDist(modelData.dist)
                 }
             }
         }

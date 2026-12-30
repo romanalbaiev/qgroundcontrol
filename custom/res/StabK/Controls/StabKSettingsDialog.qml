@@ -76,6 +76,7 @@ Rectangle {
     }
     signal closed()
     signal openBatteries()
+    signal openMarks()
     signal openCompassCal()
 
     color: Theme.d("#99000000")
@@ -452,6 +453,16 @@ Rectangle {
                     visible: root.tab === 3
                     Layout.fillWidth: true
                     spacing: 6
+
+                    Section { text: qsTr("Мітки на мапі й відео") }
+                    Rectangle {
+                        Layout.preferredWidth: 300; Layout.preferredHeight: 40; radius: 6; color: Theme.d("#24282c"); border.color: Theme.d("#5b5f63")
+                        Text {
+                            anchors.centerIn: parent; color: Theme.d("#ffffff"); font.pixelSize: 14
+                            text: QGroundControl.corePlugin.marks ? qsTr("Мітки · %1").arg(QGroundControl.corePlugin.marks.count) : qsTr("Мітки")
+                        }
+                        MouseArea { anchors.fill: parent; onClicked: root.openMarks() }
+                    }
 
                     Section { text: qsTr("Інтерфейс і телеметрія") }
                     ChoiceRow {

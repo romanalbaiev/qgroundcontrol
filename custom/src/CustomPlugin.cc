@@ -13,6 +13,7 @@
 #include "UsbVideo.h"
 #include "FcParams.h"
 #include "BatteryBook.h"
+#include "MarkBook.h"
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
 
@@ -55,6 +56,7 @@ CustomPlugin::CustomPlugin(QObject *parent)
     , _usbVideo(new UsbVideo(this))
     , _fcParams(new FcParams(this))
     , _batteries(new BatteryBook(this))
+    , _marks(new MarkBook(this))
 {
     _power->setBatteryBook(_batteries);
     _efficiency->setBatteryBook(_batteries);
@@ -62,6 +64,7 @@ CustomPlugin::CustomPlugin(QObject *parent)
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged,
                    _batteries, &BatteryBook::setVehicle);
     _nav->setFcParams(_fcParams);
+    _nav->setMarkBook(_marks);
     _power->setFcParams(_fcParams);
     _health->setFcParams(_fcParams);
     _batterySync = new FcBatterySync(_batteries, _fcParams, this);

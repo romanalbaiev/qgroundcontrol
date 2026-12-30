@@ -10,6 +10,7 @@
 #include "VehicleTypes.h"
 
 class Vehicle;
+class MarkBook;
 class FcParams;
 
 /// Navigation helpers for GPS-free flight:
@@ -84,6 +85,8 @@ public:
 
     /// Sets EKF origin + home. ArduPilot accepts the origin only while it is not set yet (before flight).
     Q_INVOKABLE void setTakeoffPoint(double lat, double lon);
+    /// The pilot's own points: drawn over the video with home and the route
+    void setMarkBook(MarkBook *book) { _marks = book; }
 
     /// Camera pitch from the tilt scale, deg (0 level, -90 down). While dragging (final false) at most
     /// 4 commands a second go out; the final one is repeated until the mount reports the angle.
@@ -133,6 +136,7 @@ private:
     double _gimbalPitchBf = 0;   ///< deg, servo demand relative to the frame
     QElapsedTimer _lastGimbal;
     QElapsedTimer _lastOriginRequest;
+    MarkBook *_marks = nullptr;
     double _homeLat = 0;
     double _homeLon = 0;
     int _homeTries = 0;

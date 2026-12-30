@@ -49,8 +49,16 @@ void RtspLink::start(const QString &url)
         return;
     }
 
-    _url = url;
-    _baseUri = url.toUtf8();
+    // No trailing slash on the base. Proved on the camera (30.12.2026): OPTIONS and DESCRIBE
+    // answer either way, but SETUP against "stream=0/" is dropped, while "stream=0" plays
+    // (2918 packets). The track from the SDP's control field keeps its own form.
+    QString clean = url;
+    while (clean.endsWith(QLatin1Char('/'))) {
+        clean.chop(1);
+    }
+
+    _url = clean;
+    _baseUri = clean.toUtf8();
     _trackUri.clear();
     _session.clear();
     _pending.clear();

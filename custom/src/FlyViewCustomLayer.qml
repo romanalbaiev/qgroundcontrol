@@ -299,14 +299,16 @@ Item {
     // to be used, and it is sitting idle or has failed, start it again. A single missed
     // onChanged used to mean no video at all and no sign of why (29.12.2026).
     Timer {
-        interval: 3000
+        interval: 2000
         running: true
         repeat: true
+        triggeredOnStart: true
         onTriggered: {
-            if (!_root._cam || !_root._rtsp || !_root._cam.autoVideo || !_root._cam.ownRtsp) {
-                return
-            }
-            if (!_root._cam.online) {
+            // Video does not depend on gimbal telemetry: they are separate subsystems, and the
+            // camera streams over RTSP whether or not its angle feedback is flowing (proved on
+            // hardware, 29-30.12.2026). So this no longer waits for the camera to be 'online';
+            // it just keeps the stream going whenever the own-RTSP client is chosen.
+            if (!_root._cam || !_root._rtsp || !_root._cam.ownRtsp) {
                 return
             }
             // 0 Idle, 4 Failed - anything else is on its way or already playing

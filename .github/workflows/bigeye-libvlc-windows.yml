@@ -68,9 +68,10 @@ jobs:
           $inc = Join-Path $sdk "include\vlc"
           $lib = Join-Path $sdk "lib"
           New-Item -ItemType Directory -Force -Path $inc, $lib | Out-Null
-          $list = Invoke-RestMethod -Uri "https://api.github.com/repos/videolan/vlc/contents/include/vlc?ref=$env:VLC_VERSION"
-          foreach ($f in $list) {
-            if ($f.name -like "*.h") { Invoke-WebRequest -Uri $f.download_url -OutFile (Join-Path $inc $f.name) }
+          # Explicit list from the raw file host (the GitHub API is rate-limited on shared runners).
+          $headers = @("vlc.h","libvlc.h","libvlc_events.h","libvlc_media.h","libvlc_media_discoverer.h","libvlc_media_library.h","libvlc_media_list.h","libvlc_media_list_player.h","libvlc_media_player.h","libvlc_renderer_discoverer.h","libvlc_vlm.h","libvlc_dialog.h")
+          foreach ($h in $headers) {
+            Invoke-WebRequest -Uri "https://raw.githubusercontent.com/videolan/vlc/$env:VLC_VERSION/include/vlc/$h" -OutFile (Join-Path $inc $h)
           }
           if (-not (Test-Path (Join-Path $inc "vlc.h"))) { Write-Error "vlc.h could not be fetched from the VLC source tag"; exit 1 }
 

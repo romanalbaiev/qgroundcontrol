@@ -230,18 +230,16 @@ void TopotekCamera::setZoomMax(double v)
 
 QString TopotekCamera::streamUrl() const
 {
-    // stream=0 is the picture-in-picture view on this camera, stream=1 the thermal one
-    // The trailing slash matters. The camera names its video track "realvideo" with no address
-    // of its own, so the client appends it: with the slash that gives stream=0/realvideo, which
-    // the camera answers, and without it GStreamer asks for /realvideo, which the camera ignores
-    // before closing the connection. VLC plays the same URL because it appends differently.
-    // Seen in captures of both clients side by side, 29.12.2026.
-    return _streamUrl.isEmpty() ? QStringLiteral("rtsp://%1:554/stream=0/").arg(_host) : _streamUrl;
+    // stream=0 is the picture-in-picture view on this camera, stream=1 the thermal one.
+    // No trailing slash: the camera maker's own ground station (QGroundControl with stock
+    // GStreamer rtspsrc) opens "stream=0" and gets SETUP stream=0/realvideo answered, and VLC
+    // plays "stream=0" but fails on "stream=0/". Both seen on the target PC, 30.12.2026.
+    return _streamUrl.isEmpty() ? QStringLiteral("rtsp://%1:554/stream=0").arg(_host) : _streamUrl;
 }
 
 QString TopotekCamera::streamUrlAlt() const
 {
-    return _streamUrlAlt.isEmpty() ? QStringLiteral("rtsp://%1:554/stream=1/").arg(_host) : _streamUrlAlt;
+    return _streamUrlAlt.isEmpty() ? QStringLiteral("rtsp://%1:554/stream=1").arg(_host) : _streamUrlAlt;
 }
 
 void TopotekCamera::setStreamUrl(const QString &v)

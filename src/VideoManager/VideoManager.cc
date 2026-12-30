@@ -700,7 +700,13 @@ bool VideoManager::_updateSettings(VideoReceiver *receiver)
     } else if (source == VideoSettings::videoSourceMPEGTS) {
         settingsChanged |= _updateVideoUri(receiver, QStringLiteral("mpegts://%1").arg(_videoSettings->udpUrl()->rawValue().toString()));
     } else if (source == VideoSettings::videoSourceRTSP) {
-        settingsChanged |= _updateVideoUri(receiver, _videoSettings->rtspUrl()->rawValue().toString());
+        // BigEye: the Topotek camera ignores SETUP after DESCRIBE of "stream=0/" (seen for both
+        // rtspsrc and VLC on the target PC, 30.12.2026), so a stored URL is used without the slash.
+        QString rtspUrl = _videoSettings->rtspUrl()->rawValue().toString().trimmed();
+        while (rtspUrl.startsWith(QLatin1String("rtsp://"), Qt::CaseInsensitive) && rtspUrl.endsWith(QLatin1Char('/'))) {
+            rtspUrl.chop(1);
+        }
+        settingsChanged |= _updateVideoUri(receiver, rtspUrl);
     } else if (source == VideoSettings::videoSourceTCP) {
         settingsChanged |= _updateVideoUri(receiver, QStringLiteral("tcp://%1").arg(_videoSettings->tcpUrl()->rawValue().toString()));
     } else if (source == VideoSettings::videoSource3DRSolo) {

@@ -3,6 +3,10 @@
 #include "AppMessages.h"
 #include "QGCApplication.h"
 
+#ifdef QGC_LIBVLC_STREAMING
+#include "LibVlcVideoReceiver.h"
+#endif
+
 #include <QtCore/QThread>
 #include <QtQuick/QQuickWindow>
 
@@ -45,7 +49,9 @@ bool VideoBackend::gpuZeroCopyAllowedForCurrentGraphicsApi(bool forceCpuVideoPat
 
 VideoReceiver *VideoBackend::createReceiver(QObject *parent)
 {
-#ifdef QGC_GST_STREAMING
+#ifdef QGC_LIBVLC_STREAMING
+    return LibVlcVideoReceiver::createVideoReceiver(parent);
+#elif defined(QGC_GST_STREAMING)
     return GStreamer::createVideoReceiver(parent);
 #else
     return QtMultimediaReceiver::createVideoReceiver(parent);

@@ -115,6 +115,8 @@ option(QGC_NO_SERIAL_LINK "Disable serial port communication" OFF)
 # ============================================================================
 
 option(QGC_ENABLE_GST_VIDEOSTREAMING "Enable GStreamer video backend" ON)
+# libVLC video backend (BigEye). Build with QGC_ENABLE_GST_VIDEOSTREAMING=OFF; LIBVLC_ROOT points at the SDK.
+option(QGC_ENABLE_LIBVLC_VIDEOSTREAMING "Enable libVLC video backend" OFF)
 
 # ============================================================================
 # MAVLink Configuration

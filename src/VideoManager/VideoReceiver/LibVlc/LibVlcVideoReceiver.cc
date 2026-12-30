@@ -1,0 +1,240 @@
+#include "LibVlcVideoReceiver.h"
+
+#include "QGCLoggingCategory.h"
+
+#include <QtCore/QMetaObject>
+#include <QtCore/QMutexLocker>
+#include <QtGui/QImage>
+#include <QtMultimedia/QVideoFrame>
+#include <QtMultimedia/QVideoSink>
+
+#include <cstring>
+
+#include <vlc/vlc.h>
+
+QGC_LOGGING_CATEGORY(LibVlcVideoReceiverLog, "VideoReceiver.LibVlc")
+
+namespace {
+// Options for libVLC itself. vmem: frames come to us, nothing is drawn by libVLC; no audio.
+// The camera needs UDP for the video (confirmed on hardware), libVLC's default transport.
+const char *const kVlcArgs[] = {
+    "--vout=vmem",
+    "--aout=dummy",
+    "--no-audio",
+    "--no-video-title-show",
+    "--network-caching=300",
+};
+} // namespace
+
+libvlc_instance_t *LibVlcVideoReceiver::_instance()
+{
+    // One instance for the whole process: libVLC instances are heavy and the app has one video.
+    static libvlc_instance_t *instance = libvlc_new(int(sizeof(kVlcArgs) / sizeof(kVlcArgs[0])), kVlcArgs);
+    if (!instance) {
+        qCCritical(LibVlcVideoReceiverLog) << "libvlc_new failed - libVLC plugins not found next to the executable?";
+    }
+    return instance;
+}
+
+LibVlcVideoReceiver::LibVlcVideoReceiver(QObject *parent)
+    : VideoReceiver(parent)
+{
+}
+
+LibVlcVideoReceiver::~LibVlcVideoReceiver()
+{
+    stop();
+}
+
+VideoReceiver *LibVlcVideoReceiver::createVideoReceiver(QObject *parent)
+{
+    return new LibVlcVideoReceiver(parent);
+}
+
+void LibVlcVideoReceiver::start(uint32_t timeout)
+{
+    Q_UNUSED(timeout);
+    qCDebug(LibVlcVideoReceiverLog) << Q_FUNC_INFO << _uri;
+
+    if (_player) {
+        emit onStartComplete(STATUS_INVALID_STATE);
+        return;
+    }
+    if (_uri.isEmpty()) {
+        emit onStartComplete(STATUS_INVALID_URL);
+        return;
+    }
+    libvlc_instance_t *vlc = _instance();
+    if (!vlc) {
+        emit onStartComplete(STATUS_FAIL);
+        return;
+    }
+
+    libvlc_media_t *media = libvlc_media_new_location(vlc, _uri.toUtf8().constData());
+    if (!media) {
+        emit onStartComplete(STATUS_INVALID_URL);
+        return;
+    }
+    _player = libvlc_media_player_new_from_media(media);
+    libvlc_media_release(media);
+    if (!_player) {
+        emit onStartComplete(STATUS_FAIL);
+        return;
+    }
+
+    libvlc_video_set_format_callbacks(_player, setupFormat, cleanupFormat);
+    libvlc_video_set_callbacks(_player, lockFrame, unlockFrame, displayFrame, this);
+
+    if (libvlc_media_player_play(_player) != 0) {
+        qCWarning(LibVlcVideoReceiverLog) << "libvlc_media_player_play failed for" << _uri;
+        stop();
+        emit onStartComplete(STATUS_FAIL);
+        return;
+    }
+
+    setStarted(true);
+    emit streamingChanged(true);
+    emit onStartComplete(STATUS_OK);
+}
+
+void LibVlcVideoReceiver::stop()
+{
+    if (!_player) {
+        return;
+    }
+    // Blocks until libVLC has finished with the vmem callbacks, so no frame arrives after this.
+    libvlc_media_player_stop(_player);
+    libvlc_media_player_release(_player);
+    _player = nullptr;
+
+    setStarted(false);
+    emit streamingChanged(false);
+    emit onStopComplete(STATUS_OK);
+}
+
+void LibVlcVideoReceiver::startDecoding(void *sink)
+{
+    if (!sink) {
+        qCCritical(LibVlcVideoReceiverLog) << "video sink is NULL";
+        emit onStartDecodingComplete(STATUS_FAIL);
+        return;
+    }
+    _videoSink = reinterpret_cast<QVideoSink *>(sink);
+    emit decodingChanged(true);
+    emit onStartDecodingComplete(STATUS_OK);
+}
+
+void LibVlcVideoReceiver::stopDecoding()
+{
+    _videoSink = nullptr;
+    emit decodingChanged(false);
+    emit onStopDecodingComplete(STATUS_OK);
+}
+
+void LibVlcVideoReceiver::startRecording(const QString &videoFile, VideoReceiver::FILE_FORMAT format)
+{
+    Q_UNUSED(videoFile);
+    Q_UNUSED(format);
+    emit onStartRecordingComplete(STATUS_NOT_IMPLEMENTED);
+}
+
+void LibVlcVideoReceiver::stopRecording()
+{
+    emit onStopRecordingComplete(STATUS_NOT_IMPLEMENTED);
+}
+
+void LibVlcVideoReceiver::takeScreenshot(const QString &imageFile)
+{
+    Q_UNUSED(imageFile);
+    emit onTakeScreenshotComplete(STATUS_NOT_IMPLEMENTED);
+}
+
+// --- vmem callbacks: run on libVLC's threads -------------------------------------------------
+
+unsigned LibVlcVideoReceiver::setupFormat(void **opaque, char *chroma, unsigned *width, unsigned *height,
+                                          unsigned *pitches, unsigned *lines)
+{
+    auto *self = static_cast<LibVlcVideoReceiver *>(*opaque);
+    QMutexLocker lock(&self->_bufferMutex);
+
+    // RGBA in memory order is what QImage::Format_RGBA8888 reads, so no conversion is needed.
+    std::memcpy(chroma, "RGBA", 4);
+    self->_width = *width;
+    self->_height = *height;
+    self->_pitch = self->_width * 4;
+    self->_buffer.resize(int(self->_pitch * self->_height));
+
+    pitches[0] = self->_pitch;
+    lines[0] = self->_height;
+
+    // The buffer may be taller than the picture (libVLC pads it); the visible size is read per frame.
+    return 1;
+}
+
+void LibVlcVideoReceiver::cleanupFormat(void *opaque)
+{
+    auto *self = static_cast<LibVlcVideoReceiver *>(opaque);
+    QMutexLocker lock(&self->_bufferMutex);
+    self->_buffer.clear();
+}
+
+void *LibVlcVideoReceiver::lockFrame(void *opaque, void **planes)
+{
+    auto *self = static_cast<LibVlcVideoReceiver *>(opaque);
+    self->_bufferMutex.lock();
+    planes[0] = self->_buffer.data();
+    return nullptr;
+}
+
+void LibVlcVideoReceiver::unlockFrame(void *opaque, void *picture, void *const *planes)
+{
+    Q_UNUSED(picture);
+    Q_UNUSED(planes);
+    auto *self = static_cast<LibVlcVideoReceiver *>(opaque);
+    self->_bufferMutex.unlock();
+}
+
+void LibVlcVideoReceiver::displayFrame(void *opaque, void *picture)
+{
+    Q_UNUSED(picture);
+    auto *self = static_cast<LibVlcVideoReceiver *>(opaque);
+
+    // Visible size comes from libVLC, not from the buffer, which may be padded (640x360 shows as 640x386).
+    unsigned visibleWidth = 0;
+    unsigned visibleHeight = 0;
+    if (self->_player) {
+        libvlc_video_get_size(self->_player, 0, &visibleWidth, &visibleHeight);
+    }
+
+    // The buffer is reused for the next frame, so the picture is copied out before it goes on.
+    QImage frame;
+    {
+        QMutexLocker lock(&self->_bufferMutex);
+        if ((visibleWidth == 0) || (visibleHeight == 0) || (visibleWidth > self->_width)
+            || (visibleHeight > self->_height)) {
+            return;
+        }
+        frame = QImage(self->_buffer.constData(), int(visibleWidth), int(visibleHeight), int(self->_pitch),
+                       QImage::Format_RGBA8888)
+                    .copy();
+    }
+    if (frame.size() != self->_lastSize) {
+        self->_lastSize = frame.size();
+        QMetaObject::invokeMethod(self, [self, size = frame.size()]() { emit self->videoSizeChanged(size); },
+                                  Qt::QueuedConnection);
+    }
+    self->_deliverFrame(frame);
+}
+
+void LibVlcVideoReceiver::_deliverFrame(const QImage &frame)
+{
+    // Back to the GUI thread, where the video sink lives.
+    QMetaObject::invokeMethod(
+        this,
+        [this, frame]() {
+            if (_videoSink) {
+                _videoSink->setVideoFrame(QVideoFrame(frame));
+            }
+        },
+        Qt::QueuedConnection);
+}

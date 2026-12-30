@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include <QtCore/QMutex>
 #include <QtCore/QSize>
 #include <QtCore/QString>
@@ -9,6 +11,7 @@
 
 struct libvlc_instance_t;
 struct libvlc_media_player_t;
+struct libvlc_event_t;
 class QVideoSink;
 
 /// Video receiver on libVLC. libVLC owns the RTSP/UDP session (the same stack VLC uses); frames
@@ -43,6 +46,9 @@ private:
 
     void _deliverFrame(const QImage &frame);
 
+    // libVLC player events (opening, playing, errors), logged so a failed stream says why.
+    static void onVlcEvent(const struct libvlc_event_t *event, void *opaque);
+
     static libvlc_instance_t *_instance();
 
     libvlc_media_player_t *_player = nullptr;
@@ -54,4 +60,5 @@ private:
     unsigned _height = 0;
     unsigned _pitch = 0;
     QSize _lastSize;
+    std::atomic<int> _frames{0};
 };

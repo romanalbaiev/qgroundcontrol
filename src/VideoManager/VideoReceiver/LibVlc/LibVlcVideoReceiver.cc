@@ -97,6 +97,15 @@ void LibVlcVideoReceiver::start(uint32_t timeout)
         return;
     }
 
+    _frames = 0;
+    libvlc_event_manager_t *events = libvlc_media_player_event_manager(_player);
+    for (const libvlc_event_type_t type : {libvlc_MediaPlayerOpening, libvlc_MediaPlayerBuffering,
+                                          libvlc_MediaPlayerPlaying, libvlc_MediaPlayerEncounteredError,
+                                          libvlc_MediaPlayerEndReached, libvlc_MediaPlayerStopped,
+                                          libvlc_MediaPlayerVout}) {
+        (void) libvlc_event_attach(events, type, onVlcEvent, this);
+    }
+
     libvlc_video_set_format_callbacks(_player, setupFormat, cleanupFormat);
     libvlc_video_set_callbacks(_player, lockFrame, unlockFrame, displayFrame, this);
 
@@ -221,6 +230,11 @@ void LibVlcVideoReceiver::displayFrame(void *opaque, void *picture)
         libvlc_video_get_size(self->_player, 0, &visibleWidth, &visibleHeight);
     }
 
+    const int n = ++self->_frames;
+    if ((n == 1) || (n % 300 == 0)) {
+        qCDebug(LibVlcVideoReceiverLog) << "frame" << n << visibleWidth << "x" << visibleHeight;
+    }
+
     // The buffer is reused for the next frame, so the picture is copied out before it goes on.
     QImage frame;
     {
@@ -239,6 +253,36 @@ void LibVlcVideoReceiver::displayFrame(void *opaque, void *picture)
                                   Qt::QueuedConnection);
     }
     self->_deliverFrame(frame);
+}
+
+void LibVlcVideoReceiver::onVlcEvent(const struct libvlc_event_t *event, void *opaque)
+{
+    auto *self = static_cast<LibVlcVideoReceiver *>(opaque);
+    switch (event->type) {
+    case libvlc_MediaPlayerOpening:
+        qCDebug(LibVlcVideoReceiverLog) << "libVLC: opening";
+        break;
+    case libvlc_MediaPlayerBuffering:
+        break;
+    case libvlc_MediaPlayerPlaying:
+        qCDebug(LibVlcVideoReceiverLog) << "libVLC: playing";
+        break;
+    case libvlc_MediaPlayerVout:
+        qCDebug(LibVlcVideoReceiverLog) << "libVLC: video outputs" << event->u.media_player_vout.new_count;
+        break;
+    case libvlc_MediaPlayerEncounteredError:
+        qCWarning(LibVlcVideoReceiverLog) << "libVLC: error opening or playing" << self->_uri
+                                          << "frames so far" << self->_frames.load();
+        break;
+    case libvlc_MediaPlayerEndReached:
+        qCWarning(LibVlcVideoReceiverLog) << "libVLC: stream ended, frames" << self->_frames.load();
+        break;
+    case libvlc_MediaPlayerStopped:
+        qCDebug(LibVlcVideoReceiverLog) << "libVLC: stopped, frames" << self->_frames.load();
+        break;
+    default:
+        break;
+    }
 }
 
 void LibVlcVideoReceiver::_deliverFrame(const QImage &frame)

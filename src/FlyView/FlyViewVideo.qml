@@ -15,11 +15,13 @@ Item {
         isDark:     true
 
         onWindowAboutToOpen: {
+            console.log("FlyViewVideo: pop-out window opening, restarting video")
             QGroundControl.videoManager.stopVideo()
             videoStartDelay.start()
         }
 
         onWindowAboutToClose: {
+            console.log("FlyViewVideo: pop-out window closing, restarting video")
             QGroundControl.videoManager.stopVideo()
             videoStartDelay.start()
         }

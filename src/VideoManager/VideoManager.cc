@@ -819,6 +819,7 @@ void VideoManager::_stopReceiver(VideoReceiver *receiver)
 
 void VideoManager::stopVideo()
 {
+    qCDebug(VideoManagerLog) << "stopVideo";
     for (VideoReceiver *receiver : std::as_const(_videoReceivers)) {
         _stopReceiver(receiver);
     }

@@ -3,6 +3,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QUrl>
 #include <gst/gst.h>
+#include <gst/rtsp/gstrtspmessage.h>
 #include <gst/rtsp/gstrtsptransport.h>
 
 #include "GStreamerHelpers.h"
@@ -292,6 +293,49 @@ void linkPad(GstElement* element, GstPad* pad, gpointer data)
 // Each build* helper makes and configures the source element for one scheme family, logs the
 // specific failure, and returns the owning element (or nullptr). create() owns it from here on.
 
+/// Keeps the stream path in the SETUP address, as GStreamer 1.18 did.
+///
+/// The camera answers DESCRIBE of rtsp://host/stream=0 with "a=control:realvideo" and no
+/// Content-Base slash. GStreamer from 1.20 joins the two by RFC 3986 into rtsp://host/realvideo,
+/// which the camera never answers; 1.18 sent rtsp://host/stream=0/realvideo, which it answers
+/// at once. Packet captures of both on the target PC, 30.12.2026. So a SETUP whose address has
+/// lost the base path gets it back: <location>/<control>.
+gboolean keepBasePathInSetup(GstElement *src, GstRTSPMessage *message, gpointer userData)
+{
+    Q_UNUSED(src);
+    const char *base = static_cast<const char *>(userData);
+    if (!message || !base || (message->type != GST_RTSP_MESSAGE_REQUEST)
+        || (message->type_data.request.method != GST_RTSP_SETUP) || !message->type_data.request.uri) {
+        return TRUE;
+    }
+
+    QByteArray location(base);
+    while (location.endsWith('/')) {
+        location.chop(1);
+    }
+    const QByteArray setupUri(message->type_data.request.uri);
+    if (setupUri.startsWith(location + '/') || (setupUri == location)) {
+        return TRUE;
+    }
+
+    // Only for the same server: scheme://host:port must match.
+    const qsizetype schemeEnd = location.indexOf("://");
+    const qsizetype authorityEnd = (schemeEnd < 0) ? -1 : location.indexOf('/', schemeEnd + 3);
+    if ((authorityEnd < 0) || !setupUri.startsWith(location.left(authorityEnd + 1))) {
+        return TRUE;
+    }
+    const QByteArray control = setupUri.mid(setupUri.lastIndexOf('/') + 1);
+    if (control.isEmpty()) {
+        return TRUE;
+    }
+
+    const QByteArray fixed = location + '/' + control;
+    g_free(message->type_data.request.uri);
+    message->type_data.request.uri = g_strdup(fixed.constData());
+    qCDebug(GstSourceFactoryLog) << "SETUP address" << setupUri << "->" << fixed;
+    return TRUE;
+}
+
 GstElement* buildRtspSource(const QString& uri, const QUrl& sourceUrl, const Config& config, guint latencyMs)
 {
     if (!GStreamer::isValidRtspUri(uri.toUtf8().constData())) {
@@ -321,6 +365,10 @@ GstElement* buildRtspSource(const QString& uri, const QUrl& sourceUrl, const Con
                  "do-retransmission", config.doRetransmission ? TRUE : FALSE, "tcp-timeout", kRtspTcpTimeoutUs,
                  "udp-reconnect", TRUE, "drop-on-latency", dropOnLatency, "retry", kRtspRetry, "protocols",
                  kRtspProtocols, nullptr);
+    (void) g_signal_connect_data(source, "before-send", G_CALLBACK(keepBasePathInSetup),
+                                 g_strdup(cleanLocation.constData()),
+                                 reinterpret_cast<GClosureNotify>(+[](gpointer data, GClosure *) { g_free(data); }),
+                                 G_CONNECT_DEFAULT);
 
     const QString rtspUser = sourceUrl.userName(QUrl::FullyDecoded);
     const QString rtspPassword = sourceUrl.password(QUrl::FullyDecoded);

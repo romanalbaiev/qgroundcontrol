@@ -36,7 +36,9 @@ constexpr int kPacketMax = 72;
 constexpr int kMaxRaw = 99;         // the speed commands take -99..99
 constexpr double kAimDoneDeg = 1.0;
 constexpr int kZoomStepMax = 80;    // the range ODZ was seen to cover, ×1 .. full optical zoom
-constexpr int kDigitalZoomMax = 16;
+// IR camera zoom (DZM), in tenths: TOPOTEK V41 sends 0C/0D/0E for x1.2/x1.3/x1.4 (31.12.2026)
+constexpr int kDigitalZoomMin = 10;
+constexpr int kDigitalZoomMax = 80;
 constexpr int kBitrateMaxMbit = 8;
 // Degrees per second to the camera's own rate unit, from Topotek's ArduPilot driver.
 constexpr double kRateConversion = 1.220740379;
@@ -631,7 +633,7 @@ void TopotekCamera::_handleFrame(char sender, const QByteArray &id, const QByteA
     if (id == "DZM") {
         quint32 level = 0;
         if (_hexValue(data, 1, 2, level)) {
-            _digitalZoom = qBound(1, int(level), kDigitalZoomMax);
+            _digitalZoom = qBound(kDigitalZoomMin, int(level), kDigitalZoomMax);
             emit changed();
         }
         return;
@@ -797,7 +799,7 @@ void TopotekCamera::zoomStep(int dir)
 
 void TopotekCamera::setDigitalZoom(int level)
 {
-    const int value = qBound(1, level, kDigitalZoomMax);
+    const int value = qBound(kDigitalZoomMin, level, kDigitalZoomMax);
     QByteArray data;
     data.append('1');
     data.append(_hex2(quint8(value)));

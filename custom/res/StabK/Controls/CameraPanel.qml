@@ -272,9 +272,9 @@ Item {
             }
         }
 
-        // Digital zoom: a separate command, and on this camera a separate magnification
+        // IR camera zoom (DZM, tenths). Held, it steps 0.1 every 100 ms - smooth like the day zoom
         Text {
-            text: root.cam ? qsTr("цифр ×%1").arg(root.cam.digitalZoom) : ""
+            text: root.cam ? qsTr("ІЧ ×%1").arg((root.cam.digitalZoom / 10).toFixed(1)) : ""
             color: Theme.c("#c9ced3")
             font.pixelSize: 12 * root.s
         }
@@ -297,7 +297,15 @@ Item {
                         id: dzMa
                         anchors.fill: parent
                         enabled: root._online
-                        onClicked: root.cam.digitalZoomStep(modelData.d)
+                        onPressed: { root.cam.digitalZoomStep(modelData.d); dzRepeat.start() }
+                        onReleased: dzRepeat.stop()
+                        onCanceled: dzRepeat.stop()
+                    }
+                    Timer {
+                        id: dzRepeat
+                        interval: 100
+                        repeat: true
+                        onTriggered: root.cam.digitalZoomStep(modelData.d)
                     }
                 }
             }

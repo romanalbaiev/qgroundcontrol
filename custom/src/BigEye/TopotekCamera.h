@@ -298,7 +298,7 @@ private:
     bool _zoomReported = false;
     int _zoomDir = 0;
     int _zoomStep = 0;              ///< as ODZ reports it, 0..kZoomStepMax
-    int _digitalZoom = 1;
+    int _digitalZoom = 10;     ///< IR camera zoom in tenths (10 = x1.0), as DZM carries it
     int _defog = 0;
     int _gimbalSpeed = 75;      ///< what the native program's config had
     int _bitrate = 0;           ///< megabits per second, 0 until the camera says

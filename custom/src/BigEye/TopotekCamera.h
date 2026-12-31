@@ -3,6 +3,7 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QObject>
+#include <QtCore/QPointF>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
 
@@ -82,7 +83,11 @@ class TopotekCamera : public QObject
     Q_PROPERTY(int     sdState       READ sdState       NOTIFY changed)   ///< 0 unknown, 1 ok, 2 fault
     Q_PROPERTY(QString sdText        READ sdText        NOTIFY changed)
     Q_PROPERTY(int     lens          READ lens          NOTIFY changed)   ///< picture layout, see Lens
-    Q_PROPERTY(double  temperature   READ temperature   NOTIFY changed)   ///< from the TMP stream
+    Q_PROPERTY(double  temperature   READ temperature   NOTIFY changed)   ///< centre of the frame, TMP stream
+    Q_PROPERTY(double  temperatureMin READ temperatureMin NOTIFY changed)  ///< coldest point (L)
+    Q_PROPERTY(double  temperatureMax READ temperatureMax NOTIFY changed)  ///< hottest point (H)
+    Q_PROPERTY(QPointF hotSpot       READ hotSpot       NOTIFY changed)   ///< 0..1 of the thermal frame
+    Q_PROPERTY(QPointF coldSpot      READ coldSpot      NOTIFY changed)   ///< 0..1 of the thermal frame
     Q_PROPERTY(bool    temperatureKnown READ temperatureKnown NOTIFY changed)
     Q_PROPERTY(QString model         READ model         NOTIFY changed)
     Q_PROPERTY(QString firmware      READ firmware      NOTIFY changed)
@@ -165,6 +170,10 @@ public:
     QString sdText() const { return _sdText; }
     int lens() const { return _lens; }
     double temperature() const { return _temperature; }
+    double temperatureMin() const { return _temperatureMin; }
+    double temperatureMax() const { return _temperatureMax; }
+    QPointF hotSpot() const { return _hotSpot; }
+    QPointF coldSpot() const { return _coldSpot; }
     bool temperatureKnown() const;
     QString model() const { return _model; }
     QString firmware() const { return _firmware; }
@@ -302,6 +311,10 @@ private:
     QString _sdText;
     int _lens = LensUnknown;
     double _temperature = qQNaN();
+    double _temperatureMin = qQNaN();
+    double _temperatureMax = qQNaN();
+    QPointF _hotSpot;
+    QPointF _coldSpot;
     QString _model;
     QString _firmware;
     QString _lastMessage;

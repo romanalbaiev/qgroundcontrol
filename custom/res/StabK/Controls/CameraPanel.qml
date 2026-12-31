@@ -420,15 +420,17 @@ Item {
         // Frame temperature from the camera's own telemetry stream
         Rectangle {
             visible: !!root.cam && root.cam.temperatureKnown
-            width: 74 * root.s; height: 34 * root.s; radius: 8 * root.s
+            width: 74 * root.s; height: 52 * root.s; radius: 8 * root.s
             color: Theme.c("#e6141619")
             border.color: Theme.c("#5b5f63")
-            Text {
+            Text {                                      // as TOPOTEK V41 shows it: centre, coldest, hottest
                 anchors.centerIn: parent
-                text: root.cam ? root.cam.temperature.toFixed(1) + "°" : ""
+                text: root.cam ? ("C " + root.cam.temperature.toFixed(1) + "°\nL " + root.cam.temperatureMin.toFixed(1)
+                                  + "°\nH " + root.cam.temperatureMax.toFixed(1) + "°") : ""
                 color: Theme.c("#ffffff")
-                font.pixelSize: 15 * root.s
+                font.pixelSize: 11 * root.s
                 font.bold: true
+                lineHeight: 0.95
             }
         }
     }

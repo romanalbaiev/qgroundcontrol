@@ -584,12 +584,20 @@ void TopotekCamera::_handleFrame(char sender, const QByteArray &id, const QByteA
     _lastReply.start();
 
     if (id == "TMP") {
-        // Temperature telemetry, about 20 Hz. The field layout is not documented and has not
-        // been worked out yet, so only the first value is taken, in hundredths of a degree,
-        // and the frame counts as proof the camera is alive.
-        quint32 raw = 0;
-        if (_hexValue(data, 0, 4, raw)) {
-            _temperature = qint16(raw) / 10.0;
+        // Temperature telemetry, 22 hex characters. Worked out against TOPOTEK V41 on the target
+        // PC (31.12.2026): frame 0CA 46 015F 12F 79 0075 0114 is what V41 shows as
+        // H35.1 at (202,70), L11.7 at (303,121), C27.6. Coordinates are on a 320x256 grid.
+        //   [0..2] hot X   [3..4] hot Y   [5..8] H x10
+        //   [9..11] cold X [12..13] cold Y [14..17] L x10   [18..21] C (centre) x10
+        quint32 hi = 0, lo = 0, centre = 0, hx = 0, hy = 0, cx = 0, cy = 0;
+        if (_hexValue(data, 0, 3, hx) && _hexValue(data, 3, 2, hy) && _hexValue(data, 5, 4, hi)
+            && _hexValue(data, 9, 3, cx) && _hexValue(data, 12, 2, cy) && _hexValue(data, 14, 4, lo)
+            && _hexValue(data, 18, 4, centre)) {
+            _temperature = qint16(quint16(centre)) / 10.0;
+            _temperatureMax = qint16(quint16(hi)) / 10.0;
+            _temperatureMin = qint16(quint16(lo)) / 10.0;
+            _hotSpot = QPointF(hx / 320.0, hy / 256.0);
+            _coldSpot = QPointF(cx / 320.0, cy / 256.0);
             _lastTemp.start();
         }
         return;

@@ -342,10 +342,22 @@ void TopotekCamera::_open()
     emit changed();
 }
 
+void TopotekCamera::reconnect()
+{
+    if (!_enabled) {
+        return;
+    }
+    qCDebug(TopotekCameraLog) << "reconnect requested";
+    _close();
+    _open();
+    _setLastMessage(tr("керування камерою перепідключено"));
+}
+
 void TopotekCamera::_close()
 {
     _timer.stop();
     if (_socket) {
+        _socket->close();       // frees the port now, so a reopen right after can bind it again
         _socket->deleteLater();
         _socket = nullptr;
     }

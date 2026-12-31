@@ -204,6 +204,9 @@ public:
     Q_INVOKABLE void nextPalette();
     /// Step the day/night mode on. This is what IRC does; the palette is IMG.
     Q_INVOKABLE void nextDayNight();
+    /// Drops the control link to the camera and opens it again at once (instead of a camera
+    /// restart, which the camera's documented commands do not offer).
+    Q_INVOKABLE void reconnect();
     /// Haze reduction, 0 off .. 2 strongest
     Q_INVOKABLE void setDefog(int level);
     /// Gimbal speed as the native program's slider sets it: 1..100

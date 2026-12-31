@@ -1,5 +1,7 @@
 import QtQuick
 
+import QGroundControl
+
 // Camera and gimbal panel for the two-band camera on its 3-axis gimbal (Big Eye).
 //
 // The scale is built for this gimbal rather than copied from the servo mount of the other airframe:
@@ -343,6 +345,25 @@ Item {
             }
         }
 
+        // Drops the control link to the camera and opens it again at once
+        Rectangle {
+            width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s
+            color: reMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+            border.color: Theme.c("#5b5f63")
+            Text {
+                anchors.centerIn: parent
+                text: qsTr("ПЕРЕПІДКЛ.")
+                color: Theme.c("#ffffff")
+                font.pixelSize: 10 * root.s
+            }
+            MouseArea {
+                id: reMa
+                anchors.fill: parent
+                enabled: !!root.cam
+                onClicked: root.cam.reconnect()
+            }
+        }
+
         // The camera's own card, over the network
         Rectangle {
             width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s
@@ -361,34 +382,27 @@ Item {
             }
         }
 
-        // What the video link is doing. Without this the only sign of trouble is a black
-        // picture, which says nothing about where it stopped (29.12.2026).
+        // What the video is doing, from the video manager that actually plays it (GStreamer).
+        // It used to show our own RTSP client, which is no longer in the video path and kept
+        // saying "відео вимкнено" while the picture was on screen (31.12.2026).
         Rectangle {
-            visible: !!root.rtsp
+            readonly property var vm: QGroundControl.videoManager
+            readonly property bool live: !!vm && vm.decoding
             width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s
             color: Theme.c("#cc141619")
-            border.color: {
-                if (!root.rtsp) return Theme.c("#5b5f63")
-                const s = root.rtsp.status
-                if (s.indexOf("йде") >= 0) return Theme.c("#8bc34a")
-                if (s.indexOf("вимкнено") >= 0) return Theme.c("#5b5f63")
-                if (s.indexOf("домовляюся") >= 0 || s.indexOf("з'єднуюся") >= 0) return Theme.c("#8ab4f8")
-                return Theme.c("#ff8a80")
-            }
+            border.color: live ? Theme.c("#8bc34a") : Theme.c("#ff8a80")
             Text {
                 anchors.fill: parent
                 anchors.margins: 3 * root.s
-                text: root.rtsp ? root.rtsp.status : ""
+                text: parent.live ? qsTr("ВІДЕО Є") : qsTr("ВІДЕО НЕМАЄ")
                 color: Theme.c("#c9ced3")
-                font.pixelSize: 9 * root.s
-                wrapMode: Text.WordWrap
+                font.pixelSize: 10 * root.s
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
             }
-            MouseArea {                                 // tap to ask for the stream again
+            MouseArea {                                 // tap to start the video again
                 anchors.fill: parent
-                onClicked: root.restartVideo()
+                onClicked: if (parent.vm) parent.vm.startVideo()
             }
         }
 
@@ -546,13 +560,13 @@ Item {
 
     // ------------------------------------------------------------------ derived text
     readonly property string _lensText: {
-        if (!cam) return qsTr("ПОКАЗ ?")
+        if (!cam) return qsTr("ІЧ/ДЕННА")
         switch (cam.lens) {
         case 0: return qsTr("ДЕННА")
         case 1: return qsTr("ДЕННА + ІЧ")
         case 2: return qsTr("ІЧ + ДЕННА")
         case 3: return qsTr("ІЧ")
-        default: return qsTr("ПОКАЗ ?")
+        default: return qsTr("ІЧ/ДЕННА")
         }
     }
 

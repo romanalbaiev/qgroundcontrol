@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <thread>
 #include <unistd.h>
@@ -20,7 +21,19 @@ namespace StabKGoggles {
 
 namespace {
 constexpr size_t kReadSize = 16384;   ///< the accessory function's bulk request size
-constexpr int64_t kInputWaitUs = 10000;
+constexpr int64_t kInputWaitUs = 50000;
+constexpr int64_t kKeyWaitUs = 3000000;   ///< no IDR for this long: decode anyway (intra refresh)
+
+// MediaCodecInfo.CodecCapabilities colour formats seen in byte-buffer output
+constexpr int32_t kColorPlanar = 19;               ///< I420
+constexpr int32_t kColorPackedPlanar = 20;
+constexpr int32_t kColorSemiPlanar = 21;           ///< NV12
+constexpr int32_t kColorPackedSemiPlanar = 39;
+constexpr int32_t kColorQcomSemiPlanar = 0x7FA30C00;
+constexpr int32_t kColorQcomSemiPlanar32m = 0x7FA30C04;   ///< NV12, stride 128-aligned, rows 32-aligned
+constexpr int32_t kColorFlexible = 0x7F420888;
+
+int32_t alignUp(int32_t v, int32_t a) { return (v + a - 1) / a * a; }
 constexpr int kMaxImages = 4;
 
 int64_t nowUs()
@@ -32,9 +45,17 @@ int64_t nowUs()
 struct Stream::Codec
 {
     AMediaCodec *codec = nullptr;
-    AImageReader *reader = nullptr;
+    AImageReader *reader = nullptr;   ///< only in surface mode
     int width = 0;
     int height = 0;
+    // Byte-buffer mode: layout from the output format
+    int32_t color = -1;
+    int32_t stride = 0;
+    int32_t sliceHeight = 0;
+    int32_t cropLeft = 0;
+    int32_t cropTop = 0;
+    int32_t cropRight = -1;
+    int32_t cropBottom = -1;
 };
 
 std::shared_ptr<Stream> Stream::start(int fd)
@@ -167,9 +188,28 @@ void Stream::_run()
 
 void Stream::_onAccessUnit(const std::vector<uint8_t> &au, bool keyframe)
 {
-    (void) keyframe;
+    if (keyframe) {
+        ++_keyframes;
+    }
     if (_units.sps().empty() || _units.pps().empty()) {
         return; // the decoder needs the parameter sets first
+    }
+    // Start (and restart after a lost picture) on an IDR: P-frames on an empty reference are green garbage
+    if (_waitKey) {
+        if (_waitKeySince == 0) {
+            _waitKeySince = nowUs();
+        }
+        if (!keyframe && nowUs() - _waitKeySince < kKeyWaitUs) {
+            ++_skipped;
+            return;
+        }
+        _waitKey = false;
+        _waitKeySince = 0;
+    }
+    if (_restartCodec) {
+        _restartCodec = false;
+        _closeCodec();
+        _waitKey = true;
     }
     if (_codec && _units.sps() != _configuredSps) {
         GLOG("new SPS: restarting the decoder");
@@ -179,16 +219,19 @@ void Stream::_onAccessUnit(const std::vector<uint8_t> &au, bool keyframe)
         return;
     }
     AMediaCodec *codec = _codec->codec;
+    _drain();
     const ssize_t idx = AMediaCodec_dequeueInputBuffer(codec, kInputWaitUs);
     if (idx < 0) {
-        ++_decodeErrors; // decoder full: drop this picture
+        ++_dropped; // decoder full: drop this picture and the ones that refer to it
+        _waitKey = true;
         _drain();
         return;
     }
     size_t capacity = 0;
     uint8_t *in = AMediaCodec_getInputBuffer(codec, size_t(idx), &capacity);
     if (!in || capacity < au.size()) {
-        ++_decodeErrors;
+        ++_dropped;
+        _waitKey = true;
         (void) AMediaCodec_queueInputBuffer(codec, size_t(idx), 0, 0, nowUs(), 0);
         return;
     }
@@ -218,6 +261,8 @@ bool Stream::_configure()
     c->width = w;
     c->height = h;
 
+    ANativeWindow *window = nullptr;
+    if (_useSurface) {
     if (AImageReader_new(w, h, AIMAGE_FORMAT_YUV_420_888, kMaxImages, &c->reader) != AMEDIA_OK || !c->reader) {
         _setError("AImageReader не створено");
         return false;
@@ -272,17 +317,19 @@ bool Stream::_configure()
         AImageReader_delete(c->reader);
         return false;
     }
-    ANativeWindow *window = nullptr;
     if (AImageReader_getWindow(c->reader, &window) != AMEDIA_OK || !window) {
         _setError("AImageReader: window");
         AImageReader_delete(c->reader);
         return false;
     }
+    } // _useSurface
 
     c->codec = AMediaCodec_createDecoderByType("video/avc");
     if (!c->codec) {
         _setError("немає апаратного декодера H.264");
-        AImageReader_delete(c->reader);
+        if (c->reader) {
+            AImageReader_delete(c->reader);
+        }
         return false;
     }
 
@@ -313,10 +360,12 @@ bool Stream::_configure()
     if (!configured) {
         _setError("декодер H.264 не запустився");
         AMediaCodec_delete(c->codec);
-        AImageReader_delete(c->reader);
+        if (c->reader) {
+            AImageReader_delete(c->reader);
+        }
         return false;
     }
-    GLOG("decoder started %dx%d", w, h);
+    GLOG("decoder started %dx%d, output %s", w, h, _useSurface ? "image reader" : "byte buffers");
     _width = w;
     _height = h;
     _configuredSps = _units.sps();
@@ -333,14 +382,119 @@ void Stream::_drain()
         AMediaCodecBufferInfo info {};
         const ssize_t out = AMediaCodec_dequeueOutputBuffer(_codec->codec, &info, 0);
         if (out >= 0) {
-            // Render into the image reader: onImageAvailable takes it from there
-            (void) AMediaCodec_releaseOutputBuffer(_codec->codec, size_t(out), true);
+            const bool surface = _codec->reader != nullptr;
+            if (!surface && !_restartCodec) {
+                _emitBuffer(size_t(out), info);
+            }
+            // Surface mode renders into the image reader: onImageAvailable takes it from there
+            (void) AMediaCodec_releaseOutputBuffer(_codec->codec, size_t(out), surface);
             continue;
         }
-        if (out == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED || out == AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED) {
+        if (out == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
+            if (!_codec->reader) {
+                _readOutputFormat();
+            }
+            continue;
+        }
+        if (out == AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED) {
             continue;
         }
         break; // AMEDIACODEC_INFO_TRY_AGAIN_LATER or an error
+    }
+}
+
+// Byte-buffer mode: where the planes are, as the decoder says
+void Stream::_readOutputFormat()
+{
+    AMediaFormat *f = AMediaCodec_getOutputFormat(_codec->codec);
+    if (!f) {
+        return;
+    }
+    Codec &c = *_codec;
+    int32_t v = 0;
+    if (AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_COLOR_FORMAT, &v)) c.color = v;
+    if (AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_WIDTH, &v) && v > 0) c.width = v;
+    if (AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_HEIGHT, &v) && v > 0) c.height = v;
+    if (AMediaFormat_getInt32(f, "stride", &v)) c.stride = v;
+    if (AMediaFormat_getInt32(f, "slice-height", &v)) c.sliceHeight = v;
+    if (AMediaFormat_getInt32(f, "crop-left", &v)) c.cropLeft = v;
+    if (AMediaFormat_getInt32(f, "crop-top", &v)) c.cropTop = v;
+    if (AMediaFormat_getInt32(f, "crop-right", &v)) c.cropRight = v;
+    if (AMediaFormat_getInt32(f, "crop-bottom", &v)) c.cropBottom = v;
+    GLOG("decoder output: %s", AMediaFormat_toString(f));
+    AMediaFormat_delete(f);
+    _colorFormat = c.color;
+
+    switch (c.color) {
+    case kColorPlanar: case kColorPackedPlanar:
+    case kColorSemiPlanar: case kColorPackedSemiPlanar:
+    case kColorQcomSemiPlanar: case kColorQcomSemiPlanar32m: case kColorFlexible:
+        break;
+    default:
+        // Tiled or private layout: let the image reader convert it
+        _setError("вихід декодера 0x" + [](int32_t x) { char b[16]; snprintf(b, sizeof(b), "%X", unsigned(x)); return std::string(b); }(c.color)
+                  + " — перемикаюсь на ImageReader");
+        _useSurface = true;
+        _restartCodec = true;
+        break;
+    }
+}
+
+void Stream::_emitBuffer(size_t index, const AMediaCodecBufferInfo &info)
+{
+    const Codec &c = *_codec;
+    if (c.color < 0) {
+        return; // the format has not been announced yet
+    }
+    size_t size = 0;
+    uint8_t *buf = AMediaCodec_getOutputBuffer(c.codec, index, &size);
+    if (!buf || info.size <= 0 || size_t(info.offset) + size_t(info.size) > size) {
+        return;
+    }
+    const uint8_t *base = buf + info.offset;
+    const size_t avail = size_t(info.size);
+    const int w = c.cropRight >= 0 ? c.cropRight - c.cropLeft + 1 : c.width;
+    const int h = c.cropBottom >= 0 ? c.cropBottom - c.cropTop + 1 : c.height;
+    int32_t stride = c.stride > 0 ? c.stride : c.width;
+    int32_t slice = c.sliceHeight > 0 ? c.sliceHeight : c.height;
+    if (c.color == kColorQcomSemiPlanar32m) {
+        stride = std::max(stride, alignUp(c.width, 128));
+        slice = std::max(slice, alignUp(c.height, 32));
+    }
+    if (w <= 0 || h <= 0 || stride < w || slice < h) {
+        return;
+    }
+    Picture p;
+    p.width = w;
+    p.height = h;
+    p.yStride = stride;
+    p.y = base + size_t(c.cropTop) * size_t(stride) + size_t(c.cropLeft);
+    const uint8_t *chroma = base + size_t(stride) * size_t(slice);
+    const bool planar = c.color == kColorPlanar || c.color == kColorPackedPlanar;
+    if (planar) {
+        const size_t uvStride = size_t(stride) / 2;
+        const size_t uvPlane = uvStride * size_t(slice / 2);
+        if (size_t(stride) * size_t(slice) + 2 * uvPlane > avail) {
+            return;
+        }
+        const size_t off = size_t(c.cropTop / 2) * uvStride + size_t(c.cropLeft / 2);
+        p.u = chroma + off;
+        p.v = chroma + uvPlane + off;
+        p.uvStride = int(uvStride);
+        p.uvPixelStride = 1;
+    } else {
+        if (size_t(stride) * size_t(slice) + size_t(stride) * size_t((h + 1) / 2) > avail + size_t(stride)) {
+            return; // the last chroma row may lack its padding
+        }
+        p.u = chroma + size_t(c.cropTop / 2) * size_t(stride) + size_t(c.cropLeft & ~1);
+        p.v = p.u + 1;
+        p.uvStride = stride;
+        p.uvPixelStride = 2;
+    }
+    ++_pictures;
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (_handler) {
+        _handler(p);
     }
 }
 

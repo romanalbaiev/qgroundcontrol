@@ -9,6 +9,8 @@
 #include <mutex>
 #include <string>
 
+struct AMediaCodecBufferInfo;
+
 /// Android only (NDK, no Qt): live video from DJI Goggles 2 on the USB accessory descriptor that
 /// UsbManager.openAccessory() gave us. A reader thread speaks StabKGoggles::Link, cuts the H.264
 /// into pictures and decodes them with the hardware decoder (AMediaCodec) into an AImageReader;
@@ -50,6 +52,11 @@ public:
     uint32_t pictures() const { return _pictures; }      ///< decoded
     uint32_t decodeErrors() const { return _decodeErrors; }
     bool hevc() const { return _hevc; }
+    uint32_t keyframes() const { return _keyframes; }   ///< IDR pictures seen
+    uint32_t skipped() const { return _skipped; }       ///< not decoded while waiting for an IDR
+    uint32_t dropped() const { return _dropped; }       ///< decoder had no room
+    int colorFormat() const { return _colorFormat; }    ///< byte-buffer output layout, -1 unknown
+    bool imageReader() const { return _useSurface; }
     int width() const { return _width; }
     int height() const { return _height; }
     const Link &link() const { return _link; }
@@ -63,6 +70,8 @@ private:
     void _onAccessUnit(const std::vector<uint8_t> &au, bool keyframe);
     bool _configure();
     void _drain();
+    void _readOutputFormat();
+    void _emitBuffer(size_t index, const AMediaCodecBufferInfo &info);
     void _closeCodec();
     void _setError(const std::string &e);
 
@@ -78,6 +87,14 @@ private:
     std::atomic<int> _width { 0 };
     std::atomic<int> _height { 0 };
     std::atomic<uint32_t> _lastHeartbeats { 0 };
+    std::atomic<uint32_t> _keyframes { 0 };
+    std::atomic<uint32_t> _skipped { 0 };
+    std::atomic<uint32_t> _dropped { 0 };
+    std::atomic<int> _colorFormat { -1 };
+    std::atomic<bool> _useSurface { false };   ///< false: byte buffers (first try); true: AImageReader
+    bool _restartCodec = false;
+    bool _waitKey = true;
+    int64_t _waitKeySince = 0;
     int _ticksWithoutPing = 0;
     bool _registered = false;
 

@@ -1077,6 +1077,14 @@ void UsbVideo::_tickGoggles()
     if (link.gogglesBattery >= 0) {
         parts << tr("АКБ окулярів %1%").arg(int(link.gogglesBattery));
     }
+    if (link.videoBytes > 0) {
+        // For diagnosis on the tablet: how the decoder hands out pictures and what was skipped
+        const QString out = _goggles->imageReader() ? QStringLiteral("ImageReader")
+                          : _goggles->colorFormat() >= 0 ? QStringLiteral("буфер 0x%1").arg(_goggles->colorFormat(), 0, 16)
+                                                         : QStringLiteral("буфер");
+        parts << tr("декодер: %1, ключових %2, пропущено %3, втрачено %4")
+                     .arg(out).arg(_goggles->keyframes()).arg(_goggles->skipped()).arg(_goggles->dropped());
+    }
     const QString format = parts.join(QStringLiteral(" · "));
     const QString products = QString::fromStdString(link.products());
     QString device = _accessoryFile.isValid() ? _device.section(QStringLiteral(" ("), 0, 0) : _device;

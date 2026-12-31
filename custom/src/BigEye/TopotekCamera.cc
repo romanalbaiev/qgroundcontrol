@@ -61,6 +61,7 @@ TopotekCamera::TopotekCamera(QObject *parent)
     _rtspTcpOnly = settings.value(QStringLiteral("rtspTcpOnly"), false).toBool();
     _angleCommands = settings.value(QStringLiteral("angleCommands"), true).toBool();
     _ownRtsp = settings.value(QStringLiteral("ownRtsp"), true).toBool();
+    _irAspect = settings.value(QStringLiteral("irAspect"), false).toBool();
     // Write it back straight away: the video pipeline reads this key on its own, and until the
     // user changes something there would be no key for it to find.
     settings.setValue(QStringLiteral("rtspTcpOnly"), _rtspTcpOnly);
@@ -184,6 +185,16 @@ void TopotekCamera::setOwnRtsp(bool v)
     emit ownRtspChanged();
 }
 
+void TopotekCamera::setIrAspect(bool v)
+{
+    if (v == _irAspect) {
+        return;
+    }
+    _irAspect = v;
+    _save();
+    emit irAspectChanged();
+}
+
 void TopotekCamera::setAimSpeed(int v)
 {
     const int value = qBound(1, v, kMaxRaw);
@@ -281,6 +292,7 @@ void TopotekCamera::_save()
     settings.setValue(QStringLiteral("autoVideo"), _autoVideo);
     settings.setValue(QStringLiteral("angleCommands"), _angleCommands);
     settings.setValue(QStringLiteral("ownRtsp"), _ownRtsp);
+    settings.setValue(QStringLiteral("irAspect"), _irAspect);
     settings.setValue(QStringLiteral("rtspTcpOnly"), _rtspTcpOnly);
     settings.setValue(QStringLiteral("streamUrl"), _streamUrl);
     settings.setValue(QStringLiteral("streamUrlAlt"), _streamUrlAlt);

@@ -14,7 +14,9 @@ Item {
 
     property double _ar:                (cameraLoader.visible && cameraLoader.status === Loader.Ready)
                                             ? cameraLoader.item.implicitWidth / cameraLoader.item.implicitHeight
-                                            : QGroundControl.videoManager.aspectRatio
+                                            : (_irAspect ? 1.25 : QGroundControl.videoManager.aspectRatio)
+    // BigEye: thermal as the main view comes stretched to 16:9 by the camera; shown back at 5:4
+    readonly property bool _irAspect:   !!QGroundControl.corePlugin.camera && QGroundControl.corePlugin.camera.irAspect
     property bool   _showGrid:          QGroundControl.settingsManager.videoSettings.gridLines.rawValue
     property var    _dynamicCameras:    globals.activeVehicle ? globals.activeVehicle.cameraManager : null
     property bool   _connected:         globals.activeVehicle ? !globals.activeVehicle.communicationLost : false

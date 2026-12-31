@@ -345,6 +345,25 @@ Item {
             }
         }
 
+        // Thermal picture proportions: on = 5:4 (thermal is the main view), off = full 16:9
+        Rectangle {
+            width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s
+            color: arMa.pressed ? Theme.c("#2b3035") : Theme.c("#cc141619")
+            border.color: (root.cam && root.cam.irAspect) ? Theme.c("#8bc34a") : Theme.c("#5b5f63")
+            Text {
+                anchors.centerIn: parent
+                text: (root.cam && root.cam.irAspect) ? qsTr("ІЧ 5:4 ✓") : qsTr("ІЧ 5:4")
+                color: Theme.c("#ffffff")
+                font.pixelSize: 10 * root.s
+            }
+            MouseArea {
+                id: arMa
+                anchors.fill: parent
+                enabled: !!root.cam
+                onClicked: root.cam.irAspect = !root.cam.irAspect
+            }
+        }
+
         // Drops the control link to the camera and opens it again at once
         Rectangle {
             width: 74 * root.s; height: 30 * root.s; radius: 6 * root.s

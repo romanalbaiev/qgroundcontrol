@@ -12,9 +12,13 @@ VideoOutput {
 
     // videoFit enum: 0=Fit Width, 1=Fit Height, 2=Fill, 3=No Crop. The container
     // handles fit-width/fit-height sizing; only Fill needs the cropping fillMode.
-    fillMode: QGroundControl.settingsManager.videoSettings.videoFit.rawValue === 2
-              ? VideoOutput.PreserveAspectCrop
-              : VideoOutput.PreserveAspectFit
+    // BigEye: with thermal shown at 5:4 the container already has the right shape, so the
+    // 16:9 frame the camera sends is stretched into it, which undoes the camera's stretch.
+    fillMode: (!!QGroundControl.corePlugin.camera && QGroundControl.corePlugin.camera.irAspect)
+              ? VideoOutput.Stretch
+              : (QGroundControl.settingsManager.videoSettings.videoFit.rawValue === 2
+                 ? VideoOutput.PreserveAspectCrop
+                 : VideoOutput.PreserveAspectFit)
 
     Connections {
         target: QGroundControl.videoManager

@@ -53,6 +53,10 @@ class TopotekCamera : public QObject
     /// Hold the RTSP conversation in the application instead of leaving it to GStreamer's
     /// rtspsrc, which this camera refuses from version 1.20 on. On by default.
     Q_PROPERTY(bool    ownRtsp READ ownRtsp WRITE setOwnRtsp NOTIFY ownRtspChanged)
+    /// Show the video at 5:4. The camera stretches its 640x512 thermal picture to the full 16:9
+    /// frame when thermal is the main view (TOPOTEK V41 shows it stretched too, 31.12.2026); it
+    /// does not report which view is main, so the pilot switches this.
+    Q_PROPERTY(bool    irAspect READ irAspect WRITE setIrAspect NOTIFY irAspectChanged)
     /// Degrees per second the gimbal turns at full command; the angle is followed with it while
     /// the camera reports none. Measure once on the bench and set it here.
     Q_PROPERTY(double  degPerSec    READ degPerSec    WRITE setDegPerSec    NOTIFY settingsChanged)
@@ -126,6 +130,8 @@ public:
     bool angleCommands() const { return _angleCommands; }
     bool ownRtsp() const { return _ownRtsp; }
     void setOwnRtsp(bool v);
+    bool irAspect() const { return _irAspect; }
+    void setIrAspect(bool v);
     void setAngleCommands(bool v);
     double degPerSec() const { return _degPerSec; }
     double zoomSweepSec() const { return _zoomSweepSec; }
@@ -235,6 +241,7 @@ signals:
     void settingsChanged();
     void angleCommandsChanged();
     void ownRtspChanged();
+    void irAspectChanged();
     void lastMessageChanged();
 
 private slots:
@@ -272,6 +279,7 @@ private:
     int _aimSpeed = 60;
     bool _angleCommands = true;
     bool _ownRtsp = true;
+    bool _irAspect = false;
     /// Which frame the angle readout follows, so two reports cannot fight over it.
     QByteArray _attitudeFrom;
     double _degPerSec = 40;         ///< at full command; bench figure, corrected in settings

@@ -272,9 +272,9 @@ Item {
             }
         }
 
-        // IR camera zoom (DZM, tenths). Held, it steps 0.1 every 100 ms - smooth like the day zoom
+        // IR camera zoom (DZM): whole steps, one per press, as before b3665454
         Text {
-            text: root.cam ? qsTr("ІЧ ×%1").arg((root.cam.digitalZoom / 10).toFixed(1)) : ""
+            text: root.cam ? qsTr("ІЧ ×%1").arg(root.cam.digitalZoom) : ""
             color: Theme.c("#c9ced3")
             font.pixelSize: 12 * root.s
         }
@@ -297,15 +297,7 @@ Item {
                         id: dzMa
                         anchors.fill: parent
                         enabled: root._online
-                        onPressed: { root.cam.digitalZoomStep(modelData.d); dzRepeat.start() }
-                        onReleased: dzRepeat.stop()
-                        onCanceled: dzRepeat.stop()
-                    }
-                    Timer {
-                        id: dzRepeat
-                        interval: 100
-                        repeat: true
-                        onTriggered: root.cam.digitalZoomStep(modelData.d)
+                        onClicked: root.cam.digitalZoomStep(modelData.d)
                     }
                 }
             }

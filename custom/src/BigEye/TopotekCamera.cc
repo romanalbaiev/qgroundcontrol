@@ -932,11 +932,11 @@ void TopotekCamera::setRates(double pitchRate, double yawRate)
         return;
     }
 
-    // Both axes go out negated: on the bench, up drove down and left drove right with the
-    // sign as the driver has it (29.12.2026). The driver takes its rates from ArduPilot's
-    // mount, whose axes point the other way from the panel's.
+    // Pitch goes out negated: on the bench, up drove down with the sign as the driver has it
+    // (29.12.2026). Yaw goes out as is: negated, left drove right on the camera (31.12.2026,
+    // build 4bd94b8f), so the 29.12 yaw sign was wrong.
     const QByteArray data = QByteArray::fromStdString(
-        Topotek::hexByte(Topotek::rateValue(-yawRate))
+        Topotek::hexByte(Topotek::rateValue(yawRate))
         + Topotek::hexByte(Topotek::rateValue(-pitchRate))
         + Topotek::hexByte(0));
     _sendVariable(kDstGimbal, "YPR", true, data, kSrcRate);
